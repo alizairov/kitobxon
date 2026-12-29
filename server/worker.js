@@ -1,53 +1,61 @@
 // Kitobxon server: Telegram orqali kirish, kitoblar va o'qilgan joyni saqlash, adabiy tarjima (Gemini).
-const ISS = 'https://oauth.telegram.org';
 const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024;
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-const unb64 = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 class Bad extends Error { constructor(status, message) { super(message); this.status = status } }
 
-let keys = null; // Telegram ochiq kalitlari, bir soat xotirada
-async function telegramKeys(env, fresh) {
-  if (!keys || fresh || keys.until < Date.now()) {
-    const r = await fetch(env.JWKS_URL || ISS + '/.well-known/jwks.json');
-    if (!r.ok) throw new Bad(502, 'Telegram javob bermadi');
-    keys = { list: (await r.json()).keys, until: Date.now() + 3600e3 };
+/* ---------- Bot orqali kirish ----------
+   Sayt bir martalik havola oladi -> odam botda START va "Ha"ni bosadi -> sayt natijani so'rab turib kiradi. */
+const tg = (env, method, body) => fetch((env.TG_API || 'https://api.telegram.org') + '/bot' + env.BOT_TOKEN.trim() + '/' + method, {
+  method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: AbortSignal.timeout(10000) }).then(r => r.json());
+// Faqat shu bot uchun: adashib boshqa botning tokeni qo'yilsa, unga tegilmaydi.
+const botReady = env => !!env.BOT_TOKEN && env.BOT_TOKEN.trim().startsWith(env.BOT_ID + ':');
+const hookKey = env => sha('kitobxon-hook:' + env.BOT_TOKEN.trim());
+let hooked = false;
+async function start(req, env) {
+  if (!botReady(env)) throw new Bad(501, env.BOT_TOKEN ? 'Boshqa botning tokeni qo‘yilgan' : 'Kirish hali sozlanmagan');
+  if (!hooked) {
+    const r = await tg(env, 'setWebhook', { url: new URL(req.url).origin + '/bot', secret_token: await hookKey(env), allowed_updates: ['message', 'callback_query'] });
+    if (!r.ok) { console.log('setWebhook', r.error_code, r.description); throw new Bad(502, 'Bot javob bermadi: token noto‘g‘ri bo‘lishi mumkin'); }
+    hooked = true;
   }
-  return keys.list;
+  const id = random().slice(0, 32), poll = random(), code = String(10 + crypto.getRandomValues(new Uint32Array(1))[0] % 90);
+  await env.DB.batch([env.DB.prepare('DELETE FROM logins WHERE expires < ?').bind(Date.now()),
+    env.DB.prepare('INSERT INTO logins (id, poll, code, expires) VALUES (?, ?, ?, ?)').bind(id, await sha(poll), code, Date.now() + 900e3)]);
+  return { link: 'https://t.me/' + env.BOT_NAME + '?start=' + id, poll, code };
 }
-async function verify(token, env, sent) {
-  const p = String(token || '').split('.');
-  if (p.length !== 3) throw new Bad(400, 'Token noto‘g‘ri');
-  let head, claims;
-  try { [head, claims] = p.slice(0, 2).map(x => JSON.parse(new TextDecoder().decode(unb64(x)))) } catch { throw new Bad(400, 'Token noto‘g‘ri') }
-  if (head.alg !== 'RS256') throw new Bad(401, 'Imzo turi mos emas');
-  const pick = l => l.find(k => k.kid === head.kid && k.kty === 'RSA');
-  const jwk = pick(await telegramKeys(env)) || pick(await telegramKeys(env, true));
-  if (!jwk) throw new Bad(401, 'Imzo kaliti topilmadi');
-  const alg = { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' };
-  const key = await crypto.subtle.importKey('jwk', { kty: jwk.kty, n: jwk.n, e: jwk.e }, alg, false, ['verify']);
-  if (!await crypto.subtle.verify(alg, key, unb64(p[2]), enc.encode(p[0] + '.' + p[1]))) throw new Bad(401, 'Imzo noto‘g‘ri');
-  const now = Date.now() / 1000;
-  if (claims.iss !== ISS || String(claims.aud) !== String(env.TELEGRAM_CLIENT_ID) || !(claims.exp > now) || claims.iat > now + 120) throw new Bad(401, 'Token yaroqsiz');
-  if (sent && claims.nonce && claims.nonce !== sent) throw new Bad(401, 'Token yaroqsiz');
-  const used = await env.DB.prepare('DELETE FROM nonces WHERE nonce = ? AND expires > ? RETURNING nonce').bind(String(sent || claims.nonce || ''), Date.now()).first();
-  if (!used) throw new Bad(401, 'Kirish vaqti o‘tdi, qayta urinib ko‘ring');
-  return claims;
+async function check(req, env) {
+  const h = await sha(String((await req.json()).poll || ''));
+  const r = await env.DB.prepare('DELETE FROM logins WHERE poll = ? AND user IS NOT NULL AND expires > ? RETURNING user, name, username').bind(h, Date.now()).first();
+  if (r) return login({ id: r.user, name: r.name, preferred_username: r.username }, env);
+  if (!await env.DB.prepare('SELECT 1 FROM logins WHERE poll = ? AND expires > ?').bind(h, Date.now()).first()) throw new Bad(410, 'Kirish vaqti o‘tdi');
+  return { wait: 1 };
 }
-// Telegram sahifasidan qaytgan kodni tokenga almashtiradi (oynasiz kirish, telefonda ham ishlaydi).
-async function loginCode(req, env) {
-  const { code, verifier, nonce } = await req.json();
-  if (!env.TELEGRAM_SECRET) throw new Bad(501, 'Kirish hali sozlanmagan');
-  if (!code || !verifier || !nonce) throw new Bad(400, 'Kirish ma’lumoti to‘liq emas');
-  const r = await fetch(env.TOKEN_URL || ISS + '/token', {
-    method: 'POST', signal: AbortSignal.timeout(15000),
-    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(env.TELEGRAM_CLIENT_ID + ':' + env.TELEGRAM_SECRET.trim()) },
-    body: new URLSearchParams({ grant_type: 'authorization_code', code: String(code), redirect_uri: env.APP_URL, client_id: env.TELEGRAM_CLIENT_ID, code_verifier: String(verifier) }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.id_token) { console.log('token', r.status, String(j.error || '').slice(0, 80)); throw new Bad(401, j.error === 'invalid_client' ? 'Client Secret noto‘g‘ri kiritilgan' : 'Telegram kirishni tasdiqlamadi, qayta urinib ko‘ring'); }
-  return login(await verify(j.id_token, env, String(nonce)), env);
+async function bot(req, env) {
+  if (!botReady(env) || req.headers.get('x-telegram-bot-api-secret-token') !== await hookKey(env)) throw new Bad(403, 'Ruxsat yo‘q');
+  const u = await req.json(), q = u.callback_query, msg = u.message, from = (q || msg)?.from;
+  if (!from || (q ? q.message?.chat : msg.chat)?.type !== 'private') return { ok: 1 };
+  const chat = from.id, id = /^(?:\/start |ok:)([0-9a-f]{32})$/.exec((q ? q.data : msg.text) || '')?.[1];
+  const edit = text => tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text });
+  if (!id) {
+    if (q) await tg(env, 'answerCallbackQuery', { callback_query_id: q.id });
+    else await tg(env, 'sendMessage', { chat_id: chat, text: 'Kitob o‘qish uchun saytni oching va "Telegram orqali kirish" tugmasini bosing:\n' + env.APP_URL });
+    return { ok: 1 };
+  }
+  const row = await env.DB.prepare('SELECT code FROM logins WHERE id = ? AND user IS NULL AND expires > ?').bind(id, Date.now()).first();
+  const stranger = await env.DB.prepare('SELECT 1 FROM users WHERE NOT EXISTS (SELECT 1 FROM users WHERE id = ?) LIMIT 1').bind(String(chat)).first();
+  const no = stranger ? 'Bu shaxsiy kutubxona, unga faqat egasi kira oladi.' : !row ? 'Bu havola eskirgan. Saytda tugmani qaytadan bosing.' : '';
+  if (q) {
+    if (!no) await env.DB.prepare('UPDATE logins SET user = ?, name = ?, username = ? WHERE id = ? AND user IS NULL')
+      .bind(String(chat), [from.first_name, from.last_name].filter(Boolean).join(' '), from.username || '', id).run();
+    await tg(env, 'answerCallbackQuery', { callback_query_id: q.id });
+    await edit(no || '✅ Tayyor. Brauzerdagi saytga qayting, kutubxonangiz ochildi.');
+  } else await tg(env, 'sendMessage', no ? { chat_id: chat, text: no } : { chat_id: chat,
+    text: `Kitobxon saytiga kirasizmi?\n\nSaytdagi raqam: ${row.code}\nRaqam mos kelmasa yoki siz kirmayotgan bo‘lsangiz, tugmani bosmang.`,
+    reply_markup: { inline_keyboard: [[{ text: 'Ha, kiraman', callback_data: 'ok:' + id }]] } });
+  return { ok: 1 };
 }
 async function login(c, env) {
   const id = String(c.id || c.sub);
@@ -214,13 +222,9 @@ async function books(req, env, me, id, part) {
 
 async function route(req, env) {
   const p = new URL(req.url).pathname.split('/').filter(Boolean).map(decodeURIComponent), m = req.method;
-  if (m === 'POST' && p[0] === 'auth' && p[1] === 'nonce') {
-    const nonce = random();
-    await env.DB.batch([env.DB.prepare('DELETE FROM nonces WHERE expires < ?').bind(Date.now()), env.DB.prepare('INSERT INTO nonces (nonce, expires) VALUES (?, ?)').bind(nonce, Date.now() + 600e3)]);
-    return { nonce, app: env.APP_URL, ready: !!env.TELEGRAM_SECRET };
-  }
-  if (m === 'POST' && p[0] === 'auth' && p[1] === 'telegram') return login(await verify((await req.json()).id_token, env), env);
-  if (m === 'POST' && p[0] === 'auth' && p[1] === 'code') return loginCode(req, env);
+  if (m === 'POST' && p[0] === 'auth' && p[1] === 'start') return start(req, env);
+  if (m === 'POST' && p[0] === 'auth' && p[1] === 'check') return check(req, env);
+  if (m === 'POST' && p[0] === 'bot') return bot(req, env);
   if (!p.length) return { name: 'kitobxon' };
   const me = await auth(req, env);
   if (p[0] === 'me' && m === 'GET') return { user: { name: me.name, username: me.username }, literary: !!env.GEMINI_KEY };
