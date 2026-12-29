@@ -17,7 +17,7 @@ async function telegramKeys(env, fresh) {
   }
   return keys.list;
 }
-async function verify(token, env) {
+async function verify(token, env, sent) {
   const p = String(token || '').split('.');
   if (p.length !== 3) throw new Bad(400, 'Token noto‘g‘ri');
   let head, claims;
@@ -31,12 +31,26 @@ async function verify(token, env) {
   if (!await crypto.subtle.verify(alg, key, unb64(p[2]), enc.encode(p[0] + '.' + p[1]))) throw new Bad(401, 'Imzo noto‘g‘ri');
   const now = Date.now() / 1000;
   if (claims.iss !== ISS || String(claims.aud) !== String(env.TELEGRAM_CLIENT_ID) || !(claims.exp > now) || claims.iat > now + 120) throw new Bad(401, 'Token yaroqsiz');
-  const used = await env.DB.prepare('DELETE FROM nonces WHERE nonce = ? AND expires > ? RETURNING nonce').bind(String(claims.nonce || ''), Date.now()).first();
+  if (sent && claims.nonce && claims.nonce !== sent) throw new Bad(401, 'Token yaroqsiz');
+  const used = await env.DB.prepare('DELETE FROM nonces WHERE nonce = ? AND expires > ? RETURNING nonce').bind(String(sent || claims.nonce || ''), Date.now()).first();
   if (!used) throw new Bad(401, 'Kirish vaqti o‘tdi, qayta urinib ko‘ring');
   return claims;
 }
-async function login(req, env) {
-  const c = await verify((await req.json()).id_token, env), id = String(c.id || c.sub);
+// Telegram sahifasidan qaytgan kodni tokenga almashtiradi (oynasiz kirish, telefonda ham ishlaydi).
+async function loginCode(req, env) {
+  const { code, verifier, nonce } = await req.json();
+  if (!env.TELEGRAM_SECRET) throw new Bad(501, 'Kirish hali sozlanmagan');
+  if (!code || !verifier || !nonce) throw new Bad(400, 'Kirish ma’lumoti to‘liq emas');
+  const r = await fetch(env.TOKEN_URL || ISS + '/token', {
+    method: 'POST', signal: AbortSignal.timeout(15000),
+    headers: { 'content-type': 'application/x-www-form-urlencoded', authorization: 'Basic ' + btoa(env.TELEGRAM_CLIENT_ID + ':' + env.TELEGRAM_SECRET.trim()) },
+    body: new URLSearchParams({ grant_type: 'authorization_code', code: String(code), redirect_uri: env.APP_URL, client_id: env.TELEGRAM_CLIENT_ID, code_verifier: String(verifier) }) });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok || !j.id_token) { console.log('token', r.status, String(j.error || '').slice(0, 80)); throw new Bad(401, j.error === 'invalid_client' ? 'Client Secret noto‘g‘ri kiritilgan' : 'Telegram kirishni tasdiqlamadi, qayta urinib ko‘ring'); }
+  return login(await verify(j.id_token, env, String(nonce)), env);
+}
+async function login(c, env) {
+  const id = String(c.id || c.sub);
   // Kutubxona egasi: birinchi bo'lib kirgan odam. Boshqalar kira olmaydi.
   await env.DB.prepare('INSERT INTO users (id, name, username, picture, created) SELECT ?1, ?2, ?3, ?4, ?5 WHERE NOT EXISTS (SELECT 1 FROM users)')
     .bind(id, c.name || '', c.preferred_username || '', c.picture || '', Date.now()).run();
@@ -203,9 +217,10 @@ async function route(req, env) {
   if (m === 'POST' && p[0] === 'auth' && p[1] === 'nonce') {
     const nonce = random();
     await env.DB.batch([env.DB.prepare('DELETE FROM nonces WHERE expires < ?').bind(Date.now()), env.DB.prepare('INSERT INTO nonces (nonce, expires) VALUES (?, ?)').bind(nonce, Date.now() + 600e3)]);
-    return { nonce };
+    return { nonce, app: env.APP_URL, ready: !!env.TELEGRAM_SECRET };
   }
-  if (m === 'POST' && p[0] === 'auth' && p[1] === 'telegram') return login(req, env);
+  if (m === 'POST' && p[0] === 'auth' && p[1] === 'telegram') return login(await verify((await req.json()).id_token, env), env);
+  if (m === 'POST' && p[0] === 'auth' && p[1] === 'code') return loginCode(req, env);
   if (!p.length) return { name: 'kitobxon' };
   const me = await auth(req, env);
   if (p[0] === 'me' && m === 'GET') return { user: { name: me.name, username: me.username }, literary: !!env.GEMINI_KEY };

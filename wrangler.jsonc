@@ -7,9 +7,10 @@
   "observability": { "enabled": true },
   "vars": {
     "ORIGINS": "https://alizairov.github.io",
+    "APP_URL": "https://alizairov.github.io/kitobxon/", // BotFather'dagi Redirect URI bilan bir xil
     "TELEGRAM_CLIENT_ID": "9114278478" // BotFather > Login Widget > Client ID (maxfiy emas)
   },
-  // GEMINI_KEY maxfiy: faqat Cloudflare panelida "Secret" sifatida turadi
+  // GEMINI_KEY va TELEGRAM_SECRET (Client Secret) maxfiy: faqat Cloudflare panelida "Secret" sifatida turadi
   "d1_databases": [{ "binding": "DB", "database_name": "kitobxon", "database_id": "da131e72-4feb-49c3-8d3f-78a0e45ed464" }],
   "kv_namespaces": [{ "binding": "FILES", "id": "31eb5a83f9ef4f488f330f7889a6af86" }]
 }
