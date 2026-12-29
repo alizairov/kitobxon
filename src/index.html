@@ -104,12 +104,12 @@ body.drag{outline:3px dashed var(--ink);outline-offset:-14px}
   <div id="set" class="panel" hidden><button data-size="-1" aria-label="Harfni kichraytirish">A</button><button data-size="1" aria-label="Harfni kattalashtirish">A</button>
     <button data-v="oq" aria-label="Oq fon" style="background:#fff"></button><button data-v="sepia" aria-label="Sepiya fon" style="background:#f6eedc"></button><button data-v="tun" aria-label="Tungi fon" style="background:#191b1e"></button><button class="aib" id="aib">Adabiy tarjima<small id="aist"></small></button></div>
 </div>
-<dialog id="ai" aria-labelledby="aih"><form method="dialog"><h2 id="aih">Adabiy tarjima</h2>
+<dialog id="ai" aria-labelledby="aih"><form id="aif" autocomplete="off"><h2 id="aih">Adabiy tarjima</h2>
   <p>Gaplarni Google’ning Gemini modeli ravon, badiiy o‘zbekchaga o‘giradi. Buning uchun bir marta bepul kalit kerak.</p>
   <ol><li><a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener">Google AI Studio</a> sahifasini oching va Google hisobingiz bilan kiring.</li><li>“Create API key” tugmasini bosib, kalitni nusxalang.</li><li>Uni shu yerga qo‘ying:</li></ol>
   <input id="aik" type="password" autocomplete="off" spellcheck="false" aria-label="Gemini kaliti" placeholder="Kalit">
   <div class="st" id="aim" role="status"></div>
-  <div class="row"><button type="button" class="ok" id="aiok">Yoqish</button><button type="button" class="no" id="aioff" hidden>O‘chirish</button><button class="no" value="x">Yopish</button></div>
+  <div class="row"><button type="submit" class="ok" id="aiok">Yoqish</button><button type="button" class="no" id="aioff" hidden>O‘chirish</button><button type="button" class="no" id="aix">Yopish</button></div>
   <p class="note">Kalit faqat shu brauzerda saqlanadi. Bepul tarifda Google yuborilgan matndan o‘z mahsulotlarini yaxshilashda foydalanishi mumkin.</p></form></dialog>
 <div id="tip" role="status" hidden></div><div id="msg" role="alert" hidden></div>
 <script>/*JSZIP*/</script>
@@ -475,12 +475,12 @@ async function aiLane(name,list,lite){
 function aiState(){$('#aist').textContent=!ai.key?'O‘chiq. Yoqish uchun bosing':ai.bad||'Yoqilgan (Gemini)';$('#aioff').hidden=!ai.key}
 function aiOpen(){panel();hide();$('#aik').value='';$('#aim').textContent=ai.key?(ai.bad||'Yoqilgan. Kalitni almashtirish uchun yangisini qo‘ying.'):'';$('#ai').showModal()}
 $('#aib').onclick=aiOpen;
-$('#aiok').onclick=async()=>{const k=$('#aik').value.trim(),b=$('#aiok');if(!k){$('#aim').textContent='Avval kalitni qo‘ying.';return}
+$('#aix').onclick=()=>$('#ai').close();
+$('#aif').onsubmit=async e=>{e.preventDefault();const k=$('#aik').value.trim(),b=$('#aiok');if(!k){$('#aim').textContent='Avval kalitni qo‘ying.';return}
   b.disabled=true;$('#aim').textContent='Tekshirilmoqda…';
   try{const m=await aiModels(k);Object.assign(ai,{key:k,models:m,block:{},bad:''});try{localStorage.kitobxonKey=k}catch{}$('#aik').value='';$('#ai').close();aiState();idle();say('Adabiy tarjima yoqildi.');literary()}
   catch(e){$('#aim').textContent=/^[KGB]/.test(e.message)?e.message:'Ulanib bo‘lmadi. Internetni tekshiring.'}
   b.disabled=false};
-$('#aik').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();$('#aiok').click()}});
 $('#aioff').onclick=()=>{Object.assign(ai,{key:'',models:[],bad:''});try{delete localStorage.kitobxonKey}catch{}aiState();$('#ai').close();idle()};
 
 /* ---------- Kursor ostidagi so'z va gap ---------- */
