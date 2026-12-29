@@ -129,6 +129,28 @@ const EXPLAIN=`Sen inglizcha kitob o'qiyotgan o'zbek o'quvchining yonida o'tirga
 const EXSIMPLE='\n- MUHIM: o\'quvchi birinchi tushuntirishni ham tushunmadi. 10 yoshli bolaga aytgandek, yanada sodda va qisqa yoz, "meaning" ichida kundalik hayotdan bitta misol keltir.';
 const EXSCHEMA={type:'OBJECT',properties:{meaning:{type:'STRING'},link:{type:'STRING'},words:{type:'ARRAY',items:{type:'OBJECT',properties:{en:{type:'STRING'},uz:{type:'STRING'}},required:['en','uz']}}},required:['meaning','link','words']};
 const exText=b=>`KITOB: ${b.title}${b.author?', '+b.author:''}. BOB: ${b.chapter}\n\nOLDINGI MATN:\n${b.before||'(yo\'q)'}\n\nPARCHA:\n<<<${b.passage}>>>\n\nKEYINGI MATN (faqat gap qayerda tugashini bilish uchun):\n${b.after}`;
+/* ---------- Tabiiy ovoz: gapni neyron ovoz bilan o'qiydi, bir marta yaratilgani saqlab qo'yiladi ---------- */
+async function speak(req, env) {
+  const text = String((await req.json()).text || '').replace(/\s+/g, ' ').trim().slice(0, 700);
+  if (!/\p{L}/u.test(text)) throw new Bad(400, 'Matn yo‘q');
+  const model = env.TTS_MODEL || '@cf/myshell-ai/melotts', key = 'tts:' + await sha(model + '\n' + text);
+  let audio = await env.FILES.get(key, 'arrayBuffer');
+  if (!audio) {
+    try {
+      if (env.TTS_TEST) { const r = await fetch(env.TTS_TEST, { method: 'POST', body: text }); if (!r.ok) throw Error('limit ' + r.status); audio = await r.arrayBuffer() }
+      else if (!env.AI) throw new Bad(501, 'Tabiiy ovoz sozlanmagan');
+      else if (/aura/.test(model)) audio = await (await env.AI.run(model, { text }, { returnRawResponse: true })).arrayBuffer();
+      else { const r = await env.AI.run(model, { prompt: text, lang: 'en' }); audio = Uint8Array.from(atob(r.audio), c => c.charCodeAt(0)).buffer }
+    } catch (e) {
+      if (e instanceof Bad) throw e;
+      console.log('tts', String(e?.message || e).slice(0, 200));
+      throw new Bad(/limit|quota|neuron|allocation|429|4006/i.test(String(e?.message)) ? 429 : 502, 'Tabiiy ovoz hozir ishlamayapti');
+    }
+    if (!audio || audio.byteLength < 200) throw new Bad(502, 'Tabiiy ovoz hozir ishlamayapti');
+    await env.FILES.put(key, audio).catch(() => {});
+  }
+  return new Response(audio, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=2592000' } });
+}
 async function explain(req, env) {
   if (!env.GEMINI_KEY) throw new Bad(501, 'Tushuntirish sozlanmagan');
   const q = await req.json(), cut = (k, n) => String(q[k] || '').slice(0, n);
@@ -231,6 +253,7 @@ async function route(req, env) {
   if (p[0] === 'auth' && p[1] === 'logout' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(me.hash).run(); return { ok: 1 } }
   if (p[0] === 'translate' && m === 'POST') return translate(req, env);
   if (p[0] === 'explain' && m === 'POST') return explain(req, env);
+  if (p[0] === 'speak' && m === 'POST') return speak(req, env);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2]);
   throw new Bad(404, 'Topilmadi');
 }
