@@ -514,9 +514,9 @@ const same=h=>now&&h&&now.key===h.key&&now.pos===h.pos;
 let next=null,px=0,py=0,raf=0,lx=0,ly=0,over=null;
 document.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'||e.buttons||$('#reader').hidden)return;
-  lx=e.clientX;ly=e.clientY;over=e.target;if(!raf)raf=requestAnimationFrame(track);
+  lx=e.clientX;ly=e.clientY;over=e.target;if(!raf)raf=setTimeout(track,12);
 },{passive:true});
-function track(){ // bir kadrda bir marta
+function track(){ // 12 ms da ko'pi bilan bir marta
   raf=0;
   if(phrase){if(Math.hypot(lx-px,ly-py)<40)return;phrase=false}
   const h=over?.closest?.('#page')?hit(lx,ly):null;
