@@ -4,6 +4,7 @@ Inglizcha EPUB kitoblarni o‘zbekcha tarjima bilan o‘qish uchun ilova: https:
 
 - Kursorni so‘z ustiga olib borsangiz, so‘z va gapning tarjimasi chiqadi.
 - Matnni tanlab, “Ta’sir qildi” yoki “Iqtibos” deb belgilash mumkin; ular tarjimasi bilan ro‘yxatda yig‘iladi.
+- Tushunmagan gapni tanlab, “Tushuntir” bosilsa, Gemini uni oldingi matnga bog‘lab, sodda o‘zbekchada izohlaydi.
 - Kitoblar serverga yuborilmaydi, faqat brauzerda saqlanadi. Tarjima kutmasdan chiqishi uchun ochiq va keyingi sahifa matni Google Translate'ga (zaxirada MyMemory'ga) yuboriladi.
 - Adabiy tarjima ixtiyoriy: sozlamalarda o‘z bepul Gemini kalitingizni qo‘yasiz. Kalit repoda emas, faqat brauzerda saqlanadi.
 
