@@ -24,7 +24,6 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .hero{background:var(--green);color:#f4f6ef}
 .hero .wrap{min-height:min(500px,74vh);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:56px;align-items:center;padding-block:52px}
 .hero h1{font:600 clamp(32px,4.8vw,56px)/1.08 "Literata Variable",Georgia,serif;margin:0 0 14px;text-wrap:balance}
-.hero:has(+[hidden]) .wrap{min-height:100vh}
 .hero p{margin:0;color:#c3d2c8;font-size:18px;max-width:42ch}
 .cta{display:inline-block;margin-top:32px;background:#ffdc55;color:#23282a;font-weight:600;font-size:17px;padding:14px 28px;border-radius:26px;cursor:pointer}.cta:hover{background:#ffe685}
 .hero :focus-visible,.hero label:has(:focus-visible){outline-color:#fff}
@@ -59,7 +58,7 @@ body.drag{outline:3px dashed var(--ink);outline-offset:-14px}
 .turn{color:var(--soft);opacity:.55;display:grid;place-items:center}.turn:hover{opacity:1}.turn:focus-visible{outline-offset:-4px}
 #sheet{position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);background:var(--bg);padding:46px 58px 38px;border-radius:5px;box-shadow:0 1px 1px var(--shade),3px 3px 0 -1px var(--bg),3px 3px 1px 0 var(--shade),-3px 3px 0 -1px var(--bg),-3px 3px 1px 0 var(--shade),0 16px 40px var(--shade)}
 #sheet.two::after{content:"";position:absolute;inset:0 calc(50% - 44px);pointer-events:none;background:linear-gradient(90deg,#0000,var(--shade) 49.6%,var(--shade) 50.4%,#0000);opacity:.55}
-#page{min-height:0;overflow:clip;overflow-clip-margin:4px}
+#page{contain:layout paint;min-height:0;overflow:clip;overflow-clip-margin:4px}
 #book{height:100%;column-fill:auto;font:400 var(--size)/1.7 "Literata Variable",Georgia,serif;overflow-wrap:break-word;transition:transform .22s ease-out;orphans:2;widows:2;text-align:justify;hyphens:auto}
 #book.still{transition:none}#book *{max-width:100%}
 #book p{margin:0 0 .75em}#book h1,#book h2,#book h3,#book h4{line-height:1.25;margin:1.2em 0 .8em;font-weight:600;break-after:avoid;text-wrap:balance;text-align:left;hyphens:none}
@@ -346,7 +345,7 @@ function go(p,at){
   const sum=a=>a.reduce((x,y)=>x+y,0),pct=Math.min(100,Math.round(100*(sum(bk.sizes.slice(0,cur))+bk.sizes[cur]*(cur===bk.spine.length-1&&p===pages-1?1:p/pages))/sum(bk.sizes)));
   Object.assign(rec,{n:cur,at:anchor,pct,where,last:Date.now()});
   try{localStorage[posKey(rec.id)]=JSON.stringify({n:cur,at:anchor,pct,where,last:rec.last})}catch{}
-  put('books',rec).catch(()=>{});idle();
+  put('books',rec).catch(()=>{});idle();prefetch();
 }
 function turn(d){hide();if(page+d>=0&&page+d<pages)go(page+d);else if(d>0)show(cur+1);else show(cur-1,{end:true})}
 $('#prev').onclick=()=>turn(-1);$('#next').onclick=()=>turn(1);
@@ -382,14 +381,40 @@ async function memory(q){
   if(j.responseStatus!=200||j.quotaFinished||!j.responseData?.translatedText)throw Error('memory');
   return {t:new DOMParser().parseFromString(j.responseData.translatedText,'text/html').body.textContent,ipa:'',dict:[]};
 }
-function translate(q,dict){
-  const k=(dict?'w:':'s2:')+q;if(live.has(k))return live.get(k);
-  const p=(async()=>{const c=await get('tr',k).catch(()=>null);if(c)return c;
-    let r;try{r=await google(q,dict)}catch{return memory(q)}
-    // Natija juda qisqa bo'lsa, Google gapning bir qismini tashlab ketgan bo'ladi
-    if(!dict&&q.length>40&&r.t.length<q.length*.55){const m=await memory(q).catch(()=>null);if(m&&m.t.length>r.t.length)r=m}
-    put('tr',r,k).catch(()=>{});return r})();
-  live.set(k,p);p.catch(()=>live.delete(k));return p;
+// Tayyor tarjimalar xotirada: 'w:' lug'at bilan so'z, 'q:' faqat so'z, 's2:' gap
+const ready=new Map();
+const getMany=(store,keys)=>db(store,'readonly',o=>{const out={result:new Map()};for(const k of keys){const r=o.get(k);r.onsuccess=()=>{if(r.result)out.result.set(k,r.result)}}return out});
+const store=(k,r)=>{ready.set(k,r);put('tr',r,k).catch(()=>{})};
+const short=(q,t)=>q.length>40&&t.length<q.length*.55; // Google gapning bir qismini tashlab ketgan
+function translate(q,dict,early){
+  const k=(dict?'w:':'s2:')+q;if(ready.has(k))return Promise.resolve(ready.get(k));if(live.has(k)&&!early)return live.get(k);
+  const p=(async()=>{const c=await get('tr',k).catch(()=>null);if(c){ready.set(k,c);return c}
+    let r;try{r=ready.get('part:'+q)||await google(q,dict)}catch{return memory(q)}
+    if(!dict&&short(q,r.t)){early?.(r);const m=await memory(q).catch(()=>null);if(m&&m.t.length>r.t.length)r=m}
+    store(k,r);return r})();
+  live.set(k,p);p.then(()=>live.delete(k),()=>live.delete(k));return p;
+}
+async function bulk(list,pre){ // bir so'rovda ko'p matn
+  const body=new URLSearchParams();list.forEach(q=>body.append('q',q));
+  const r=await fetch('https://translate.googleapis.com/translate_a/t?client=gtx&sl=en&tl=uz&format=text',{method:'POST',body,signal:AbortSignal.timeout(9000)});
+  if(!r.ok)throw Error(r.status);const j=await r.json();if(!Array.isArray(j)||j.length!==list.length)throw Error('bulk');
+  list.forEach((q,i)=>{const t=String(Array.isArray(j[i])?j[i][0]:j[i]||'').trim();if(!t)return;const v={t,ipa:'',dict:[]};
+    if(pre==='s2:'&&short(q,t))ready.set('part:'+q,v);else store(pre+q,v)});
+  refresh();
+}
+let fetchNo=0,quiet=0;
+async function prefetch(){ // ochiq sahifa, keyin navbatdagi sahifa
+  const my=++fetchNo;await new Promise(r=>setTimeout(r,180));
+  for(const p of[page,page+1]){
+    if(my!==fetchNo||p>=pages||Date.now()<quiet)return;
+    const {words,units}=onPage(p),need=[...[...words].map(w=>'q:'+w),...[...units].map(u=>'s2:'+u)].filter(k=>!ready.has(k)&&!ready.has('part:'+k.slice(3)));
+    if(!need.length)continue;
+    const had=await getMany('tr',need).catch(()=>new Map());had.forEach((v,k)=>ready.set(k,v));if(my!==fetchNo)return;refresh();
+    const jobs=[],add=(pre,size)=>{const l=need.filter(k=>k.startsWith(pre)&&!ready.has(k)).map(k=>k.slice(pre.length));for(let i=0;i<l.length;i+=size)jobs.push([l.slice(i,i+size),pre])};
+    add('s2:',10);add('q:',70);
+    const run=async()=>{while(jobs.length&&my===fetchNo){const [l,pre]=jobs.shift();try{await bulk(l,pre)}catch{quiet=Date.now()+30000;jobs.length=0}}};
+    await Promise.all([run(),run(),run()]);
+  }
 }
 
 /* ---------- Kursor ostidagi so'z va gap ---------- */
@@ -405,7 +430,14 @@ function flat(block){ // blokdagi matnni bitta satrga yig'adi, har bo'lak qaysi 
   for(const {segment,index} of seg.segment(s)){const l=sents.at(-1),prev=l&&s.slice(l[0],l[1]);
     if(l&&!prev.endsWith('\n')&&(/(^|[\s(“"])(Mr|Mrs|Ms|Dr|St|Prof|Capt|Col|Gen|Lt|Sr|Jr|vs|No|[A-Z])\.\s*$/.test(prev)||/^[\s”’"')]*[a-z]/.test(segment)))l[1]=index+segment.length;
     else sents.push([index,index+segment.length])}
-  const r={s,parts,sents};flats.set(block,r);return r;
+  const units=sents.flatMap(([a,z])=>pieces(s,a,z).map(([x,y])=>{while(x<y&&/\s/.test(s[x]))x++;while(y>x&&/\s/.test(s[y-1]))y--;return{a:x,z:y,start:a,text:clean(s.slice(x,y)).slice(0,1800)}})).filter(u=>u.z>u.a);
+  const words=[];let k=0,seen=-1;
+  for(const m of s.matchAll(/[\p{L}\p{N}\u00AD]+(?:['’\-‑][\p{L}\p{N}\u00AD]+)*/gu)){
+    if(!/\p{L}/u.test(m[0]))continue;while(k<units.length-1&&units[k].z<=m.index)k++;const u=units[k];
+    let w=clean(m[0]).replace(/’/g,"'");const first=seen!==u.start;seen=u.start;
+    if(w!=='I'&&!/^I'/.test(w)&&(first||(w.length>1&&w===w.toUpperCase())))w=w.toLowerCase();
+    words.push({i:m.index,e:m.index+m[0].length,w,u})}
+  const r={s,parts,units,words};flats.set(block,r);return r;
 }
 function range(f,a,b){
   const at=(i,end)=>{let p=f.parts[0];for(const x of f.parts)if(end?x.at<i:x.at<=i)p=x;return[p.node,Math.min(i-p.at,p.node.length)]};
@@ -420,30 +452,32 @@ function hit(x,y){
   const host=c[0].parentElement?.closest('#book');if(!host)return null;
   let b=c[0].parentElement;while(b!==host&&!BLOCK.test(b.tagName))b=b.parentElement;
   const f=flat(b),p=f.parts.find(q=>q.node===c[0]);if(!p)return null;const i=p.at+c[1];
-  for(const m of f.s.matchAll(/[\p{L}\p{N}\u00AD]+(?:['’\-‑][\p{L}\p{N}\u00AD]+)*/gu)){
-    if(m.index>i)break;const e=m.index+m[0].length;if(e<i||!/\p{L}/u.test(m[0]))continue;
-    const r=range(f,m.index,e),box=[...r.getClientRects()].find(q=>x>=q.left-1&&x<=q.right+1&&y>=q.top-4&&y<=q.bottom+4);
-    if(!box)continue;
-    let [a,z]=f.sents.find(q=>m.index>=q[0]&&m.index<q[1])||[m.index,e];
-    const start=a;[a,z]=piece(f.s,a,z,m.index);
-    while(a<z&&/\s/.test(f.s[a]))a++;while(z>a&&/\s/.test(f.s[z-1]))z--;
-    let w=clean(m[0]).replace(/’/g,"'");
-    const first=!/\p{L}/u.test(f.s.slice(start,m.index));
-    if(w!=='I'&&!/^I'/.test(w)&&(first||(w.length>1&&w===w.toUpperCase())))w=w.toLowerCase();
-    return {key:b,pos:m.index,w,box,word:r,sent:range(f,a,z),text:clean(f.s.slice(a,z)).slice(0,1800),at:(m.index-a)/(z-a||1),only:a===m.index&&z<=e+1};
+  for(const m of f.words){
+    if(m.i>i)break;if(m.e<i)continue;
+    const r=range(f,m.i,m.e),box=[...r.getClientRects()].find(q=>x>=q.left-1&&x<=q.right+1&&y>=q.top-4&&y<=q.bottom+4);
+    if(box)return {key:b,pos:m.i,w:m.w,box,word:r,sent:range(f,m.u.a,m.u.z),text:m.u.text,only:m.u.a===m.i&&m.u.z<=m.e+1};
   }
   return null;
 }
+function onPage(p){ // sahifadagi so'zlar va gap bo'laklari
+  const x0=book.getBoundingClientRect().left+p*step-4,x1=x0+step-60,words=new Set(),units=new Set(),done=new Set();
+  const inside=r=>{for(const q of r.getClientRects())if(q.right>x0&&q.left<x1)return true;return false};
+  for(const n of texts()){
+    let b=n.parentElement;while(b!==book&&!BLOCK.test(b.tagName))b=b.parentElement;if(done.has(b))continue;done.add(b);if(b!==book&&!inside(b))continue;
+    const f=flat(b),on=new Set(f.units.filter(u=>inside(range(f,u.a,u.z))));
+    for(const u of on)if(/\s/.test(u.text))units.add(u.text);for(const m of f.words)if(on.has(m.u))words.add(m.w)}
+  return {words,units};
+}
 // Uzun gapda tarjimon matnni tashlab ketadi, shuning uchun gap tinish belgilari bo'yicha bo'laklanadi
-function piece(s,a,z,i,max=150){
-  if(z-a<=max)return[a,z];
+function pieces(s,a,z,max=150){
+  if(z-a<=max)return[[a,z]];
   let cuts=[[a,z]];
   for(const re of[/[;:!?.][’”"')]*\s+|—|\)\s+/g,/,[’”"']*\s+/g]){
     cuts=cuts.flatMap(([x,y])=>{if(y-x<=max)return[[x,y]];const o=[];let p=x;for(const m of s.slice(x,y).matchAll(re)){const e=x+m.index+m[0].length;if(e<y){o.push([p,e]);p=e}}o.push([p,y]);return o});
     const out=[];for(const c of cuts){const l=out.at(-1);if(l&&c[1]-l[0]<=max&&(l[1]-l[0]<60||c[1]-c[0]<60||re.source[0]===','))l[1]=c[1];else out.push([...c])}
     cuts=out;
   }
-  return cuts.find(c=>i>=c[0]&&i<c[1])||[a,z];
+  return cuts;
 }
 const stem=t=>{t=t.toLowerCase();return t.length>5?t.slice(0,Math.max(4,t.length-2)):t};
 const find=(s,t)=>{const m=new RegExp('(^|[^\\p{L}‘’ʻʼ\'])('+stem(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(t.length>5?"[\\p{L}‘’ʻʼ']*":"(?![\\p{L}‘’ʻʼ'])")+')','iu').exec(s);return m&&[m.index+m[1].length,m[2].length]};
@@ -452,36 +486,46 @@ const hl=(n,r)=>{if(!window.CSS?.highlights)return;const h=r?new Highlight(r):ne
 const tip=$('#tip'),foot=$('#foot');let now=null,showT,tipT,allT,turnNo=0;
 function idle(){const l=el('div','line'),i=el('i'),p=(rec?.pct||0)+'%';i.style.width=p;l.append(i);foot.replaceChildren(l,el('div','pct',p))}
 function hideTip(){tip.hidden=true;hl('word');now=null}
-function hide(){clearTimeout(showT);clearTimeout(tipT);clearTimeout(allT);tipT=0;turnNo++;hideTip();hl('sent');idle()}
+function hide(){clearTimeout(showT);clearTimeout(tipT);clearTimeout(allT);tipT=0;next=null;turnNo++;hideTip();hl('sent');idle()}
 function place(box){tip.hidden=false;const h=tip.offsetHeight,w=tip.offsetWidth,above=box.top-h-11>4;tip.classList.toggle('low',!above);
   tip.style.top=(above?box.top-h-9:box.bottom+9)+'px';const c=box.left+box.width/2,x=Math.max(10,Math.min(innerWidth-w-10,c-w/2));tip.style.left=x+'px';tip.style.setProperty('--ax',Math.max(16,Math.min(w-16,c-x)))}
+let repaint=null;const refresh=()=>repaint?.(); // oldindan yuklash tugasa, ochiq oyna darhol to'ladi
 const FAIL='Tarjima kelmadi. Internetni tekshiring.';
 function open(h){
   const my=++turnNo,ok=()=>my===turnNo;clearTimeout(tipT);clearTimeout(allT);tipT=0;
-  now=h;hl('word',h.word);hl('sent',h.only?null:h.sent);
-  tip.replaceChildren(el('b','','…'));place(h.box);if(h.only)idle();
-  let W,S;
+  now=h;hl('word',h.word);hl('sent',h.only?null:h.sent);if(h.only)idle();
+  let W=ready.get('w:'+h.w),S=h.only?null:ready.get('s2:'+h.text);
   const draw=()=>{
-    let best=W?.t,m=null;
-    if(W&&S)for(const t of[W.t,...W.dict.flatMap(d=>d.terms)]){m=find(S.t,t);if(m){best=t;break}} // shu gapdagi ma'no birinchi turadi
-    if(W&&now===h){const rest=[W.t,...W.dict.flatMap(d=>d.terms)].filter((t,i,a)=>t.toLowerCase()!==best.toLowerCase()&&a.indexOf(t)===i).slice(0,2);
-      tip.replaceChildren(el('b','',best));if(rest.length)tip.append(el('span','',rest.join(', ')));place(h.box)}
-    if(S){const p=el('p');if(m)p.append(S.t.slice(0,m[0]),el('mark','',S.t.slice(m[0],m[0]+m[1])),S.t.slice(m[0]+m[1]));else p.append(S.t);foot.replaceChildren(p)}
+    const w=W||ready.get('q:'+h.w),g=S;let best=w?.t,m=null;
+    if(w&&g)for(const t of[w.t,...w.dict.flatMap(d=>d.terms)]){m=find(g.t,t);if(m){best=t;break}} // shu gapdagi ma'no birinchi turadi
+    if(now===h){if(w){const rest=[w.t,...w.dict.flatMap(d=>d.terms)].filter((t,i,a)=>t.toLowerCase()!==best.toLowerCase()&&a.indexOf(t)===i).slice(0,2);
+      tip.replaceChildren(el('b','',best));if(rest.length)tip.append(el('span','',rest.join(', ')))}else tip.replaceChildren(el('b','','…'));place(h.box)}
+    if(g){const p=el('p');if(m)p.append(g.t.slice(0,m[0]),el('mark','',g.t.slice(m[0],m[0]+m[1])),g.t.slice(m[0]+m[1]));else p.append(g.t);foot.replaceChildren(p)}
   };
-  translate(h.w,true).then(r=>{if(ok()){W=r;draw()}},()=>{if(ok()&&now===h){tip.replaceChildren(el('span','',FAIL));place(h.box)}});
-  if(!h.only)translate(h.text,false).then(r=>{if(ok()){S=r;draw()}},()=>{if(ok())foot.replaceChildren(el('div','pct',FAIL))});
+  draw();
+  repaint=()=>{if(!ok())return;if(!S&&!h.only)S=ready.get('s2:'+h.text)||ready.get('part:'+h.text);draw()};
+  const more=()=>translate(h.w,true).then(r=>{if(ok()){W=r;draw()}},()=>{if(ok()&&now===h&&!ready.has('q:'+h.w)){tip.replaceChildren(el('span','',FAIL));place(h.box)}});
+  if(!W){if(ready.has('q:'+h.w))setTimeout(()=>{if(ok()&&now===h)more()},260);else more()} // shoshib o'tilgan so'zlar uchun ortiqcha so'rov ketmaydi
+  if(!h.only&&!S){const e=ready.get('part:'+h.text);if(e){S=e;draw()}
+    translate(h.text,false,r=>{if(ok()){S=r;draw()}}).then(r=>{if(ok()){S=r;draw()}},()=>{if(ok()&&!S)foot.replaceChildren(el('div','pct',FAIL))})}
 }
 function leave(){if(!now||tipT)return;tipT=setTimeout(()=>{hideTip();tipT=0},220);clearTimeout(allT);allT=setTimeout(hide,5000)}
 const same=h=>now&&h&&now.key===h.key&&now.pos===h.pos;
+let next=null,px=0,py=0,raf=0,lx=0,ly=0,over=null;
 document.addEventListener('pointermove',e=>{
   if(e.pointerType==='touch'||e.buttons||$('#reader').hidden)return;
-  clearTimeout(showT);
-  const h=e.target.closest?.('#page')&&!phrase?hit(e.clientX,e.clientY):null;
-  if(!h)return leave();
-  if(same(h)){clearTimeout(tipT);clearTimeout(allT);tipT=0;return}
-  showT=setTimeout(()=>open(h),130);
-});
-document.documentElement.addEventListener('pointerleave',()=>{clearTimeout(showT);leave()});
+  lx=e.clientX;ly=e.clientY;over=e.target;if(!raf)raf=requestAnimationFrame(track);
+},{passive:true});
+function track(){ // bir kadrda bir marta
+  raf=0;
+  if(phrase){if(Math.hypot(lx-px,ly-py)<40)return;phrase=false}
+  const h=over?.closest?.('#page')?hit(lx,ly):null;
+  if(!h){clearTimeout(showT);next=null;return leave()}
+  if(same(h)){clearTimeout(showT);next=null;clearTimeout(tipT);clearTimeout(allT);tipT=0;return}
+  if(next&&next.key===h.key&&next.pos===h.pos)return;
+  clearTimeout(showT);next=h;showT=setTimeout(()=>{next=null;open(h)},50);
+}
+document.documentElement.addEventListener('pointerleave',()=>{clearTimeout(showT);next=null;leave()});
 let phrase=false;
 document.addEventListener('click',e=>{
   if(e.target.closest('.panel,#bar'))return;
@@ -489,7 +533,7 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('[data-go]');if(a){e.preventDefault();return void show(+a.dataset.go,{frag:a.dataset.frag})}
   const sel=getSelection(),t=clean(sel.toString()).slice(0,600);
   if(!sel.isCollapsed&&/\p{L}/u.test(t)){ // belgilangan ibora
-    hide();phrase=true;const my=++turnNo,put=(x,c)=>{if(my===turnNo)foot.replaceChildren(el(c?'div':'p',c,x))};
+    hide();phrase=true;px=e.clientX;py=e.clientY;const my=++turnNo,put=(x,c)=>{if(my===turnNo)foot.replaceChildren(el(c?'div':'p',c,x))};
     put('…');translate(t,false).then(r=>put(r.t),()=>put(FAIL,'pct'));return}
   phrase=false;const h=hit(e.clientX,e.clientY);if(!h)return hide();
   clearTimeout(showT);if(!same(h))open(h);
