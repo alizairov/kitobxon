@@ -21,6 +21,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .hero{background:var(--green);color:#f4f6ef}
 .hero .wrap{min-height:min(500px,74vh);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:56px;align-items:center;padding-block:52px}
 .hero h1{font:600 clamp(32px,4.8vw,56px)/1.08 "Literata Variable",Georgia,serif;margin:0 0 14px;text-wrap:balance}
+.hero:has(+[hidden]) .wrap{min-height:100vh}
 .hero p{margin:0;color:#c3d2c8;font-size:18px;max-width:42ch}
 .cta{display:inline-block;margin-top:32px;background:#ffdc55;color:#23282a;font-weight:600;font-size:17px;padding:14px 28px;border-radius:26px;cursor:pointer}.cta:hover{background:#ffe685}
 .hero :focus-visible,.hero label:has(:focus-visible){outline-color:#fff}
