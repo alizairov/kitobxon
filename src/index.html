@@ -14,7 +14,7 @@ body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "Figtree Var
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
 :focus-visible,label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
 input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
-::highlight(sent){background:var(--sent)}::highlight(word){background:var(--word)}
+#book .cap::highlight(sent),#book .cap::highlight(word){background:transparent}::highlight(sent){background:var(--sent)}::highlight(word){background:var(--word)}
 
 #home{min-height:100vh}
 .wrap{max-width:1080px;margin:auto;padding:0 32px}
@@ -60,7 +60,7 @@ body.drag{outline:3px dashed var(--ink);outline-offset:-14px}
 #book.still{transition:none}#book *{max-width:100%}
 #book p{margin:0 0 .75em}#book h1,#book h2,#book h3,#book h4{line-height:1.25;margin:1.2em 0 .8em;font-weight:600;break-after:avoid;text-wrap:balance;text-align:left;hyphens:none}
 #book h1:first-child,#book h2:first-child{text-align:center;margin:1.1em 0 1.3em}
-#book .lead::first-letter{float:left;font-size:3.35em;line-height:.82;padding:.06em .09em 0 0;font-weight:600;color:var(--cap)}
+#book .cap{float:left;font-size:3.35em;line-height:.82;padding:.06em .09em 0 0;font-weight:600;color:var(--cap)}
 :root{--cap:#1d4036}[data-theme=sepia]{--cap:#7a3b1d}[data-theme=tun]{--cap:#ffdc55}
 #book h1{font-size:1.55em}#book h2{font-size:1.35em}#book h3{font-size:1.15em}#book>:first-child{margin-top:.2em}
 #book img,#book svg{height:auto;width:auto;max-height:calc(var(--h)*.72);display:block;margin:.6em auto;break-inside:avoid}
@@ -294,7 +294,9 @@ async function show(n,{frag,at=0,end}={}){
   [...$('#toc').children].forEach((x,i)=>i===a?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current'));
   where=a>=0?bk.toc[a].label:'';$('#btitle').textContent=where||bk.title;
   const h=book.querySelector('h1,h2,h3'),lead=h&&[...book.querySelectorAll('p')].find(p=>p.textContent.trim()&&h.compareDocumentPosition(p)&4);
-  if(lead&&lead.textContent.trim().length>120&&/^\s*[\p{L}‘“"'’]/u.test(lead.textContent))lead.classList.add('lead');
+  if(lead&&lead.textContent.trim().length>120&&/^\s*[\p{L}‘“"'’]/u.test(lead.textContent)){ // bosh harf alohida element: ::first-letter bo'lsa, Chrome belgilashni bitta harfga surib chizadi
+    lead.classList.add('lead');const w=document.createTreeWalker(lead,4);let n;while((n=w.nextNode())&&!n.data.trim());
+    const m=n&&/^\s*[‘“"'’]*\p{L}/u.exec(n.data);if(m){const rest=n.splitText(m[0].length),c=el('span','cap');n.after(c);c.append(n)}}
   layout(at);
   const t=frag&&[...book.querySelectorAll('[data-id]')].find(e=>e.dataset.id===decodeURIComponent(frag));
   if(t)go(pageOf(t.getBoundingClientRect()));else if(end)go(pages-1);
