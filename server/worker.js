@@ -122,8 +122,8 @@ const num = x => Math.max(0, Math.floor(Number(x) || 0));
 async function books(req, env, me, id, part) {
   const m = req.method, key = async k => `${me.id}/${await sha(id)}/${k}`;
   if (!id) {
-    const r = await env.DB.prepare('SELECT id, title, author, art, size, file, cover, n, at, pct, chapter AS "where", last, deleted FROM books WHERE user = ?').bind(me.id).all();
-    return { books: r.results };
+    const r = await env.DB.prepare('SELECT id, title, author, art, size, file, cover, n, at, pct, chapter AS "where", last, deleted, marks FROM books WHERE user = ?').bind(me.id).all();
+    return { books: r.results.map(b => ({ ...b, marks: JSON.parse(b.marks || '[]') })) };
   }
   if (id.length > 300) throw new Bad(400, 'Nom uzun');
   if (!part && m === 'PUT') { // yangi kitob ma'lumoti
@@ -142,6 +142,19 @@ async function books(req, env, me, id, part) {
     const b = await req.json();
     await env.DB.prepare('UPDATE books SET n = ?, at = ?, pct = ?, chapter = ?, last = ? WHERE user = ? AND id = ? AND last < ?')
       .bind(num(b.n), num(b.at), Math.min(100, num(b.pct)), String(b.where || '').slice(0, 200), num(b.last), me.id, id, num(b.last)).run();
+    return { ok: 1 };
+  }
+  if (part === 'marks' && m === 'PUT') { // belgilar: har birining eng yangi holati qoladi
+    const got = await req.json(), row = await env.DB.prepare('SELECT marks FROM books WHERE user = ? AND id = ?').bind(me.id, id).first();
+    if (!row || !Array.isArray(got)) throw new Bad(404, 'Kitob topilmadi');
+    const all = new Map(JSON.parse(row.marks || '[]').map(x => [x.id, x]));
+    for (const x of got) {
+      const k = String(x.id || '').slice(0, 40), old = all.get(k), ts = num(x.ts);
+      if (k && (!old || ts > old.ts)) all.set(k, { id: k, n: num(x.n), a: num(x.a), b: num(x.b), c: String(x.c).slice(0, 1), t: String(x.t || '').slice(0, 5000), w: String(x.w || '').slice(0, 200), ts, ...(x.del ? { del: 1 } : {}) });
+    }
+    const json = JSON.stringify([...all.values()]);
+    if (json.length > 1500000) throw new Bad(413, 'Belgilar juda ko‘p');
+    await env.DB.prepare('UPDATE books SET marks = ? WHERE user = ? AND id = ?').bind(json, me.id, id).run();
     return { ok: 1 };
   }
   if (part === 'file' || part === 'cover') {
