@@ -150,7 +150,7 @@ async function books(req, env, me, id, part) {
     const all = new Map(JSON.parse(row.marks || '[]').map(x => [x.id, x]));
     for (const x of got) {
       const k = String(x.id || '').slice(0, 40), old = all.get(k), ts = num(x.ts);
-      if (k && (!old || ts > old.ts)) all.set(k, { id: k, n: num(x.n), a: num(x.a), b: num(x.b), c: String(x.c).slice(0, 1), t: String(x.t || '').slice(0, 5000), w: String(x.w || '').slice(0, 200), ts, ...(x.del ? { del: 1 } : {}) });
+      if (k && (!old || ts > old.ts)) all.set(k, { id: k, n: num(x.n), a: num(x.a), b: num(x.b), c: String(x.c).slice(0, 1), t: String(x.t || '').slice(0, 5000), w: String(x.w || '').slice(0, 200), ...(x.tr ? { tr: String(x.tr).slice(0, 5000) } : {}), ts, ...(x.del ? { del: 1 } : {}) });
     }
     const json = JSON.stringify([...all.values()]);
     if (json.length > 1500000) throw new Bad(413, 'Belgilar juda ko‘p');
