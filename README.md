@@ -22,6 +22,6 @@ npm run build
 
 `server/worker.js`: Telegram orqali kirish, kitoblar va o‘qilgan joyni qurilmalar orasida sinxronlash, adabiy tarjima. Birinchi kirgan Telegram hisobi kutubxona egasi bo‘ladi, boshqalar kira olmaydi.
 
-- `wrangler.jsonc` dagi `TELEGRAM_CLIENT_ID`: BotFather > Login Widget dagi Client ID (ochiq raqam).
+- `BOT_TOKEN` (Secret): BotFather dagi bot tokeni, faqat Cloudflare panelida turadi. `wrangler.jsonc` dagi `BOT_ID` shu bot raqamiga mos bo‘lishi kerak.
 - `GEMINI_KEY`: maxfiy, faqat Cloudflare panelida Secret sifatida qo‘yiladi.
 - Jadvallar: `server/schema.sql`.
