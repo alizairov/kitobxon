@@ -285,7 +285,7 @@ function tidy(f){ // bo'sh satrlarni siqadi, har satri alohida abzats bo'lgan sh
 }
 
 /* ---------- Hisob: Telegram orqali kirish va sinxronlash ---------- */
-const SERVER='',TELEGRAM_ID=0; // server manzili va botning Client ID raqami (ikkisi ham ochiq ma'lumot)
+const SERVER='https://kitobxon.alizairov23.workers.dev',TELEGRAM_ID=9114278478; // server manzili va botning Client ID raqami (ikkisi ham ochiq ma'lumot)
 const cloud={on:!!(SERVER&&TELEGRAM_ID),token:'',user:null,literary:false};
 try{const m=JSON.parse(localStorage.kitobxonMe||'null');if(cloud.on&&m?.token)Object.assign(cloud,m)}catch{}
 const remember=()=>{try{localStorage.kitobxonMe=JSON.stringify({token:cloud.token,user:cloud.user,literary:cloud.literary})}catch{}};
