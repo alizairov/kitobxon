@@ -161,6 +161,8 @@ const dbp=new Promise((ok,no)=>{const r=indexedDB.open('kitobxon',1);
   r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
 dbp.catch(()=>{});
 const db=async(store,mode,fn)=>{const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+// iPhone'dagi ayrim brauzerlar bazaga Blob saqlay olmaydi, shuning uchun fayl va muqova oddiy baytlar bo'lib yoziladi
+const pack=async b=>b instanceof Blob?{buf:await b.arrayBuffer(),type:b.type}:b, unpack=x=>x&&!(x instanceof Blob)&&x.buf?new Blob([x.buf],{type:x.type||''}):x;
 const get=(s,k)=>db(s,'readonly',o=>o.get(k)), all=s=>db(s,'readonly',o=>o.getAll()),
       put=(s,v,k)=>db(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)), rm=(s,k)=>db(s,'readwrite',o=>o.delete(k));
 
@@ -310,10 +312,10 @@ function whoBar(){
   const b=el('button','','Chiqish');b.onclick=()=>{call('POST','/auth/logout').catch(()=>{});signedOut()};w.replaceChildren(el('span','',cloud.user?.name||''),b);
 }
 async function upload(b){ // yangi kitobni serverga saqlaydi
-  const f=await get('files',b.id);if(!f)return;
+  const f=unpack(await get('files',b.id));if(!f)return;
   await call('PUT',bookPath(b.id),{title:b.title,author:b.author,art:b.art,size:f.size,n:b.n,at:b.at,pct:b.pct,where:b.where,last:b.last});
   if(b.marks?.length)await call('PUT',bookPath(b.id,'/marks'),b.marks);
-  if(b.cover)await call('PUT',bookPath(b.id,'/cover'),b.cover,{ms:60000});
+  if(b.cover)await call('PUT',bookPath(b.id,'/cover'),unpack(b.cover),{ms:60000});
   await call('PUT',bookPath(b.id,'/file'),new Blob([f],{type:'application/epub+zip'}),{ms:300000});
 }
 let syncing=null;
@@ -324,7 +326,7 @@ const sync=()=>syncing||=(async()=>{
   for(const r of remote.values()){
     const l=local.get(r.id);
     if(r.deleted){if(l&&l.last<=r.last){await rm('books',r.id);await rm('files',r.id);try{delete localStorage[posKey(r.id)]}catch{}changed=true}continue}
-    if(!l){if(!r.file)continue;const cover=r.cover?await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).catch(()=>null):null;
+    if(!l){if(!r.file)continue;const cover=r.cover?await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).then(pack).catch(()=>null):null;
       await put('books',{id:r.id,title:r.title,author:r.author,art:!!r.art,cover,n:r.n,at:r.at,pct:r.pct,where:r.where,last:r.last,marks:r.marks||[]});changed=true}
     else if(r.last>l.last&&rec?.id!==r.id){const {n,at,pct,where,last}=r;await put('books',{...l,n,at,pct,where,last});try{localStorage[posKey(r.id)]=JSON.stringify({n,at,pct,where,last})}catch{}changed=true}
     if(l&&JSON.stringify(l.marks||[])!==JSON.stringify(r.marks||[])){const g=mergeMarks(r.marks||[],l.marks||[]),o=rec?.id===r.id?rec:await get('books',r.id);o.marks=g;await put('books',o);if(o===rec&&!$('#reader').hidden)paintMarks();if(JSON.stringify(g)!==JSON.stringify(r.marks||[]))await call('PUT',bookPath(r.id,'/marks'),g).catch(()=>{})}
@@ -346,7 +348,7 @@ addEventListener('pagehide',()=>pushPos(true));
 let covers=[];
 const CLOTH=['#2f4a63','#7a2f35','#5b4a2a','#3f3a5e','#2b5a5a','#8a4b26'];
 function coverOf(b){
-  const c=el('div','cover'),u=b.cover&&URL.createObjectURL(b.cover);if(u)covers.push(u);
+  const c=el('div','cover'),u=b.cover&&URL.createObjectURL(unpack(b.cover));if(u)covers.push(u);
   if(u&&!b.art){c.style.backgroundImage=`url("${u}")`;return c}
   c.classList.add('made');let h=0;for(const x of b.title)h=(h*31+x.codePointAt(0))>>>0;c.style.setProperty('--c',CLOTH[h%CLOTH.length]);
   c.append(el('b','',b.title));if(u){const i=el('i');i.style.backgroundImage=`url("${u}")`;c.append(i)}c.append(el('small','',b.author||''));
@@ -389,17 +391,17 @@ async function addFile(f){
   try{
     const b=await openEpub(f),id=f.name+'|'+f.size;let rec;
     try{rec=await get('books',id);if(rec)withPos(rec);
-      else{rec={id,title:b.title,author:b.author,...await b.cover(),n:0,at:0,pct:0,last:Date.now()};await put('files',f,id);await put('books',rec);navigator.storage?.persist?.().catch(()=>{})}
+      else{rec={id,title:b.title,author:b.author,...await b.cover(),n:0,at:0,pct:0,last:Date.now()};rec.cover=await pack(rec.cover);await put('files',await pack(f),id);await put('books',rec);navigator.storage?.persist?.().catch(()=>{})}
     }catch{rec=rec||{id,title:b.title,n:0,at:0,pct:0};say('Kitob ochildi, lekin brauzer uni saqlay olmadi.')}
     await start(b,rec);if(cloud.token)sync();
   }catch(e){say(e.message)}
 }
 async function read(id){try{
-  let f=await get('files',id);
+  let f=unpack(await get('files',id));
   if(cloud.token){ // boshqa qurilmada o'qilgan bo'lsa, o'sha joydan ochiladi
     const r=(await call('GET','/books',undefined,{ms:f?1800:20000}).catch(e=>{if(!f)throw e;return{books:[]}})).books.find(b=>b.id===id),l=await get('books',id);
     if(r&&!r.deleted&&l&&r.last>withPos(l).last){const {n,at,pct,where,last}=r;await put('books',{...l,n,at,pct,where,last});try{localStorage[posKey(id)]=JSON.stringify({n,at,pct,where,last})}catch{}}
-    if(!f&&r?.file){say('Kitob yuklanmoqda…');f=await call('GET',bookPath(id,'/file'),undefined,{blob:true,ms:300000});await put('files',f,id);$('#msg').hidden=true}
+    if(!f&&r?.file){say('Kitob yuklanmoqda…');f=await call('GET',bookPath(id,'/file'),undefined,{blob:true,ms:300000});await put('files',await pack(f),id);$('#msg').hidden=true}
   }
   if(!f)throw Error('Kitob fayli topilmadi. Uni qayta yuklang.');await start(await openEpub(f),withPos(await get('books',id)))}catch(e){home();say(e.message)}}
 function wire(i){i.onchange=()=>{addFile(i.files[0]);i.value=''}}
