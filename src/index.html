@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="uz" data-theme="oq">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Kitobxon</title>
+<style>/*FONTS*/</style>
+<style>
+:root{--desk:#e4e7e0;--bg:#fffefa;--ink:#23282a;--soft:#66706c;--line:#cfd5cc;--hover:#d7dcd2;--sent:#fff3bd;--word:#ffdc55;--card:#fffefa;--green:#1d4036;--tip:#1d4036;--tipink:#fff;--shade:#1d2b2526;color-scheme:light}
+[data-theme=sepia]{--desk:#d8c7a3;--bg:#f9f0dc;--ink:#3b3024;--soft:#6f6049;--line:#c4b18a;--hover:#ccb98f;--sent:#f3dfa0;--word:#ecc552;--card:#fbf4e4;--shade:#4a351833}
+[data-theme=tun]{--desk:#101314;--bg:#1b1f20;--ink:#ccd1cf;--soft:#87918d;--line:#2d3433;--hover:#252b2b;--sent:#3a3823;--word:#73621a;--card:#262c2c;--tip:#dfe7e1;--tipink:#16201c;--shade:#00000080;color-scheme:dark}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;background:var(--desk);color:var(--ink);font:16px/1.5 "Figtree Variable",system-ui,sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer}
+:focus-visible,label:has(:focus-visible){outline:2px solid var(--ink);outline-offset:3px}
+input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
+::highlight(sent){background:var(--sent)}::highlight(word){background:var(--word)}
+
+#home{min-height:100vh}
+.wrap{max-width:1080px;margin:auto;padding:0 32px}
+.hero{background:var(--green);color:#f4f6ef}
+.hero .wrap{min-height:min(500px,74vh);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:56px;align-items:center;padding-block:52px}
+.hero h1{font:600 clamp(32px,4.8vw,56px)/1.08 "Literata Variable",Georgia,serif;margin:0 0 14px;text-wrap:balance}
+.hero p{margin:0;color:#c3d2c8;font-size:18px;max-width:42ch}
+.cta{display:inline-block;margin-top:32px;background:#ffdc55;color:#23282a;font-weight:600;font-size:17px;padding:14px 28px;border-radius:26px;cursor:pointer}.cta:hover{background:#ffe685}
+.hero :focus-visible,.hero label:has(:focus-visible){outline-color:#fff}
+.bar{height:4px;border-radius:2px;background:#ffffff2e;max-width:320px;margin-top:26px;overflow:hidden}.bar i{display:block;height:100%;background:#ffdc55}
+.hero .bar+p{font-size:15px;margin-top:10px}
+.hero .cover{width:clamp(190px,23vw,272px);box-shadow:0 2px 3px #0005,14px 22px 44px #0007}
+.hero svg.art{width:clamp(300px,42vw,500px);height:auto;display:block}
+#shelf{display:grid;grid-template-columns:repeat(auto-fill,minmax(158px,1fr));gap:38px 34px;padding-block:52px 72px}
+.book{position:relative}.open{display:block;width:100%;text-align:left}
+.cover{position:relative;aspect-ratio:2/3;border-radius:3px 7px 7px 3px;overflow:hidden;background:var(--c,#2f4a63) center/cover;color:#f8f1df;display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:0 1px 2px #0004,0 10px 22px #0003;transition:transform .18s,box-shadow .18s;container-type:inline-size}
+.cover::after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0004 0,#fff3 2.5%,#0000 4%,#0002 6%,#0000 9%)}
+.cover.made::before{content:"";position:absolute;inset:5cqw;border:1px solid #f8f1df80;border-radius:2px}
+.open:hover .cover{transform:translateY(-4px);box-shadow:0 2px 3px #0004,0 16px 30px #0004}
+.cover b{padding:15cqw 12cqw 0;font:600 10.5cqw/1.18 "Literata Variable",Georgia,serif;text-wrap:balance;overflow-wrap:break-word}
+.cover small{margin-top:auto;padding:4cqw 11cqw 12cqw;font-size:max(6cqw,10px);line-height:1.25}
+.cover i{flex:1;min-height:0;width:66%;margin-top:7cqw;background:#f8f1df center 20%/cover no-repeat;background-blend-mode:multiply;border-radius:50cqw 50cqw 2px 2px}
+.open span{display:block;margin-top:13px;color:var(--soft);font-size:15px}
+.del{position:absolute;top:8px;right:8px;z-index:2;min-width:32px;height:32px;padding:0 10px;border-radius:16px;background:#000a;color:#fff;font-size:14px;opacity:0}
+.book:hover .del,.del:focus-visible{opacity:1}@media(hover:none){.del{opacity:1}}
+.add{aspect-ratio:2/3;border:1.5px dashed var(--soft);border-radius:7px;display:grid;place-content:center;justify-items:center;gap:10px;color:var(--soft);cursor:pointer}
+.add:hover{background:var(--hover);color:var(--ink)}
+.hero .del{position:static;opacity:1;background:none;color:#c3d2c8;text-decoration:underline;text-underline-offset:3px;margin-left:12px;font-size:15px}
+body.drag{outline:3px dashed var(--ink);outline-offset:-14px}
+#msg{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);z-index:60;background:var(--ink);color:var(--bg);padding:12px 20px;border-radius:10px;width:max-content;max-width:calc(100vw - 32px)}
+
+#reader{position:fixed;inset:0;display:grid;grid-template-rows:56px minmax(0,1fr) 96px;touch-action:pan-y;overscroll-behavior:none}
+#bar{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;padding:0 12px;color:var(--soft)}
+#bar span{text-align:center;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 12px}
+.ic{width:44px;height:44px;border-radius:50%;display:inline-grid;place-items:center}.ic:hover,.ic[aria-expanded=true]{background:var(--hover);color:var(--ink)}
+.ic svg,.turn svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#stage{position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);grid-template-columns:minmax(24px,1fr) auto minmax(24px,1fr)}
+.turn{color:var(--soft);opacity:.55;display:grid;place-items:center}.turn:hover{opacity:1}.turn:focus-visible{outline-offset:-4px}
+#sheet{position:relative;min-height:0;display:grid;grid-template-rows:minmax(0,1fr);background:var(--bg);padding:46px 58px 38px;border-radius:5px;box-shadow:0 1px 1px var(--shade),3px 3px 0 -1px var(--bg),3px 3px 1px 0 var(--shade),-3px 3px 0 -1px var(--bg),-3px 3px 1px 0 var(--shade),0 16px 40px var(--shade)}
+#sheet.two::after{content:"";position:absolute;inset:0 calc(50% - 44px);pointer-events:none;background:linear-gradient(90deg,#0000,var(--shade) 49.6%,var(--shade) 50.4%,#0000);opacity:.55}
+#page{min-height:0;overflow:clip;overflow-clip-margin:4px}
+#book{height:100%;column-fill:auto;font:400 var(--size)/1.7 "Literata Variable",Georgia,serif;overflow-wrap:break-word;transition:transform .22s ease-out;orphans:2;widows:2;text-align:justify;hyphens:auto}
+#book.still{transition:none}#book *{max-width:100%}
+#book p{margin:0 0 .75em}#book h1,#book h2,#book h3,#book h4{line-height:1.25;margin:1.2em 0 .8em;font-weight:600;break-after:avoid;text-wrap:balance;text-align:left;hyphens:none}
+#book h1:first-child,#book h2:first-child{text-align:center;margin:1.1em 0 1.3em}
+#book .lead::first-letter{float:left;font-size:3.35em;line-height:.82;padding:.06em .09em 0 0;font-weight:600;color:var(--cap)}
+:root{--cap:#1d4036}[data-theme=sepia]{--cap:#7a3b1d}[data-theme=tun]{--cap:#ffdc55}
+#book h1{font-size:1.55em}#book h2{font-size:1.35em}#book h3{font-size:1.15em}#book>:first-child{margin-top:.2em}
+#book img,#book svg{height:auto;width:auto;max-height:calc(var(--h)*.72);display:block;margin:.6em auto;break-inside:avoid}
+#book p.blank{height:.2em;margin:0}#book .verse{margin:1.1em 0;line-height:1.55;text-align:left}
+#book a{color:inherit;text-underline-offset:3px}#book blockquote{margin:1em 1.4em}#book pre{white-space:pre-wrap;font-size:.85em}#book td,#book th{padding:4px 10px;border:1px solid var(--line)}
+[data-theme=sepia] #book img{mix-blend-mode:multiply}[data-theme=tun] #book img{opacity:.88}[data-theme=tun] #book img.gray{filter:invert(1);mix-blend-mode:screen}
+#foot{display:grid;place-content:center;padding:0 28px 14px;text-align:center}
+#foot p{margin:0;max-width:820px;max-height:80px;overflow:auto;font-size:18px;line-height:1.45;text-wrap:balance}#foot mark{background:var(--word);color:inherit;border-radius:3px;padding:0 3px}
+#foot .pct{font-size:14px;color:var(--soft)}#foot .line{width:200px;height:3px;border-radius:2px;background:var(--line);margin:0 auto 8px;overflow:hidden}#foot .line i{display:block;height:100%;background:var(--soft)}
+#tip{position:fixed;z-index:40;pointer-events:none;background:var(--tip);color:var(--tipink);border-radius:9px;padding:8px 15px 9px;box-shadow:0 6px 22px #0004;max-width:min(320px,calc(100vw - 20px));text-align:center}
+#tip::after{content:"";position:absolute;left:calc(var(--ax)*1px - 6px);bottom:-5px;width:12px;height:12px;background:inherit;transform:rotate(45deg);border-radius:2px}#tip.low::after{bottom:auto;top:-5px}
+#tip b{display:block;font-size:19px;font-weight:600;line-height:1.3}#tip span{display:block;font-size:14px;opacity:.78;line-height:1.35}
+.panel{position:fixed;z-index:30;top:58px;right:12px;background:var(--card);border-radius:14px;box-shadow:0 0 0 1px #0000000f,0 12px 40px #00000033}
+#toc{width:min(340px,calc(100vw - 24px));max-height:calc(100vh - 84px);overflow:auto;padding:8px}
+#toc button{display:block;width:100%;text-align:left;padding:10px 12px;border-radius:8px;line-height:1.35}#toc button:hover{background:var(--hover)}#toc [aria-current]{font-weight:700}
+#set{padding:14px 18px;display:flex;align-items:center;gap:8px}
+#set [data-size]{width:46px;height:46px;border-radius:50%;font:600 16px "Literata Variable",serif}#set [data-size="1"]{font-size:24px}#set [data-size]:hover{background:var(--hover)}
+#set [data-v]{width:34px;height:34px;border-radius:50%;border:1px solid #0003;margin-left:8px}#set [aria-pressed=true]{outline:2px solid var(--ink);outline-offset:3px}
+@media(max-width:700px){.wrap{padding:0 20px}.hero .wrap{grid-template-columns:minmax(0,1fr);gap:30px;padding-block:36px;justify-items:start}.hero .cover{order:-1;width:150px}.hero svg.art{width:100%}#shelf{grid-template-columns:repeat(2,minmax(0,1fr));gap:28px 20px;padding-block:32px}#stage{grid-template-columns:0 minmax(0,1fr) 0}#stage .turn{visibility:hidden}#sheet{padding:18px 22px 10px;border-radius:0;box-shadow:none}#reader{grid-template-rows:52px minmax(0,1fr) 104px}#foot{padding:0 18px 12px}#foot p{font-size:16px;max-height:90px}.turn svg{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<main id="home">
+  <div class="hero"><div class="wrap" id="top"></div></div>
+  <div class="wrap" id="shelf"></div>
+</main>
+<div id="reader" hidden>
+  <header id="bar"><button class="ic" id="back" aria-label="Kitoblarim" title="Kitoblarim"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><span id="btitle"></span>
+    <div><button class="ic" id="tocb" aria-label="Mundarija" title="Mundarija" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 7h14M5 12h14M5 17h9"/></svg></button><button class="ic" id="setb" aria-label="Harf va fon" title="Harf va fon" aria-expanded="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 18l5-12 5 12M4.8 14h6.4M15 18l3-7 3 7M16 16h4"/></svg></button></div></header>
+  <div id="stage"><button class="turn" id="prev" aria-label="Oldingi sahifa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><div id="sheet"><div id="page"><article id="book" lang="en"></article></div></div><button class="turn" id="next" aria-label="Keyingi sahifa"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></div>
+  <footer id="foot" aria-live="polite"></footer>
+  <nav id="toc" class="panel" aria-label="Mundarija" hidden></nav>
+  <div id="set" class="panel" hidden><button data-size="-1" aria-label="Harfni kichraytirish">A</button><button data-size="1" aria-label="Harfni kattalashtirish">A</button>
+    <button data-v="oq" aria-label="Oq fon" style="background:#fff"></button><button data-v="sepia" aria-label="Sepiya fon" style="background:#f6eedc"></button><button data-v="tun" aria-label="Tungi fon" style="background:#191b1e"></button></div>
+</div>
+<div id="tip" role="status" hidden></div><div id="msg" role="alert" hidden></div>
+<script>/*JSZIP*/</script>
+<script>/*PURIFY*/</script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const el=(tag,cls,text)=>{const e=document.createElement(tag);if(cls)e.className=cls;if(text!=null)e.textContent=text;return e};
+let msgT;const say=t=>{$('#msg').textContent=t;$('#msg').hidden=false;clearTimeout(msgT);msgT=setTimeout(()=>$('#msg').hidden=true,6000)};
+
+/* ---------- Xotira (IndexedDB) ---------- */
+const dbp=new Promise((ok,no)=>{const r=indexedDB.open('kitobxon',1);
+  r.onupgradeneeded=()=>{r.result.createObjectStore('books',{keyPath:'id'});r.result.createObjectStore('files');r.result.createObjectStore('tr')};
+  r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)});
+dbp.catch(()=>{});
+const db=async(store,mode,fn)=>{const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
+const get=(s,k)=>db(s,'readonly',o=>o.get(k)), all=s=>db(s,'readonly',o=>o.getAll()),
+      put=(s,v,k)=>db(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)), rm=(s,k)=>db(s,'readwrite',o=>o.delete(k));
+
+
+/* ---------- Sozlamalar ---------- */
+const cfg={size:20,theme:'oq'};
+try{const c=JSON.parse(localStorage.kitobxon||'{}');if(c.size)cfg.size=c.size;if(c.theme)cfg.theme=c.theme}catch{}
+function applyCfg(){
+  const r=document.documentElement;r.dataset.theme=cfg.theme;r.style.setProperty('--size',cfg.size+'px');
+  $$('#set [data-v]').forEach(b=>b.setAttribute('aria-pressed',cfg.theme===b.dataset.v));
+  try{localStorage.kitobxon=JSON.stringify(cfg)}catch{}
+}
+$('#set').addEventListener('click',e=>{const d=e.target.closest('button')?.dataset;if(!d)return;
+  if(d.v)cfg.theme=d.v;else cfg.size=Math.min(34,Math.max(14,cfg.size+2*d.size));
+  applyCfg();if(d.size){hide();layout(anchor)}});
+
+/* ---------- EPUB ---------- */
+const byTag=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+const xml=t=>new DOMParser().parseFromString(t.replace(/^\uFEFF/,''),'application/xml');
+const html=t=>new DOMParser().parseFromString(t.replace(/^\uFEFF?\s*<\?xml[^>]*\?>/,'').replace(/<(title|script|style|a|span|div|p|i|b|em|strong|h[1-6]|td|li)(\s[^<>]*)?\/>/gi,'<$1$2></$1>'),'text/html');
+function join(base,href){ // "OEBPS/a.xhtml" + "../img/x.png#y" -> yo'l
+  let p=href.split('#')[0];try{p=decodeURIComponent(p)}catch{}
+  if(!p)return base;
+  const out=p[0]==='/'?[]:base.split('/').slice(0,-1);
+  for(const s of p.split('/'))if(s==='..')out.pop();else if(s&&s!=='.')out.push(s);
+  return out.join('/');
+}
+async function isGray(blob){ // tungi fonda oq-qora chizmalar teskari rangga o'giriladi
+  try{const m=await createImageBitmap(blob,{resizeWidth:24,resizeHeight:24}),c=document.createElement('canvas').getContext('2d');c.drawImage(m,0,0);
+    const d=c.getImageData(0,0,24,24).data;let light=0;for(let i=0;i<d.length;i+=4){if(d[i+3]<250||Math.max(d[i],d[i+1],d[i+2])-Math.min(d[i],d[i+1],d[i+2])>18)return false;if(d[i]>170)light++}return light>220}catch{return false}
+}
+async function openEpub(blob){
+  let zip;try{zip=await JSZip.loadAsync(blob)}catch{throw Error('Bu fayl ochilmadi. EPUB fayl ekanini tekshiring.')}
+  const low={};for(const n in zip.files)low[n.toLowerCase()]=zip.files[n];
+  const file=p=>zip.files[p]||low[p.toLowerCase()], text=async p=>{const f=file(p);return f?f.async('string'):''};
+  const enc=await text('META-INF/encryption.xml');
+  if(/URI="[^"]+\.x?html?"/i.test(enc))throw Error('Bu kitob DRM bilan himoyalangan, shuning uchun ochib bo‘lmaydi. Himoyasiz EPUB kerak.');
+  const root=byTag(xml(await text('META-INF/container.xml')),'rootfile')[0]?.getAttribute('full-path');
+  if(!root||!file(root))throw Error('Fayl ichida kitob topilmadi. EPUB fayl ekanini tekshiring.');
+  const opf=xml(await text(root)),items={};
+  for(const i of byTag(opf,'item'))items[i.getAttribute('id')]={path:join(root,i.getAttribute('href')||''),type:i.getAttribute('media-type')||'',props:i.getAttribute('properties')||''};
+  const list=Object.values(items);
+  const spine=byTag(opf,'itemref').map(r=>items[r.getAttribute('idref')]).filter(i=>i&&file(i.path)).map(i=>i.path);
+  if(!spine.length)throw Error('Kitobda o‘qiladigan bob topilmadi.');
+  const sizes=spine.map(p=>file(p)._data?.uncompressedSize||1);
+  const toc=[];
+  const nav=list.find(i=>/\bnav\b/.test(i.props)),ncx=list.find(i=>/dtbncx/.test(i.type));
+  const add=(label,base,href,depth)=>{const n=spine.indexOf(join(base,href));label=label.replace(/\s+/g,' ').trim();if(n>=0&&label)toc.push({label,n,frag:href.split('#')[1]||'',depth})};
+  if(nav){const d=html(await text(nav.path)),n=[...d.querySelectorAll('nav')].find(x=>/toc/.test(x.getAttribute('epub:type')||''))||d.querySelector('nav');
+    n?.querySelectorAll('a[href]').forEach(a=>{let k=-1;for(let p=a;p&&p!==n;p=p.parentElement)if(/^[ou]l$/i.test(p.tagName))k++;add(a.textContent,nav.path,a.getAttribute('href'),Math.max(0,k))})}
+  if(!toc.length&&ncx)for(const p of byTag(xml(await text(ncx.path)),'navPoint')){let k=0;for(let q=p.parentElement;q&&q.localName==='navPoint';q=q.parentElement)k++;
+    add(byTag(p,'text')[0]?.textContent||'',ncx.path,byTag(p,'content')[0]?.getAttribute('src')||'',k)}
+  if(!toc.length)spine.forEach((_,n)=>toc.push({label:(n+1)+'-bo‘lim',n,frag:'',depth:0}));
+  const coverId=byTag(opf,'meta').find(m=>m.getAttribute('name')==='cover')?.getAttribute('content');
+  const cov=list.find(i=>/cover-image/.test(i.props))||(items[coverId]?.type.startsWith('image/')?items[coverId]:null)||list.find(i=>/cover/i.test(i.path)&&i.type.startsWith('image/'));
+  const urls={},gray={};
+  const img=async p=>{if(urls[p])return urls[p];const f=file(p);if(!f)return'';const type=list.find(i=>i.path===p)?.type||'';
+    const o=new Blob([await f.async('arraybuffer')],{type});gray[p]=await isGray(o);return urls[p]=URL.createObjectURL(o)};
+  // Kitob uslubidan faqat kursiv, qalin, markazlash kabi mayda narsalar olinadi
+  let css='';
+  for(const i of list.filter(i=>/css/.test(i.type)))try{const s=new CSSStyleSheet();s.replaceSync((await text(i.path)).replace(/@import[^;]*;/g,''));
+    for(const r of s.cssRules)if(r.selectorText&&!/(^|[\s,])(body|html|\*)/.test(r.selectorText)){
+      const keep=['font-style','font-weight','text-align','font-variant','vertical-align'].map(k=>[k,r.style.getPropertyValue(k)]).filter(x=>x[1]).map(x=>x.join(':')).join(';');
+      if(keep)css+=`#book :is(${r.selectorText.replace(/\.(-?[_a-zA-Z])/g,'.b-$1')}){${keep}}\n`}
+  }catch{}
+  return {title:byTag(opf,'title')[0]?.textContent.trim()||'Nomsiz kitob',author:byTag(opf,'creator').map(c=>c.textContent.trim()).join(', '),
+    async cover(){ // muqova bo'lmasa, kitobdagi birinchi rasm olinadi
+      let i=cov,art=false;
+      if(!i||!file(i.path)){art=true;i=null;for(const p of spine.slice(0,8)){const s=html(await text(p)).querySelector('img[src]')?.getAttribute('src');if(s&&file(join(p,s))){i={path:join(p,s)};i.type=list.find(x=>x.path===i.path)?.type||'';break}}}
+      return i?{cover:new Blob([await file(i.path).async('arraybuffer')],{type:i.type}),art}:{cover:null,art:false}},
+    gray,spine,sizes,toc,css,img,text,close(){Object.values(urls).forEach(u=>URL.revokeObjectURL(u))}};
+}
+async function chapter(b,n){
+  const path=b.spine[n],d=html(await b.text(path));
+  for(const e of d.body.querySelectorAll('*')){
+    if(e.id){e.dataset.id=e.id;e.removeAttribute('id')}
+    if(!e.dataset.id&&e.getAttribute('name')&&e.tagName==='A')e.dataset.id=e.getAttribute('name');
+    const c=e.getAttribute('class');if(c)e.setAttribute('class',c.trim().split(/\s+/).map(x=>'b-'+x).join(' '));
+    e.removeAttribute('style');
+    const t=e.tagName.toLowerCase();
+    if(t==='img'||t==='image'){const s=e.getAttribute('src')||e.getAttribute('xlink:href')||e.getAttribute('href')||'';
+      ['src','srcset','xlink:href','href','width','height'].forEach(a=>{if(t==='img'||!/width|height/.test(a))e.removeAttribute(a)});
+      if(s&&!/^\w+:/.test(s))e.dataset.src=join(path,s)}
+    if(t==='a'&&e.hasAttribute('href')){const h=e.getAttribute('href');
+      if(/^https?:/i.test(h)){e.setAttribute('target','_blank');e.setAttribute('rel','noopener')}
+      else{const k=b.spine.indexOf(join(path,h));e.removeAttribute('href');if(k>=0){e.setAttribute('href','#');e.dataset.go=k;e.dataset.frag=h.split('#')[1]||''}}}
+  }
+  const f=DOMPurify.sanitize(d.body.innerHTML,{RETURN_DOM_FRAGMENT:true,ADD_ATTR:['target'],FORBID_TAGS:['style','form','input','button','textarea','select','video','audio']});
+  await Promise.all([...f.querySelectorAll('[data-src]')].map(async e=>{const u=await b.img(e.dataset.src);if(u){e.setAttribute(e.tagName.toLowerCase()==='img'?'src':'href',u);if(b.gray[e.dataset.src])e.classList.add('gray')}}));
+  tidy(f);
+  return f;
+}
+
+function tidy(f){ // bo'sh satrlarni siqadi, har satri alohida abzats bo'lgan she'rni bitta bandga yig'adi
+  for(const p of f.querySelectorAll('p'))if(!p.textContent.trim()&&!p.querySelector('img,svg,[data-id]'))p.className='blank';
+  let run=[];const flush=()=>{
+    const open=run.filter(p=>!/[.!?’”"')*]\s*$/.test(p.textContent.trim())).length;
+    if(run.length>=3&&open/run.length>=.5){const v=run[0];v.classList.add('verse');for(const p of run.slice(1)){v.append(document.createElement('br'),...p.childNodes);p.remove()}}
+    run=[]};
+  for(const p of [...f.querySelectorAll('p')]){
+    const t=p.textContent.trim(),ok=t&&t.length<=60&&!p.querySelector('img,svg')&&!(run.length&&p.dataset.id);
+    if(run.length&&run.at(-1).nextElementSibling!==p)flush();
+    if(ok)run.push(p);else flush()}
+  flush();
+}
+
+/* ---------- Kutubxona ---------- */
+let covers=[];
+const CLOTH=['#2f4a63','#7a2f35','#5b4a2a','#3f3a5e','#2b5a5a','#8a4b26'];
+function coverOf(b){
+  const c=el('div','cover'),u=b.cover&&URL.createObjectURL(b.cover);if(u)covers.push(u);
+  if(u&&!b.art){c.style.backgroundImage=`url("${u}")`;return c}
+  c.classList.add('made');let h=0;for(const x of b.title)h=(h*31+x.codePointAt(0))>>>0;c.style.setProperty('--c',CLOTH[h%CLOTH.length]);
+  c.append(el('b','',b.title));if(u){const i=el('i');i.style.backgroundImage=`url("${u}")`;c.append(i)}c.append(el('small','',b.author||''));
+  return c;
+}
+const posKey=id=>'kitobxon:'+id, withPos=b=>{try{const p=JSON.parse(localStorage[posKey(b.id)]||'null');if(p&&p.last>=b.last)Object.assign(b,p)}catch{}return b};
+function picker(cls,text,plus){const l=el('label',cls);
+  if(plus)l.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
+  const i=el('input','file');i.type='file';i.accept='.epub,application/epub+zip';wire(i);l.append(text,i);return l}
+function eraser(b){const x=el('button','del','×');let sure=0;x.setAttribute('aria-label',b.title+': o‘chirish');
+  x.onclick=async()=>{if(!sure){sure=1;x.textContent='O‘chirilsinmi?';setTimeout(()=>{sure=0;x.textContent=x.dataset.t||'×'},3500);return}
+    await rm('books',b.id);await rm('files',b.id);try{delete localStorage[posKey(b.id)]}catch{}home()};return x}
+const ART=`<svg class="art" viewBox="0 0 500 330" aria-hidden="true"><path d="M250 74C205 44 120 40 34 56v226c86-16 171-12 216 18 45-30 130-34 216-18V56C380 40 295 44 250 74z" fill="#d9d5c4"/><path d="M250 66C205 38 124 34 42 48v222c82-14 163-10 208 18z" fill="#fffefa"/><path d="M250 66c45-28 126-32 208-18v222c-82-14-163-10-208 18z" fill="#fffefa"/><path d="M250 66v222c-10-6-20-11-32-14V54c12 3 22 7 32 12z" fill="#1d2b25" opacity=".09"/><g stroke="#c9ccc2" stroke-width="7" stroke-linecap="round"><path d="M74 92h136M74 118h136M74 144h96M74 170h136M74 196h136M74 222h70M290 92h136M290 118h136M290 144h28M396 144h30M290 170h136M290 196h136M290 222h100"/></g><rect x="326" y="131" width="62" height="26" rx="4" fill="#ffdc55"/><text x="357" y="149" text-anchor="middle" font-family="Literata Variable,Georgia,serif" font-size="16" fill="#23282a">reader</text><g><rect x="305" y="74" width="104" height="42" rx="9" fill="#1d4036"/><path d="M349 114h16l-8 9z" fill="#1d4036"/><text x="357" y="101" text-anchor="middle" font-family="Figtree Variable,sans-serif" font-weight="600" font-size="18" fill="#fff">kitobxon</text></g></svg>`;
+async function home(){
+  hide();try{delete localStorage.kitobxonOpen}catch{}
+  $('#reader').hidden=true;$('#home').hidden=false;document.title='Kitobxon';
+  let books=[];try{books=(await all('books')).map(withPos)}catch{say('Brauzer kitoblarni saqlashga ruxsat bermadi. Oddiy (inkognito bo‘lmagan) oynada oching.')}
+  books.sort((a,b)=>b.last-a.last);
+  covers.forEach(u=>URL.revokeObjectURL(u));covers=[];
+  const [b,...rest]=books,d=el('div'),pick='EPUB kitob tanlash';
+  if(b){ // oxirgi o'qilgan kitob
+    const go=el('button','cta',b.pct?'Davom ettirish':'O‘qishni boshlash'),bar=el('div','bar'),i=el('i'),x=eraser(b);go.onclick=()=>read(b.id);
+    x.dataset.t=x.textContent='O‘chirish';i.style.width=(b.pct||0)+'%';bar.append(i);
+    d.append(el('h1','',b.title),el('p','',b.author),bar,el('p','',(b.where?b.where+', ':'')+(b.pct||0)+'%'),go,x);
+    const c=el('button','open');c.style.width='auto';c.setAttribute('aria-label',b.title);c.append(coverOf(b));c.onclick=go.onclick;$('#top').replaceChildren(d,c);
+  }else{
+    d.append(el('h1','','Inglizcha kitobni o‘zbekcha tushunib o‘qing'),el('p','','Notanish so‘z ustiga kursorni olib boring: so‘z va gapning tarjimasi shu zahoti chiqadi.'),picker('cta',pick));
+    const t=el('template');t.innerHTML=ART;$('#top').replaceChildren(d,t.content);
+  }
+  $('#shelf').hidden=!b;
+  $('#shelf').replaceChildren(...rest.map(b=>{
+    const box=el('div','book'),o=el('button','open');o.setAttribute('aria-label',b.title);
+    o.append(coverOf(b),el('span','',b.pct?b.pct+'% o‘qildi':'Yangi'));o.onclick=()=>read(b.id);
+    box.append(o,eraser(b));return box}),picker('add','Kitob qo‘shish',1));
+}
+async function addFile(f){
+  if(!f)return;
+  if(!/\.epub$/i.test(f.name)&&f.type!=='application/epub+zip')return say('Bu EPUB emas. Nomi .epub bilan tugaydigan faylni tanlang.');
+  try{
+    const b=await openEpub(f),id=f.name+'|'+f.size;let rec;
+    try{rec=await get('books',id);if(rec)withPos(rec);
+      else{rec={id,title:b.title,author:b.author,...await b.cover(),n:0,at:0,pct:0,last:Date.now()};await put('files',f,id);await put('books',rec);navigator.storage?.persist?.().catch(()=>{})}
+    }catch{rec=rec||{id,title:b.title,n:0,at:0,pct:0};say('Kitob ochildi, lekin brauzer uni saqlay olmadi.')}
+    await start(b,rec);
+  }catch(e){say(e.message)}
+}
+async function read(id){try{const f=await get('files',id);if(!f)throw Error('Kitob fayli topilmadi. Uni qayta yuklang.');await start(await openEpub(f),withPos(await get('books',id)))}catch(e){home();say(e.message)}}
+function wire(i){i.onchange=()=>{addFile(i.files[0]);i.value=''}}
+let dragT;
+addEventListener('dragover',e=>{if(![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();document.body.classList.add('drag');clearTimeout(dragT);dragT=setTimeout(()=>document.body.classList.remove('drag'),200)});
+addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();addFile(e.dataTransfer.files[0])});
+
+/* ---------- O'qish: matn ustunlarga bo'linib, sahifalab suriladi ---------- */
+let bk,rec,cur=0,page=0,pages=1,step=1,anchor=0,job=0,where='';
+const sheet=el('style');document.head.append(sheet);
+const book=$('#book');
+async function start(b,r){
+  bk?.close();bk=b;rec=r;sheet.textContent=b.css;try{localStorage.kitobxonOpen=r.id}catch{}
+  $('#home').hidden=true;$('#reader').hidden=false;document.title=b.title;
+  $('#toc').replaceChildren(...b.toc.map(t=>{const x=el('button','',t.label);x.style.paddingLeft=12+t.depth*18+'px';x.onclick=()=>{panel();show(t.n,{frag:t.frag})};return x}));
+  await show(Math.min(r.n||0,b.spine.length-1),{at:r.at||0});
+}
+async function show(n,{frag,at=0,end}={}){
+  if(n<0||n>=bk.spine.length)return;
+  const my=++job;hide();const f=await chapter(bk,n);if(my!==job)return;
+  cur=n;book.classList.add('still');book.replaceChildren(f);
+  await Promise.all([document.fonts?.load('20px "Literata Variable"'),...[...book.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))]);if(my!==job)return;
+  let a=-1;bk.toc.forEach((x,i)=>{if(x.n<=n&&(a<0||x.n>bk.toc[a].n))a=i});
+  [...$('#toc').children].forEach((x,i)=>i===a?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current'));
+  where=a>=0?bk.toc[a].label:'';$('#btitle').textContent=where||bk.title;
+  const h=book.querySelector('h1,h2,h3'),lead=h&&[...book.querySelectorAll('p')].find(p=>p.textContent.trim()&&h.compareDocumentPosition(p)&4);
+  if(lead&&lead.textContent.trim().length>120&&/^\s*[\p{L}‘“"'’]/u.test(lead.textContent))lead.classList.add('lead');
+  layout(at);
+  const t=frag&&[...book.querySelectorAll('[data-id]')].find(e=>e.dataset.id===decodeURIComponent(frag));
+  if(t)go(pageOf(t.getBoundingClientRect()));else if(end)go(pages-1);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>book.classList.remove('still')));
+}
+function layout(at){ // at: bobdagi nechanchi harfdan boshlab ko'rsatish
+  if($('#reader').hidden||!bk)return;
+  const gap=72,vw=innerWidth,two=vw>=1080,W=two?Math.min(vw-250,1180):vw<700?vw-44:Math.min(vw-230,640),h=$('#page').clientHeight;$('#sheet').classList.toggle('two',two);
+  book.classList.add('still');book.style.cssText=`width:${W}px;column-width:${two?(W-gap)/2:W}px;column-gap:${gap}px;--h:${h}px`;
+  step=W+gap;pages=Math.max(1,Math.ceil((book.scrollWidth+gap-4)/step));
+  const r=at>0&&charRect(at);go(r?pageOf(r):0,at);
+  requestAnimationFrame(()=>requestAnimationFrame(()=>book.classList.remove('still')));
+}
+const pageOf=r=>Math.max(0,Math.min(pages-1,Math.floor((r.left-book.getBoundingClientRect().left+2)/step)));
+const texts=function*(){const w=document.createTreeWalker(book,4);let n;while(n=w.nextNode())yield n};
+function charRect(i){for(const n of texts()){if(i<n.length){const r=document.createRange();r.setStart(n,i);r.setEnd(n,i+1);return r.getClientRects()[0]||n.parentElement.getBoundingClientRect()}i-=n.length}}
+function firstChar(){ // sahifadagi birinchi harf: harf o'lchami o'zgarsa ham joy yo'qolmaydi
+  const x0=page*step-2,left=book.getBoundingClientRect().left;let i=0;
+  for(const n of texts()){
+    if(n.data.trim()){const r=document.createRange();r.selectNodeContents(n);const rs=r.getClientRects();
+      if(rs.length&&rs[rs.length-1].left-left>=x0){let a=0,b=n.length-1;
+        const inPage=k=>{r.setStart(n,k);r.setEnd(n,k+1);const q=r.getClientRects()[0];return!q||q.left-left>=x0};
+        while(a<b){const m=a+b>>1;if(inPage(m))b=m;else a=m+1}return i+a}}
+    i+=n.length}
+  return 0;
+}
+function go(p,at){
+  page=p;book.style.transform=`translateX(${-p*step}px)`;
+  anchor=at??(p?null:0);if(anchor===null)anchor=firstChar();
+  const sum=a=>a.reduce((x,y)=>x+y,0),pct=Math.min(100,Math.round(100*(sum(bk.sizes.slice(0,cur))+bk.sizes[cur]*(cur===bk.spine.length-1&&p===pages-1?1:p/pages))/sum(bk.sizes)));
+  Object.assign(rec,{n:cur,at:anchor,pct,where,last:Date.now()});
+  try{localStorage[posKey(rec.id)]=JSON.stringify({n:cur,at:anchor,pct,where,last:rec.last})}catch{}
+  put('books',rec).catch(()=>{});idle();
+}
+function turn(d){hide();if(page+d>=0&&page+d<pages)go(page+d);else if(d>0)show(cur+1);else show(cur-1,{end:true})}
+$('#prev').onclick=()=>turn(-1);$('#next').onclick=()=>turn(1);
+let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(()=>{hide();layout(anchor)},120)});
+let wl=0,wt=0,wd=0;
+$('#reader').addEventListener('wheel',e=>{if(e.ctrlKey||e.target.closest('.panel,#foot p'))return;e.preventDefault();
+  const d=Math.abs(e.deltaY)>Math.abs(e.deltaX)?e.deltaY:e.deltaX,a=Math.abs(d),t=performance.now();
+  if(a>4&&t-wt>380&&(t-wl>140||a>wd*1.6+12)){wt=t;turn(d>0?1:-1)}wl=t;wd=a},{passive:false});
+let tx=null;
+$('#stage').addEventListener('touchstart',e=>{tx=e.touches.length===1?[e.touches[0].clientX,e.touches[0].clientY]:null},{passive:true});
+$('#stage').addEventListener('touchend',e=>{if(!tx||!getSelection().isCollapsed)return;const c=e.changedTouches[0],dx=c.clientX-tx[0];if(Math.abs(dx)>45&&Math.abs(dx)>Math.abs(c.clientY-tx[1])*1.5)turn(dx<0?1:-1)});
+function panel(id){for(const p of['toc','set']){const on=p===id&&$('#'+p).hidden;$('#'+p).hidden=!on;$(`#${p}b`).setAttribute('aria-expanded',on)}
+  if(id==='toc'&&!$('#toc').hidden)$('#toc [aria-current]')?.scrollIntoView({block:'center'})}
+$('#tocb').onclick=()=>panel('toc');$('#setb').onclick=()=>panel('set');
+$('#back').onclick=()=>{panel();job++;home()};
+addEventListener('keydown',e=>{if($('#reader').hidden||e.ctrlKey||e.metaKey||e.altKey)return;
+  if(e.key==='Escape'){hide();panel()}
+  const onBtn=e.target.closest?.('button');
+  if(e.key==='ArrowRight'||e.key==='PageDown'||(e.key===' '&&!onBtn)){e.preventDefault();turn(1)}
+  if(e.key==='ArrowLeft'||e.key==='PageUp'){e.preventDefault();turn(-1)}});
+
+/* ---------- Tarjima ---------- */
+const live=new Map();
+const clean=s=>s.replace(/\u00AD/g,'').replace(/\s+/g,' ').trim();
+async function google(q,dict){
+  const u='https://translate.googleapis.com/translate_a/single?client=gtx&sl=en&tl=uz&hl=en&dj=1&dt=t'+(dict?'&dt=bd&dt=rm':'')+'&q='+encodeURIComponent(q);
+  const r=await fetch(u,{signal:AbortSignal.timeout(9000)});if(!r.ok)throw Error(r.status);const j=await r.json(),s=j.sentences||[];
+  const t=s.map(x=>x.trans||'').join('').trim();if(!t)throw Error('empty');
+  return {t,ipa:s.find(x=>x.src_translit)?.src_translit||'',dict:(j.dict||[]).map(d=>({pos:d.pos,terms:(d.terms||[]).slice(0,5)}))};
+}
+async function memory(q){
+  const r=await fetch('https://api.mymemory.translated.net/get?langpair=en|uz&q='+encodeURIComponent(q.slice(0,480)),{signal:AbortSignal.timeout(9000)}),j=await r.json();
+  if(j.responseStatus!=200||j.quotaFinished||!j.responseData?.translatedText)throw Error('memory');
+  return {t:new DOMParser().parseFromString(j.responseData.translatedText,'text/html').body.textContent,ipa:'',dict:[]};
+}
+function translate(q,dict){
+  const k=(dict?'w:':'s2:')+q;if(live.has(k))return live.get(k);
+  const p=(async()=>{const c=await get('tr',k).catch(()=>null);if(c)return c;
+    let r;try{r=await google(q,dict)}catch{return memory(q)}
+    // Natija juda qisqa bo'lsa, Google gapning bir qismini tashlab ketgan bo'ladi
+    if(!dict&&q.length>40&&r.t.length<q.length*.55){const m=await memory(q).catch(()=>null);if(m&&m.t.length>r.t.length)r=m}
+    put('tr',r,k).catch(()=>{});return r})();
+  live.set(k,p);p.catch(()=>live.delete(k));return p;
+}
+
+/* ---------- Kursor ostidagi so'z va gap ---------- */
+const BLOCK=/^(P|DIV|LI|UL|OL|H[1-6]|BLOCKQUOTE|TD|TH|TR|TABLE|TBODY|DD|DT|DL|SECTION|ARTICLE|FIGURE|FIGCAPTION|PRE|ASIDE|HEADER|FOOTER|MAIN|HR)$/;
+const seg=new Intl.Segmenter('en',{granularity:'sentence'}),flats=new WeakMap();
+function flat(block){ // blokdagi matnni bitta satrga yig'adi, har bo'lak qaysi tugundan ekanini eslab qoladi
+  if(flats.has(block))return flats.get(block);
+  let s='';const parts=[];
+  (function walk(n){for(const c of n.childNodes){
+    if(c.nodeType===3){parts.push({node:c,at:s.length});s+=c.data.replace(/\s/g,' ')}
+    else if(c.nodeType===1){if(c.tagName==='BR')s+=' ';else if(BLOCK.test(c.tagName)){s+='\n';walk(c);s+='\n'}else walk(c)}}})(block);
+  const sents=[];
+  for(const {segment,index} of seg.segment(s)){const l=sents.at(-1),prev=l&&s.slice(l[0],l[1]);
+    if(l&&!prev.endsWith('\n')&&(/(^|[\s(“"])(Mr|Mrs|Ms|Dr|St|Prof|Capt|Col|Gen|Lt|Sr|Jr|vs|No|[A-Z])\.\s*$/.test(prev)||/^[\s”’"')]*[a-z]/.test(segment)))l[1]=index+segment.length;
+    else sents.push([index,index+segment.length])}
+  const r={s,parts,sents};flats.set(block,r);return r;
+}
+function range(f,a,b){
+  const at=(i,end)=>{let p=f.parts[0];for(const x of f.parts)if(end?x.at<i:x.at<=i)p=x;return[p.node,Math.min(i-p.at,p.node.length)]};
+  const r=document.createRange();r.setStart(...at(a));r.setEnd(...at(b,true));return r;
+}
+function caret(x,y){
+  if(document.caretPositionFromPoint){const c=document.caretPositionFromPoint(x,y);return c&&[c.offsetNode,c.offset]}
+  const r=document.caretRangeFromPoint?.(x,y);return r&&[r.startContainer,r.startOffset];
+}
+function hit(x,y){
+  const c=caret(x,y);if(!c||c[0].nodeType!==3)return null;
+  const host=c[0].parentElement?.closest('#book');if(!host)return null;
+  let b=c[0].parentElement;while(b!==host&&!BLOCK.test(b.tagName))b=b.parentElement;
+  const f=flat(b),p=f.parts.find(q=>q.node===c[0]);if(!p)return null;const i=p.at+c[1];
+  for(const m of f.s.matchAll(/[\p{L}\p{N}\u00AD]+(?:['’\-‑][\p{L}\p{N}\u00AD]+)*/gu)){
+    if(m.index>i)break;const e=m.index+m[0].length;if(e<i||!/\p{L}/u.test(m[0]))continue;
+    const r=range(f,m.index,e),box=[...r.getClientRects()].find(q=>x>=q.left-1&&x<=q.right+1&&y>=q.top-4&&y<=q.bottom+4);
+    if(!box)continue;
+    let [a,z]=f.sents.find(q=>m.index>=q[0]&&m.index<q[1])||[m.index,e];
+    const start=a;[a,z]=piece(f.s,a,z,m.index);
+    while(a<z&&/\s/.test(f.s[a]))a++;while(z>a&&/\s/.test(f.s[z-1]))z--;
+    let w=clean(m[0]).replace(/’/g,"'");
+    const first=!/\p{L}/u.test(f.s.slice(start,m.index));
+    if(w!=='I'&&!/^I'/.test(w)&&(first||(w.length>1&&w===w.toUpperCase())))w=w.toLowerCase();
+    return {key:b,pos:m.index,w,box,word:r,sent:range(f,a,z),text:clean(f.s.slice(a,z)).slice(0,1800),at:(m.index-a)/(z-a||1),only:a===m.index&&z<=e+1};
+  }
+  return null;
+}
+// Uzun gapda tarjimon matnni tashlab ketadi, shuning uchun gap tinish belgilari bo'yicha bo'laklanadi
+function piece(s,a,z,i,max=150){
+  if(z-a<=max)return[a,z];
+  let cuts=[[a,z]];
+  for(const re of[/[;:!?.][’”"')]*\s+|—|\)\s+/g,/,[’”"']*\s+/g]){
+    cuts=cuts.flatMap(([x,y])=>{if(y-x<=max)return[[x,y]];const o=[];let p=x;for(const m of s.slice(x,y).matchAll(re)){const e=x+m.index+m[0].length;if(e<y){o.push([p,e]);p=e}}o.push([p,y]);return o});
+    const out=[];for(const c of cuts){const l=out.at(-1);if(l&&c[1]-l[0]<=max&&(l[1]-l[0]<60||c[1]-c[0]<60||re.source[0]===','))l[1]=c[1];else out.push([...c])}
+    cuts=out;
+  }
+  return cuts.find(c=>i>=c[0]&&i<c[1])||[a,z];
+}
+const stem=t=>{t=t.toLowerCase();return t.length>5?t.slice(0,Math.max(4,t.length-2)):t};
+const find=(s,t)=>{const m=new RegExp('(^|[^\\p{L}‘’ʻʼ\'])('+stem(t).replace(/[.*+?^${}()|[\]\\]/g,'\\$&')+(t.length>5?"[\\p{L}‘’ʻʼ']*":"(?![\\p{L}‘’ʻʼ'])")+')','iu').exec(s);return m&&[m.index+m[1].length,m[2].length]};
+
+const hl=(n,r)=>{if(!window.CSS?.highlights)return;const h=r?new Highlight(r):new Highlight();h.priority=n==='word'?1:0;CSS.highlights.set(n,h)};
+const tip=$('#tip'),foot=$('#foot');let now=null,showT,tipT,allT,turnNo=0;
+function idle(){const l=el('div','line'),i=el('i'),p=(rec?.pct||0)+'%';i.style.width=p;l.append(i);foot.replaceChildren(l,el('div','pct',p))}
+function hideTip(){tip.hidden=true;hl('word');now=null}
+function hide(){clearTimeout(showT);clearTimeout(tipT);clearTimeout(allT);tipT=0;turnNo++;hideTip();hl('sent');idle()}
+function place(box){tip.hidden=false;const h=tip.offsetHeight,w=tip.offsetWidth,above=box.top-h-11>4;tip.classList.toggle('low',!above);
+  tip.style.top=(above?box.top-h-9:box.bottom+9)+'px';const c=box.left+box.width/2,x=Math.max(10,Math.min(innerWidth-w-10,c-w/2));tip.style.left=x+'px';tip.style.setProperty('--ax',Math.max(16,Math.min(w-16,c-x)))}
+const FAIL='Tarjima kelmadi. Internetni tekshiring.';
+function open(h){
+  const my=++turnNo,ok=()=>my===turnNo;clearTimeout(tipT);clearTimeout(allT);tipT=0;
+  now=h;hl('word',h.word);hl('sent',h.only?null:h.sent);
+  tip.replaceChildren(el('b','','…'));place(h.box);if(h.only)idle();
+  let W,S;
+  const draw=()=>{
+    let best=W?.t,m=null;
+    if(W&&S)for(const t of[W.t,...W.dict.flatMap(d=>d.terms)]){m=find(S.t,t);if(m){best=t;break}} // shu gapdagi ma'no birinchi turadi
+    if(W&&now===h){const rest=[W.t,...W.dict.flatMap(d=>d.terms)].filter((t,i,a)=>t.toLowerCase()!==best.toLowerCase()&&a.indexOf(t)===i).slice(0,2);
+      tip.replaceChildren(el('b','',best));if(rest.length)tip.append(el('span','',rest.join(', ')));place(h.box)}
+    if(S){const p=el('p');if(m)p.append(S.t.slice(0,m[0]),el('mark','',S.t.slice(m[0],m[0]+m[1])),S.t.slice(m[0]+m[1]));else p.append(S.t);foot.replaceChildren(p)}
+  };
+  translate(h.w,true).then(r=>{if(ok()){W=r;draw()}},()=>{if(ok()&&now===h){tip.replaceChildren(el('span','',FAIL));place(h.box)}});
+  if(!h.only)translate(h.text,false).then(r=>{if(ok()){S=r;draw()}},()=>{if(ok())foot.replaceChildren(el('div','pct',FAIL))});
+}
+function leave(){if(!now||tipT)return;tipT=setTimeout(()=>{hideTip();tipT=0},220);clearTimeout(allT);allT=setTimeout(hide,5000)}
+const same=h=>now&&h&&now.key===h.key&&now.pos===h.pos;
+document.addEventListener('pointermove',e=>{
+  if(e.pointerType==='touch'||e.buttons||$('#reader').hidden)return;
+  clearTimeout(showT);
+  const h=e.target.closest?.('#page')&&!phrase?hit(e.clientX,e.clientY):null;
+  if(!h)return leave();
+  if(same(h)){clearTimeout(tipT);clearTimeout(allT);tipT=0;return}
+  showT=setTimeout(()=>open(h),130);
+});
+document.documentElement.addEventListener('pointerleave',()=>{clearTimeout(showT);leave()});
+let phrase=false;
+document.addEventListener('click',e=>{
+  if(e.target.closest('.panel,#bar'))return;
+  panel();if(!e.target.closest('#page')){phrase=false;return}
+  const a=e.target.closest('[data-go]');if(a){e.preventDefault();return void show(+a.dataset.go,{frag:a.dataset.frag})}
+  const sel=getSelection(),t=clean(sel.toString()).slice(0,600);
+  if(!sel.isCollapsed&&/\p{L}/u.test(t)){ // belgilangan ibora
+    hide();phrase=true;const my=++turnNo,put=(x,c)=>{if(my===turnNo)foot.replaceChildren(el(c?'div':'p',c,x))};
+    put('…');translate(t,false).then(r=>put(r.t),()=>put(FAIL,'pct'));return}
+  phrase=false;const h=hit(e.clientX,e.clientY);if(!h)return hide();
+  clearTimeout(showT);if(!same(h))open(h);
+});
+applyCfg();
+let openId;try{openId=localStorage.kitobxonOpen}catch{}
+openId?read(openId):home();
+}
+</script>
+</body>
+</html>

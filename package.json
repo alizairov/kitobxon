@@ -1,0 +1,11 @@
+{
+  "name": "kitobxon",
+  "private": true,
+  "scripts": { "build": "python3 build.py" },
+  "dependencies": {
+    "@fontsource-variable/figtree": "6.0.0",
+    "@fontsource-variable/literata": "6.0.2",
+    "dompurify": "3.2.6",
+    "jszip": "3.10.1"
+  }
+}
