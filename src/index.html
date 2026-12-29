@@ -281,27 +281,36 @@ async function call(method,path,body,opt={}){
 }
 const bookPath=(id,p='')=>'/books/'+encodeURIComponent(id)+p;
 function signedOut(){cloud.token='';cloud.user=null;cloud.literary=false;try{delete localStorage.kitobxonMe}catch{}job++;home()}
-let tgLib;
-const telegram=()=>tgLib||=new Promise((ok,no)=>{const x=el('script');x.src='https://oauth.telegram.org/js/telegram-login.js';x.onload=()=>window.Telegram?.Login?ok(window.Telegram.Login):no(Error());x.onerror=()=>{tgLib=null;x.remove();no(Error())};document.head.append(x)});
-let ticket=null; // oyna bosilgan zahoti ochilishi uchun ruxsatnoma oldindan olinadi, aks holda brauzer oynani to'sadi
-const prepare=()=>{const t=ticket={at:Date.now()};t.ready=Promise.all([telegram(),call('POST','/auth/nonce')]).then(([lib,{nonce}])=>{t.lib=lib;t.nonce=nonce},()=>{t.fail=true});return t.ready};
-function loginView(){
+const rand=()=>{const b=crypto.getRandomValues(new Uint8Array(32));return btoa(String.fromCharCode(...b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,'')};
+let loginError='';
+async function startLogin(){ // Telegram sahifasiga shu oynaning o'zida o'tadi: telefonda qo'shimcha oyna to'silib qoladi
+  const {nonce,app,ready}=await call('POST','/auth/nonce');if(!ready)throw Object.assign(Error('Kirish hali sozlanmagan. Birozdan keyin urinib ko‘ring.'),{status:501});
+  const state=rand(),verifier=rand(),d=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(verifier)));
+  localStorage.kitobxonLogin=JSON.stringify({state,verifier,nonce,at:Date.now()});
+  location.assign('https://oauth.telegram.org/auth?'+new URLSearchParams({client_id:TELEGRAM_ID,redirect_uri:app,response_type:'code',scope:'openid profile',state,nonce,code_challenge:btoa(String.fromCharCode(...d)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=/g,''),code_challenge_method:'S256'}));
+}
+async function finishLogin(){ // Telegram'dan qaytganda kirishni yakunlaydi
+  const q=new URLSearchParams(location.search),state=q.get('state');if(!cloud.on||!state||!(q.has('code')||q.has('error')))return;
+  history.replaceState(null,'',location.pathname+location.hash);let l;
+  try{l=JSON.parse(localStorage.kitobxonLogin||'null');delete localStorage.kitobxonLogin}catch{}
+  if(cloud.token)return;
+  if(q.has('error')||!l||l.state!==state){loginError='Kirish yakunlanmadi. Yana bir marta bosing.';return}
+  loginView('Kirilmoqda…');
+  try{Object.assign(cloud,await call('POST','/auth/code',{code:q.get('code'),verifier:l.verifier,nonce:l.nonce},{ms:30000}));remember();aiState()}
+  catch(x){loginError=x.status?x.message:'Server javob bermadi. Birozdan keyin qayta urinib ko‘ring.'}
+}
+function loginView(wait){
   const d=el('div'),b=el('button','cta tg'),e=el('p','err');e.setAttribute('role','alert');
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path d="M5.3 11.8l11.5-4.6c.6-.2 1 .1.8.9l-2 9.2c-.1.7-.5.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.3.3-.6.3l.2-3 5.6-5.1c.2-.2 0-.3-.4-.1l-6.9 4.4-3-.9c-.6-.2-.6-.6.4-.8z" fill="#fff"/></svg>';
   b.append('Telegram orqali kirish');
   const busy=x=>{b.disabled=x};
   b.onclick=async()=>{
-    e.textContent='';if(!ticket||ticket.fail||Date.now()-ticket.at>480000){busy(true);await prepare();busy(false)}else if(!ticket.lib){busy(true);await ticket.ready;busy(false)}
-    if(!ticket.lib){e.textContent='Telegram’ga ulanib bo‘lmadi. Internetni tekshirib, qayta bosing.';return}
-    const t=ticket;ticket=null;
-    t.lib.auth({client_id:TELEGRAM_ID,scope:['profile'],nonce:t.nonce},async r=>{
-      if(!r||r.error||!r.id_token){prepare();e.textContent='Kirish yakunlanmadi. Yana bir marta bosing.';return}
-      busy(true);
-      try{const m=await call('POST','/auth/telegram',{id_token:r.id_token});Object.assign(cloud,m);remember();aiState();await home();sync()}
-      catch(x){prepare();busy(false);e.textContent=x.status?x.message:'Server javob bermadi. Birozdan keyin qayta urinib ko‘ring.'}});
+    e.textContent='';busy(true);
+    try{await startLogin()}catch(x){busy(false);e.textContent=x.status?x.message:'Serverga ulanib bo‘lmadi. Internetni tekshirib, qayta bosing.'}
   };
+  if(wait){busy(true);b.lastChild.data=wait}else{e.textContent=loginError;loginError=''}
   d.append(el('h1','','Inglizcha kitobni o‘zbekcha tushunib o‘qing'),el('p','','Kiring: kitoblaringiz va o‘qigan joyingiz barcha qurilmalaringizda birga yuradi.'),b,e);
-  const t=el('template');t.innerHTML=ART;$('#top').replaceChildren(d,t.content);$('#shelf').hidden=true;prepare();
+  const t=el('template');t.innerHTML=ART;$('#top').replaceChildren(d,t.content);$('#shelf').hidden=true;
 }
 function whoBar(){
   const w=$('#who');w.hidden=!cloud.token;if(!cloud.token)return;
@@ -956,7 +965,8 @@ addEventListener('pagehide',()=>{if(rd.on)quietVoice()});
 
 applyCfg();aiState();
 let openId;try{openId=localStorage.kitobxonOpen}catch{}
-(openId&&(!cloud.on||cloud.token)?read(openId):home()).then(()=>{if(cloud.token)sync();if(location.hash==='#adabiy'&&!ai.key&&(!cloud.on||(cloud.token&&!cloud.literary)))aiOpen()}); // havola orqali kalit oynasi ochiladi
+addEventListener('pageshow',e=>{if(e.persisted&&cloud.on&&!cloud.token)home()}); // Telegram sahifasidan 'orqaga' qaytilganda tugma yana ishlasin
+finishLogin().then(()=>openId&&(!cloud.on||cloud.token)?read(openId):home()).then(()=>{if(cloud.token)sync();if(location.hash==='#adabiy'&&!ai.key&&(!cloud.on||(cloud.token&&!cloud.literary)))aiOpen()}); // havola orqali kalit oynasi ochiladi
 }
 </script>
 </body>
