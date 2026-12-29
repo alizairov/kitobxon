@@ -14,3 +14,11 @@ Kod `src/index.html` ichida. `index.html` undan yig‘iladi:
 npm install
 npm run build
 ```
+
+## Server (Cloudflare Worker)
+
+`server/worker.js`: Telegram orqali kirish, kitoblar va o‘qilgan joyni qurilmalar orasida sinxronlash, adabiy tarjima. Birinchi kirgan Telegram hisobi kutubxona egasi bo‘ladi, boshqalar kira olmaydi.
+
+- `wrangler.jsonc` dagi `TELEGRAM_CLIENT_ID`: BotFather > Login Widget dagi Client ID (ochiq raqam).
+- `GEMINI_KEY`: maxfiy, faqat Cloudflare panelida Secret sifatida qo‘yiladi.
+- Jadvallar: `server/schema.sql`.
