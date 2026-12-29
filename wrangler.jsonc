@@ -6,7 +6,7 @@
   "observability": { "enabled": true },
   "vars": {
     "ORIGINS": "https://alizairov.github.io",
-    "TELEGRAM_CLIENT_ID": "" // BotFather > Login Widget > Client ID (maxfiy emas)
+    "TELEGRAM_CLIENT_ID": "9114278478" // BotFather > Login Widget > Client ID (maxfiy emas)
   },
   // GEMINI_KEY maxfiy: faqat Cloudflare panelida "Secret" sifatida turadi
   "d1_databases": [{ "binding": "DB", "database_name": "kitobxon", "database_id": "da131e72-4feb-49c3-8d3f-78a0e45ed464" }],
