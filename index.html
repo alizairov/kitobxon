@@ -624,7 +624,7 @@ document.addEventListener('click',e=>{
 });
 applyCfg();aiState();
 let openId;try{openId=localStorage.kitobxonOpen}catch{}
-openId?read(openId):home();
+(openId?read(openId):home()).then(()=>{if(location.hash==='#adabiy'&&!ai.key)aiOpen()}); // havola orqali kalit oynasi ochiladi
 }
 </script>
 </body>
