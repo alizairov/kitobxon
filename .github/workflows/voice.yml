@@ -20,7 +20,11 @@ jobs:
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg espeak-ng
           pip install -q torch --index-url https://download.pytorch.org/whl/cpu
           pip install -q "kokoro==0.9.4" soundfile faster-whisper
-      - run: python voice/make.py voice/src/alice.json ${{ matrix.n }} out
+      - run: |
+          c=0; python voice/make.py voice/src/alice.json ${{ matrix.n }} out > log.txt 2>&1 || c=$?
+          cat log.txt
+          echo "::notice::$(grep -E 'daqiqa|TEKSHIRUV|YOQ|FARQI|Error|line ' log.txt | tail -30 | head -c 3500 | sed ':a;N;$!ba;s/\n/%0A/g')"
+          exit $c
       - uses: actions/upload-artifact@v4
         with: {name: 'bob-${{ matrix.n }}', path: out}
   save:
