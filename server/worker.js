@@ -58,8 +58,10 @@ async function bot(req, env) {
   return { ok: 1 };
 }
 // Sayt egasi: birinchi bo'lib kirgan odam. U umumiy kutubxonadan istalgan kitobni olib tashlay oladi.
-const EXTRA = '(u.id = (SELECT id FROM users ORDER BY created LIMIT 1)) AS owner, (SELECT k.key FROM keys k WHERE k.user = u.id) AS key';
-const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: (await sha('uid:' + u.id)).slice(0, 24), owner: !!u.owner }, literary: !!(u.key || (u.owner && env.GEMINI_KEY)), own: !!u.key });
+const EXTRA = '(u.id = (SELECT id FROM users ORDER BY created LIMIT 1)) AS owner, (SELECT k.key FROM keys k WHERE k.user = u.id) AS key, ' +
+  // key_from: shu odamga kalitini ulashgan hisob (egasi ruxsati bilan bazada qo'yiladi)
+  '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from';
+const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: (await sha('uid:' + u.id)).slice(0, 24), owner: !!u.owner }, literary: !!(u.key || u.lent || (u.owner && env.GEMINI_KEY)), own: !!u.key });
 async function login(c, env) {
   const id = String(c.id || c.sub);
   await env.DB.prepare('INSERT INTO users (id, name, username, picture, created) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET name = excluded.name, username = excluded.username')
@@ -85,10 +87,11 @@ async function seal(text, me, env) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return b64(iv) + '.' + b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(me.id) }, await vault(env), enc.encode(text))));
 }
-async function geminiKey(me, env) {
-  if (me.key) try { const [iv, d] = me.key.split('.').map(unb64); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(me.id) }, await vault(env), d)) }
+async function geminiKey(me, env) { // o'z kaliti, bo'lmasa unga ulashilgani
+  const box = me.key || me.lent, holder = me.key ? me.id : me.key_from;
+  if (box) try { const [iv, d] = box.split('.').map(unb64); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(holder) }, await vault(env), d)) }
     catch { // bot tokeni almashgan bo'lsa, eski shifr ochilmaydi
-      await env.DB.prepare('DELETE FROM keys WHERE user = ?').bind(me.id).run(); throw new Bad(409, 'Gemini kalitini qaytadan kiriting') }
+      await env.DB.prepare('DELETE FROM keys WHERE user = ?').bind(holder).run(); throw new Bad(409, 'Gemini kalitini qaytadan kiriting') }
   if (me.owner && env.GEMINI_KEY) return env.GEMINI_KEY.trim();
   throw new Bad(501, 'Adabiy tarjima yoqilmagan');
 }
