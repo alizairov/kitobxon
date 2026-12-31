@@ -1,0 +1,38 @@
+name: Kitob ovozi
+on:
+  push:
+    paths: ['voice/make.py', 'voice/src/**', '.github/workflows/voice.yml']
+permissions:
+  contents: read
+jobs:
+  chapter:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    strategy:
+      fail-fast: false
+      matrix:
+        n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg espeak-ng
+          pip install -q torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "kokoro==0.9.4" soundfile faster-whisper
+      - run: python voice/make.py voice/src/alice.json ${{ matrix.n }} out
+      - uses: actions/upload-artifact@v4
+        with: {name: 'bob-${{ matrix.n }}', path: out}
+  save:
+    needs: chapter
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: {path: got, merge-multiple: true}
+      - run: |
+          cp got/* voice/ && rm -rf got
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice && git commit -m "Alisa: Michael ovozi" && git pull --rebase && git push
