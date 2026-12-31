@@ -407,7 +407,7 @@ async function upload(b,on){ // yangi kitobni serverga saqlaydi
   await call('PUT',bookPath(b.id,'/file'),new Blob([f],{type:'application/epub+zip'}),{ms:300000});on();
   if(b.cover)await call('PUT',bookPath(b.id,'/cover'),unpack(b.cover),{ms:60000});
 }
-const shelve=(r,cover)=>put('books',{id:r.id,title:r.title,author:r.author,art:!!r.art,cover,n:r.n||0,at:r.at||0,pct:r.pct||0,where:r.where,last:r.last||Date.now(),marks:r.marks||[]});
+const shelve=(r,cover)=>put('books',{id:r.id,title:r.title,author:r.author,art:!!r.art,cover,n:r.n||0,at:r.at||0,pct:r.pct||0,where:r.where,last:r.last||Date.now(),marks:r.marks||[],cv:r.cover});
 let syncing=null,again=false;const refused=new Set(); // server qabul qilmagan kitoblar qayta-qayta yuborilmaydi
 function sync(){
   if(syncing){again=true;return syncing}
@@ -427,6 +427,8 @@ async function syncRun(){
       on();await shelve(r,cover);changed=true}
     else if(r.last>l.last&&rec?.id!==r.id){const {n,at,pct,where,last}=r;await put('books',{...l,n,at,pct,where,last});try{localStorage[posKey(r.id)]=JSON.stringify({n,at,pct,where,last})}catch{}changed=true}
     if(l&&JSON.stringify(l.marks||[])!==JSON.stringify(r.marks||[])){const g=mergeMarks(r.marks||[],l.marks||[]),o=rec?.id===r.id?rec:await get('books',r.id);on();o.marks=g;await put('books',o);if(o===rec&&!$('#reader').hidden)paintMarks();if(JSON.stringify(g)!==JSON.stringify(r.marks||[]))await call('PUT',bookPath(r.id,'/marks'),g).catch(()=>{})}
+    if(l&&r.cover>1&&l.cv!==r.cover)try{ // muqova almashtirilgan
+      const c=await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).then(pack);on();const o=rec?.id===r.id?rec:await get('books',r.id);if(o){Object.assign(o,{cover:c,art:!!r.art,cv:r.cover});await put('books',o);changed=true}}catch{on()}
     if(l&&l.last>r.last){on();await call('PUT',bookPath(r.id,'/pos'),l).catch(()=>{})}
   }
   on();if(changed&&!$('#home').hidden)await home();
@@ -464,9 +466,9 @@ function eraser(b){const x=el('button','del','×');let sure=0;x.setAttribute('ar
 /* Umumiy kutubxona: hamma yuklagan kitoblar (belgilar va o'qilgan joy har kimning o'zida) */
 let libList=null,libQ='',libNo=0,libSee=null;
 const libPath=(id,p='')=>'/library/'+encodeURIComponent(id)+p;
-async function libCover(id){ // muqova bir marta yuklanib, qurilmada qoladi
-  let c=await get('tr','cov:'+id).catch(()=>null);
-  if(!c){c=await pack(await call('GET',libPath(id,'/cover'),undefined,{blob:true}));put('tr',c,'cov:'+id).catch(()=>{})}
+async function libCover({id,cover:v}){ // muqova bir marta yuklanib, qurilmada qoladi
+  let c=await get('tr','cov:'+id+':'+v).catch(()=>null);
+  if(!c){c=await pack(await call('GET',libPath(id,'/cover'),undefined,{blob:true}));put('tr',c,'cov:'+id+':'+v).catch(()=>{})}
   return c;
 }
 async function library(){
@@ -482,13 +484,13 @@ async function libView(){
   find.type='search';find.placeholder='Kitob yoki muallif nomi';find.setAttribute('aria-label','Umumiy kutubxonadan qidirish');find.value=libQ=l.length>8?libQ:'';
   libSee?.disconnect();
   libSee=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;libSee.unobserve(e.target);const b=e.target.book;
-    libCover(b.id).then(c=>{if(e.target.isConnected)e.target.querySelector('.cover').replaceWith(coverOf({...b,cover:c}))}).catch(()=>{})}),{rootMargin:'200px'});
+    libCover(b).then(c=>{if(e.target.isConnected)e.target.querySelector('.cover').replaceWith(coverOf({...b,cover:c}))}).catch(()=>{})}),{rootMargin:'200px'});
   const items=l.map(b=>{
     const d=el('div','book'),o=el('button','open');o.book=b;o.setAttribute('aria-label',b.title+(b.author?', '+b.author:''));
     o.append(coverOf({title:b.title,author:b.author,art:b.art}),el('b','nm',b.title),el('span','',b.author||''));o.onclick=()=>take(b);d.append(o);
     if(b.can){const x=el('button','del','×');let sure=0;x.setAttribute('aria-label',b.title+': kutubxonadan o‘chirish');
       x.onclick=async()=>{if(!sure){sure=1;x.textContent='O‘chirilsinmi?';setTimeout(()=>{sure=0;x.textContent='×'},3500);return}
-        try{await call('DELETE',libPath(b.id));rm('tr','cov:'+b.id).catch(()=>{});libList=libList.filter(y=>y.id!==b.id);libView()}catch(e){say(e.status?e.message:'O‘chirib bo‘lmadi. Internetni tekshiring.')}};d.append(x)}
+        try{await call('DELETE',libPath(b.id));rm('tr','cov:'+b.id+':'+b.cover).catch(()=>{});libList=libList.filter(y=>y.id!==b.id);libView()}catch(e){say(e.status?e.message:'O‘chirib bo‘lmadi. Internetni tekshiring.')}};d.append(x)}
     if(b.cover)libSee.observe(o);return d});
   const show=()=>{const q=libQ.trim().toLowerCase();let n=0;items.forEach((d,i)=>{d.hidden=!!q&&!(l[i].title+' '+(l[i].author||'')).toLowerCase().includes(q);if(!d.hidden)n++});
     none.hidden=n>0;none.textContent=q?'Bunday kitob topilmadi.':'Hozircha boshqa kitob yo‘q.'};
@@ -499,7 +501,7 @@ let taking=false;
 async function take(b){ // kitobni o'z javonimga olaman: toza nusxa, keyin ochiladi
   if(taking)return;taking=true;const tok=cloud.token;say('Kitob yuklanmoqda…');
   try{
-    const r=(await call('POST',libPath(b.id),undefined,{ms:60000})).book,cover=b.cover?await libCover(b.id).catch(()=>null):null;
+    const r=(await call('POST',libPath(b.id),undefined,{ms:60000})).book,cover=b.cover?await libCover(b).catch(()=>null):null;
     if(cloud.token!==tok)return;
     if(!await get('books',r.id))await shelve(r,cover);
     await read(r.id);if(!$('#reader').hidden)$('#msg').hidden=true;

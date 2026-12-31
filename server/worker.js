@@ -224,7 +224,8 @@ async function translate(req, env, me) {
 
 /* ---------- Umumiy kutubxona: fayl hammaga, belgi va o'qilgan joy faqat o'ziga ---------- */
 const libKey = async (id, k) => `lib/${await sha(id)}/${k}`;
-const SHELF = 'id, title, author, art, size, file, cover, n, at, pct, chapter AS "where", last, deleted, marks';
+// muqova va uning turi umumiy kutubxonadan olinadi: u yerda almashtirilsa, hammaning javonida yangilanadi (cover: nashr raqami)
+const SHELF = 'id, title, author, COALESCE((SELECT art FROM library l WHERE l.id = books.id), art) AS art, size, file, COALESCE((SELECT cover FROM library l WHERE l.id = books.id), cover) AS cover, n, at, pct, chapter AS "where", last, deleted, marks';
 const shelfBook = b => ({ ...b, marks: JSON.parse(b.marks || '[]') });
 async function share(env, me, id, body) { // birinchi yuklangan nusxa qoladi, ustidan yozilmaydi
   const hash = hex(await crypto.subtle.digest('SHA-256', body)), had = await env.DB.prepare('SELECT hash, hidden, user FROM library WHERE id = ?').bind(id).first();
@@ -249,6 +250,13 @@ async function adopt(env, me) { // eski shaxsiy fayllar bir marta umumiy kutubxo
   }
 }
 async function sendFile(env, id, part) {
+  if (part === 'cover') { // qo'lda qo'yilgan muqova saytning o'z papkasida turadi (covers/)
+    const c = await env.DB.prepare('SELECT cover_file FROM library WHERE id = ?').bind(id).first();
+    if (/^[\w-]+\.jpg$/.test(c?.cover_file || '')) {
+      const r = await fetch(env.APP_URL + 'covers/' + c.cover_file); if (!r.ok) throw new Bad(502, 'Muqova hozir yuklanmadi');
+      return new Response(r.body, { headers: { 'content-type': 'image/jpeg', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
+    }
+  }
   const { value, metadata } = await env.FILES.getWithMetadata(await libKey(id, part), 'stream');
   if (!value) throw new Bad(404, 'Fayl topilmadi');
   const type = metadata?.type || '', safe = part === 'file' ? 'application/epub+zip' : /^image\/(png|jpe?g|gif|webp)$/.test(type) ? type : 'application/octet-stream';
