@@ -380,13 +380,14 @@ async function claim(u){
 }
 addEventListener('storage',e=>{if(e.key==='kitobxonOwner'&&e.oldValue&&e.newValue!==e.oldValue)location.reload()}); // boshqa oynada hisob almashsa
 function forgetKey(){Object.assign(ai,{key:'',models:[],bad:''});try{delete localStorage.kitobxonKey}catch{}}
-let meing=null,meAt=0;
+let meing=null,meAt=0,keyTold=false;
 const me=()=>meing||=(async()=>{
   const tok=cloud.token;meAt=Date.now();const m=await call('GET','/me');if(cloud.token!==tok)throw Error('stale');
   const other=await claim(m.user);
   Object.assign(cloud,{user:m.user,literary:!!m.literary,own:!!m.own,checked:true});remember();
   if(cloud.own)forgetKey();
-  else if(ai.key&&!cloud.literary)try{await call('PUT','/key',{key:ai.key},{ms:30000});forgetKey();cloud.literary=cloud.own=true;remember()}catch{} // shu qurilmadagi kalit hisobga ko'chadi
+  else if(ai.key&&!cloud.literary)try{await call('PUT','/key',{key:ai.key},{ms:30000});forgetKey();cloud.literary=cloud.own=true;remember();say('Gemini kaliti hisobingizga ulandi. Endi telefonda ham ishlaydi.')}
+    catch(e){if(!keyTold){keyTold=true;say('Gemini kaliti hisobingizga o‘tmadi: '+(e.status?e.message:'internetni tekshiring')+'. Sozlamalarda qayta kiriting.')}} // shu qurilmadagi kalit hisobga ko'chadi
   if(other)await home();
   aiState();if(!now)idle();if(!$('#reader').hidden)literary();
 })().finally(()=>meing=null);

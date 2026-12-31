@@ -96,8 +96,12 @@ async function keys(req, env, me) {
   if (req.method === 'DELETE') { await env.DB.prepare('DELETE FROM keys WHERE user = ?').bind(me.id).run(); return { ok: 1 } }
   if (req.method !== 'PUT') throw new Bad(404, 'Topilmadi');
   const key = String((await req.json()).key || '').trim();
-  if (!/^[\w.\-]{20,200}$/.test(key)) throw new Bad(400, 'Kalit noto‘g‘ri ko‘rinishda');
-  await geminiModels({ base: env.GEMINI_URL || API, key, id: await sha(key) });
+  try {
+    if (!/^[\w.\-]{20,300}$/.test(key)) throw new Bad(400, 'Kalit noto‘g‘ri ko‘rinishda');
+    await geminiModels({ base: env.GEMINI_URL || API, key, id: await sha(key) });
+  } catch (e) { // nega qabul qilinmagani (kalitning o'zi emas) yozib qo'yiladi
+    await env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), me.id, String(e.message).slice(0, 200) + ' len=' + key.length).run(); throw e;
+  }
   await env.DB.prepare('INSERT OR REPLACE INTO keys (user, key, at) VALUES (?, ?, ?)').bind(me.id, await seal(key, me, env), Date.now()).run();
   return { ok: 1 };
 }
