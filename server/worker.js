@@ -284,21 +284,20 @@ async function translate(req, env, me) {
 /* ---------- Umumiy kutubxona: fayl hammaga, belgi va o'qilgan joy faqat o'ziga ---------- */
 const libKey = async (id, k) => `lib/${await sha(id)}/${k}`;
 // muqova va uning turi umumiy kutubxonadan olinadi: u yerda almashtirilsa, hammaning javonida yangilanadi (cover: nashr raqami)
-const SHELF = 'id, title, author, COALESCE((SELECT art FROM library l WHERE l.id = books.id), art) AS art, size, file, COALESCE((SELECT cover FROM library l WHERE l.id = books.id), cover) AS cover, n, at, pct, chapter AS "where", last, deleted, marks';
+const SHELF = 'id, title, author, COALESCE((SELECT art FROM library l WHERE l.id = books.id), art) AS art, size, file, COALESCE((SELECT cover FROM library l WHERE l.id = books.id), cover) AS cover, n, at, pct, chapter AS "where", last, deleted, marks, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.hidden = 0) AS shared, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.user = books.user) AS can';
 const shelfBook = b => ({ ...b, marks: JSON.parse(b.marks || '[]') });
-async function share(env, me, id, body) { // birinchi yuklangan nusxa qoladi, ustidan yozilmaydi
+async function share(env, me, id, body) { // yangi kitob avval faqat o'zida turadi, hammaga alohida tugma bilan ochiladi; birinchi yuklangan nusxa qoladi, ustidan yozilmaydi
   const hash = hex(await crypto.subtle.digest('SHA-256', body)), had = await env.DB.prepare('SELECT hash, hidden, user FROM library WHERE id = ?').bind(id).first();
   if (had) {
     if (had.hash !== hash) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
-    if (had.hidden && (me.owner || had.user === me.id)) await env.DB.prepare('UPDATE library SET hidden = 0 WHERE id = ?').bind(id).run();
     return;
   }
   const sum = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS size, COALESCE(SUM(user = ?), 0) AS mine FROM library').bind(me.id).first();
   if (sum.size + body.byteLength > LIB_SIZE) throw new Bad(507, 'Umumiy kutubxona to‘ldi');
   if (!me.owner && sum.mine >= (+env.USER_BOOKS || USER_BOOKS)) throw new Bad(507, `Bir kishi ${+env.USER_BOOKS || USER_BOOKS} tagacha kitob yuklay oladi`);
   await env.FILES.put(await libKey(id, 'file'), body);
-  await env.DB.prepare(`INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created)
-    SELECT id, title, author, art, ?3, ?4, cover, user, ?5 FROM books WHERE user = ?1 AND id = ?2`).bind(me.id, id, body.byteLength, hash, Date.now()).run();
+  await env.DB.prepare(`INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created, hidden)
+    SELECT id, title, author, art, ?3, ?4, cover, user, ?5, 1 FROM books WHERE user = ?1 AND id = ?2`).bind(me.id, id, body.byteLength, hash, Date.now()).run();
 }
 async function adopt(env, me) { // eski shaxsiy fayllar bir marta umumiy kutubxonaga ko'chiriladi, asl nusxasi joyida qoladi
   const l = await env.DB.prepare('SELECT id, cover FROM books b WHERE user = ? AND file = 1 AND deleted = 0 AND NOT EXISTS (SELECT 1 FROM library l WHERE l.id = b.id) LIMIT 3').bind(me.id).all();
@@ -336,6 +335,12 @@ async function library(req, env, me, id, part) {
     await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, file, cover, last) VALUES (?,?,?,?,?,?,1,?,?)
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, file = 1, cover = excluded.cover, last = excluded.last`).bind(me.id, id, b.title, b.author, b.art, b.size, b.cover, Date.now()).run();
     return { book: shelfBook(await env.DB.prepare(`SELECT ${SHELF} FROM books WHERE user = ? AND id = ?`).bind(me.id, id).first()) };
+  }
+  if (!part && m === 'PUT') { // hammaga ochish yoki yopish: faqat yuklagan odam (yopishni sayt egasi ham qila oladi)
+    const on = !!(await req.json()).shared;
+    if (b.user !== me.id && !(me.owner && !on)) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
+    await env.DB.prepare('UPDATE library SET hidden = ? WHERE id = ?').bind(on ? 0 : 1, id).run();
+    return { ok: 1 };
   }
   if (!part && m === 'DELETE') {
     if (!me.owner && b.user !== me.id) throw new Bad(403, 'Buni faqat yuklagan odam olib tashlay oladi');

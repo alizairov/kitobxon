@@ -1,7 +1,7 @@
 name: Kitob ovozi
 on:
   push:
-    paths: ['voice/make.py', 'voice/src/**', '.github/workflows/voice.yml']
+    paths: ['voice/src/**']
 permissions:
   contents: read
 concurrency: {group: voice, cancel-in-progress: true}
@@ -20,7 +20,7 @@ jobs:
       - run: |
           sudo apt-get update -q && sudo apt-get install -yq ffmpeg espeak-ng
           pip install -q "torch==2.8.0" --index-url https://download.pytorch.org/whl/cpu
-          pip install -q "torch==2.8.0" "kokoro==0.9.4" soundfile faster-whisper
+          pip install -q "torch==2.8.0" "kokoro==0.9.4" soundfile
       - run: |
           c=0; python voice/make.py voice/src/alice.json ${{ matrix.n }} out > log.txt 2>&1 || c=$?
           cat log.txt
