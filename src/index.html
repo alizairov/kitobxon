@@ -1235,7 +1235,77 @@ function ttsGet(text){
   if(tts.cache.size>60){const k=tts.cache.keys().next().value,o=tts.cache.get(k);tts.cache.delete(k);o.then(u=>URL.revokeObjectURL(u),()=>{})}
   return p;
 }
-function ttsUnlock(){tts.a||=new Audio();if(!tts.ok){tts.a.src='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';tts.a.play().then(()=>{tts.ok=true},()=>{})}} // telefonda ovoz faqat bosishdan keyin ochiladi
+function ttsUnlock(){if(canSpeak&&!tts.sp){tts.sp=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}}tts.a||=new Audio();if(!tts.ok){tts.a.src='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';tts.a.play().then(()=>{tts.ok=true},()=>{})}} // telefonda ovoz faqat bosishdan keyin ochiladi
+/* Gemini ovozi: bob matni katta bo'laklarda (taxminan 1-1,5 daqiqa) yaratiladi, gap va so'zlar undagi jimliklardan topiladi */
+const vo={map:new Map(),fail:new Map()};
+const report=why=>{if(cloud.token)call('POST','/log',{why}).catch(()=>{})};
+function voList(){ // bobdagi hamma gaplar va ular qaysi bo'lakda ekani (hammada bir xil chiqadi, saqlangani qayta ishlatiladi)
+  const root=book.firstElementChild;if(vo.root===root&&vo.list)return vo.list;
+  const list=[],chunks=[];let c=null;
+  for(const b of lines()){const l=wordsOf(b);let i=l[0]?.i;
+    while(i!=null){const p=rdPiece(b,i,true);if(!p)break;const t=clean(p.text);
+      if(!c||c.len+t.length>1300){c={s:[],len:0};chunks.push(c)}
+      const o={b,from:p.from.i,z:p.z,text:t,c,k:c.s.length};c.s.push(o);c.len+=t.length+1;list.push(o);const n=l.find(m=>m.i>=p.z);i=n&&n.i>i?n.i:null}}
+  for(const x of chunks)x.text=x.s.map((o,k)=>o.text+(k<x.s.length-1&&x.s[k+1].b!==o.b?'\n\n':k<x.s.length-1?' ':'')).join('');
+  vo.root=root;vo.list=list;vo.chunks=chunks;return list;
+}
+const unlaw=u=>{u=~u&255;const e=u>>4&7,t=((u&15)<<3)+132<<e;return u&128?132-t:t-132};
+function voDecode(j,fmt){ // javob ichidagi ovozni oddiy WAV'ga o'giradi
+  let a=null;(function walk(o){if(!o||typeof o!=='object')return;if(typeof o.data==='string'&&o.data.length>5000)a=o;else for(const k in o)walk(o[k])})(j);if(!a)throw Error('ovoz topilmadi');
+  const bin=atob(a.data.replace(/-/g,'+').replace(/_/g,'/')),n=bin.length,by=new Uint8Array(n);for(let i=0;i<n;i++)by[i]=bin.charCodeAt(i);
+  let rate=+(a.sample_rate||a.sampleRate||/rate=(\d+)/.exec(a.mime_type||a.mimeType||'')?.[1])||24000,kind=/l16|pcm/i.test(a.mime_type||a.mimeType||'')?1:fmt==='mulaw'?7:1,at=0,len=n;
+  if(bin.slice(0,4)==='RIFF'){const v=new DataView(by.buffer);let i=12;while(i+8<=n){const id=bin.slice(i,i+4),z=v.getUint32(i+4,true);if(id==='fmt '){kind=v.getUint16(i+8,true);rate=v.getUint32(i+12,true)}if(id==='data'){at=i+8;len=Math.min(z||n,n-at);break}i+=8+z+(z&1)}}
+  const pcm=kind===7?Int16Array.from(by.subarray(at,at+len),unlaw):new Int16Array(by.slice(at,at+(len&~1)).buffer);
+  const h=new DataView(new ArrayBuffer(44)),w=(o,t)=>{for(let i=0;i<t.length;i++)h.setUint8(o+i,t.charCodeAt(i))},z=pcm.length*2;
+  w(0,'RIFF');h.setUint32(4,36+z,true);w(8,'WAVEfmt ');h.setUint32(16,16,true);h.setUint16(20,1,true);h.setUint16(22,1,true);h.setUint32(24,rate,true);h.setUint32(28,rate*2,true);h.setUint16(32,2,true);h.setUint16(34,16,true);w(36,'data');h.setUint32(40,z,true);
+  return{url:URL.createObjectURL(new Blob([h,pcm],{type:'audio/wav'})),pcm,rate};
+}
+function voAlign(pcm,rate,sent){ // gaplar chegarasi: kutilgan uzunlikka eng mos tushadigan jimliklar
+  const F=rate/100|0,n=pcm.length/F|0,e=new Float32Array(n);for(let i=0;i<n;i++){let s=0;for(let k=i*F;k<(i+1)*F;k+=2)s+=pcm[k]*pcm[k];e[i]=Math.sqrt(s/(F/2))}
+  const top=[...e].sort((a,b)=>a-b)[n*.9|0]||1,thr=top*.07;let first=0,last=n-1;while(first<n&&e[first]<thr)first++;while(last>first&&e[last]<thr)last--;
+  const gaps=[];for(let i=first;i<=last;){if(e[i]>=thr){i++;continue}let j=i;while(j<=last&&e[j]<thr)j++;if(j-i>=10)gaps.push([i,j]);i=j}
+  const N=sent.length,w=sent.map(o=>o.text.length+10),sum=w.reduce((a,b)=>a+b,0),per=(last-first)/sum,T=[first];
+  if(N>1&&gaps.length>=N-1){
+    const cost=(d,k)=>{const x=w[k]*per;return((d-x)/(x*.28+25))**2},M=gaps.length,C=[],P=[];
+    for(let k=1;k<N;k++){C[k]=new Float64Array(M).fill(1e12);P[k]=new Int32Array(M).fill(-1);
+      for(let m=k-1;m<M;m++){const g=gaps[m],gain=Math.min(g[1]-g[0],90)/90*2.2;
+        if(k===1)C[1][m]=cost(g[0]-first,0)-gain;
+        else for(let q=k-2;q<m;q++){const v=C[k-1][q]+cost(g[0]-gaps[q][1],k-1)-gain;if(v<C[k][m]){C[k][m]=v;P[k][m]=q}}}}
+    let m=0,best=1e18;for(let q=N-2;q<M;q++){const v=C[N-1][q]+cost(last-gaps[q][1],N-1);if(v<best){best=v;m=q}}
+    const pick=[];for(let k=N-1;k>=1;k--){pick[k]=gaps[m];m=P[k][m]}
+    for(let k=1;k<N;k++)T.push(Math.max(pick[k][0],pick[k][1]-8));
+    T.ends=pick.slice(1).map(g=>g[0]/100);
+  }else{let c=0;for(let k=1;k<N;k++){c+=w[k-1];T.push(first+c*per)}}
+  const t=T.map(x=>x/100);t.push(Math.min(n,last+12)/100);t.ends=[...(T.ends||t.slice(1,-1)),last/100];return t;
+}
+function voGet(c){ // bo'lakni bir marta so'raydi
+  if(c.ready||c.wait)return c.wait;if((vo.fail.get(c.text)||0)>Date.now())return null;
+  c.wait=(async()=>{
+    const old=vo.map.get(c.text);if(old)return c.ready=old;
+    const tok=cloud.token,r=await fetch(SERVER+'/voice',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({text:c.text}),signal:AbortSignal.timeout(150000)});
+    if(!r.ok)throw Object.assign(Error('ovoz '+r.status),{status:r.status});
+    const d=voDecode(await r.json(),/fmt=(\w+)/.exec(r.headers.get('content-type')||'')?.[1]);d.t=voAlign(d.pcm,d.rate,c.s);d.pcm=null;
+    vo.map.set(c.text,d);if(vo.map.size>5){const k=vo.map.keys().next().value,o=vo.map.get(k);if(tts.a?.src!==o.url){vo.map.delete(k);URL.revokeObjectURL(o.url)}}
+    return c.ready=d})();
+  c.wait.catch(e=>{c.wait=null;vo.fail.set(c.text,Date.now()+(e.status===429?90000:300000));if(e.status!==429)report('gemini ovozi: '+e.message)});return c.wait;
+}
+const voOf=(b,i)=>voList().find(o=>o.b===b&&i>=o.from&&i<o.z);
+async function rdStudio(no,p,o){ // tayyor bo'lakdan kerakli gapni chaladi; ketma-ket gaplarda ovoz uzilmaydi
+  const a=tts.a,d=o.c.ready,t0=d.t[o.k],t1=d.t[o.k+1],te=Math.max(t0+.2,d.t.ends[o.k]),span=Math.max(1,o.z-o.from),time=i=>t0+(i-o.from)/span*(te-t0);
+  const start=p.from.i<=o.from?t0:Math.max(t0,time(p.from.i)-.06),stop=p.z>=o.z-1?t1:time(p.z)+.05,list=p.list;let last=null,end=false;
+  const nextC=vo.chunks[vo.chunks.indexOf(o.c)+1];if(nextC&&o.k>=o.c.s.length*.3)voGet(nextC);
+  const finish=()=>{if(end||no!==rd.no)return;end=true;cancelAnimationFrame(rd.raf);a.ontimeupdate=null;const flow=!rd.end&&o.k<o.c.s.length-1;if(!flow)a.pause();rd.i=p.z;rdNext(no,list.at(-1),flow)};
+  const step=()=>{if(end||no!==rd.no)return;const x=a.currentTime;if(x>=stop-.02)return finish();
+    const c=o.from+(x-t0)/(te-t0)*span;let w=list[0];for(const m of list)if(m.i<=c+1)w=m;if(w&&w!==last){last=w;rdWord(w)}};
+  const loop=()=>{if(end||no!==rd.no)return;step();rd.raf=requestAnimationFrame(loop)};
+  a.onended=finish;a.onerror=()=>{if(no!==rd.no)return;report('chalinmadi '+(a.error?.code||'')+' '+(a.error?.message||''));o.c.ready=null;vo.map.delete(o.c.text);vo.fail.set(o.c.text,Date.now()+3e5);rdSay()};a.ontimeupdate=step;
+  try{
+    if(a.src!==d.url){a.src=d.url;if(a.readyState<1)await new Promise((k,x)=>{a.addEventListener('loadedmetadata',k,{once:true});a.load();setTimeout(k,4000)});if(no!==rd.no)return}
+    a.preservesPitch=true;a.playbackRate=cfg.rate;if(Math.abs(a.currentTime-start)>(a.paused?.05:.4))a.currentTime=start;
+    if(a.paused)await a.play();
+  }catch(e){if(no!==rd.no)return;report('play: '+e.name+' '+e.message);rdPause();return say('Brauzer ovozga ruxsat bermadi. O‘qish tugmasini yana bir marta bosing.')}
+  if(no===rd.no)loop();
+}
 const rd={on:false,live:false,no:0,b:null,i:0,end:0,bad:new Set(),moved:false};
 const PLAY='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.500v13a.800.800 0 0 0 1.200.700l10.300-6.500a.800.800 0 0 0 0-1.400L9.200 4.800A.800.800 0 0 0 8 5.500z"/></svg>',PAUSE='<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6.500" y="5" width="4" height="14" rx="1"/><rect x="13.500" y="5" width="4" height="14" rx="1"/></svg>';
 function playButton(t){const b=el('button','main play');b.innerHTML=PLAY;b.append(t);return b}
@@ -1278,16 +1348,17 @@ function rdView(){
     mk('rds','O‘qish tezligi',String(cfg.rate).replace('.',',')+'×',()=>{const l=[.6,.75,.9,1,1.2];cfg.rate=l[(l.indexOf(cfg.rate)+1)%l.length];applyCfg();if(rd.live)rdPlay();else rdView()}),
     mk('rdx','Tugatish','<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',rdStop));
 }
-function quietVoice(){rd.no++;clearTimeout(rd.est);clearTimeout(rd.late);cancelAnimationFrame(rd.raf);if(tts.a){tts.a.onended=tts.a.onerror=null;tts.a.pause()}if(canSpeak)speechSynthesis.cancel()}
+function quietVoice(){rd.no++;clearTimeout(rd.est);clearTimeout(rd.late);cancelAnimationFrame(rd.raf);if(tts.a){tts.a.onended=tts.a.onerror=tts.a.ontimeupdate=null;tts.a.pause()}if(canSpeak)speechSynthesis.cancel()}
 function rdPause(moved){quietVoice();rd.live=false;if(moved)rd.moved=true;rd.lock?.release?.().catch(()=>{});rd.lock=null;rdView()}
 function rdStop(){if(!rd.on)return;quietVoice();Object.assign(rd,{on:false,live:false,end:0,moved:false});rd.lock?.release?.().catch(()=>{});rd.lock=null;hide();rdView()}
 function rdFrom(b,i,end=0){Object.assign(rd,{b,i,end,moved:false,n:cur});rdPlay()}
 function rdAgain(){if(!rd.b)return;if(rd.moved)return rdPlay();const l=wordsOf(rd.b),w=l.find(m=>m.i===rd.i);if(w){let k=l.indexOf(w);const s=w.u.start,first=l.findIndex(m=>m.u.start===s);if(k-first<2&&first>0)k=l.findIndex(m=>m.u.start===l[first-1].u.start);else k=first;rd.i=l[k].i}rdPlay()} // gap boshida bosilsa, oldingi gapga o'tadi
 function rdPlay(){
+  quietVoice();if(tts.off&&Date.now()-(tts.at||0)>60000)tts.off=false;
   if(useAi())ttsUnlock();
   if(!canRead()){rdStop();return say('Brauzeringizda inglizcha ovoz topilmadi. Ilovani Chrome, Safari yoki Edge’da oching.')}
   if(!rd.b||rd.moved||rd.n!==cur||!book.contains(rd.b)){const p=wordAt(page?firstChar():0);if(!p)return say('Bu sahifada o‘qiladigan matn yo‘q.');Object.assign(rd,{b:p.b,i:p.i,end:0,moved:false,n:cur})}
-  quietVoice();hide();panel();rd.on=rd.live=true;rdView();
+  hide();panel();rd.on=rd.live=true;rdView();
   if(!rd.lock)navigator.wakeLock?.request('screen').then(l=>{if(rd.live)rd.lock=l;else l.release()}).catch(()=>{});
   rdSay();
 }
@@ -1299,10 +1370,10 @@ function rdWord(m){ // aytilayotgan so'z: xuddi kursor ustida turgandek
   const put=()=>{if(no!==rd.no||rd.i!==m.i)return;const box=word.getClientRects()[0];if(box)open({key:b,pos:m.i,w:m.w,box,word,sent:range(f,m.u.a,m.u.z),text:m.u.text,only:m.u.a===m.i&&m.u.z<=m.e+1,auto:true})};
   wait?setTimeout(put,wait):put();
 }
-function rdPiece(b,i){ // b abzatsning i-harfidan boshlanadigan gap
+function rdPiece(b,i,free){ // b abzatsning i-harfidan boshlanadigan gap
   const f=flat(b),l=wordsOf(b),k=l.findIndex(m=>m.i>=i);if(k<0)return null;
   const from=l[k],same=l.slice(k).filter(m=>m.u.start===from.u.start);let z=Math.max(...same.map(m=>m.u.z));
-  if(rd.end){const g=globalOf(b,from.i);if(g>=rd.end)return{done:true};z=Math.min(z,from.i+rd.end-g)}
+  if(rd.end&&!free){const g=globalOf(b,from.i);if(g>=rd.end)return{done:true};z=Math.min(z,from.i+rd.end-g)}
   const raw=f.s.slice(from.i,z).replace(/[A-Z]{4,}/g,x=>x.toLowerCase()),text=raw.replace(/\u00AD/g,''),at=c=>{if(text.length===raw.length)return c;let i=0;for(;i<raw.length;i++){if(raw[i]==='\u00AD')continue;if(c--===0)break}return i};
   return{f,from,z,text,at,list:same.filter(m=>m.i<z)};
 }
@@ -1311,9 +1382,11 @@ function rdAhead(z){ // keyingi gap matni: ovozi oldindan tayyorlanadi, orada ji
   return p&&!p.done?p.text:null;
 }
 async function rdAi(no,{from,z,text,list}){
-  const a=tts.a;let url;
+  const a=tts.a;let url;a.ontimeupdate=null;
   try{url=await ttsGet(text)}catch(e){
-    if(no!==rd.no)return;tts.off=true;listVoices();
+    if(no!==rd.no)return;report('zaxira ovoz: '+(e.status||'')+' '+e.message);
+    const o=voOf(rd.b,from.i);if(o?.c.wait){try{await o.c.wait}catch{}if(no!==rd.no)return;if(o.c.ready)return rdSay()} // Gemini bo'lagi yo'lda bo'lsa, shuni kutadi
+    tts.off=true;tts.at=Date.now();listVoices();
     if(!voice()){rdStop();return say('Tabiiy ovoz hozir ishlamayapti. Birozdan keyin urinib ko‘ring.')}
     say(e.status===429?'Tabiiy ovozning bugungi bepul hajmi tugadi. Qurilma ovozi bilan davom etadi.':'Tabiiy ovozga ulanib bo‘lmadi. Qurilma ovozi bilan davom etadi.');return rdSay()}
   if(no!==rd.no)return;
@@ -1321,14 +1394,16 @@ async function rdAi(no,{from,z,text,list}){
   let last=null;const len=Math.max(1,z-from.i);
   const tick=()=>{if(no!==rd.no)return;const d=a.duration;if(d>0&&isFinite(d)){const c=from.i+a.currentTime/d*len;let w=list[0];for(const m of list)if(m.i<=c+1)w=m;if(w&&w!==last){last=w;rdWord(w)}}rd.raf=requestAnimationFrame(tick)};
   a.onended=()=>{if(no!==rd.no)return;cancelAnimationFrame(rd.raf);rd.i=z;rdNext(no,list.at(-1))};
-  a.onerror=()=>{if(no!==rd.no)return;tts.cache.delete(text);tts.off=true;listVoices();rdSay()};
+  a.onerror=()=>{if(no!==rd.no)return;report('zaxira chalinmadi '+(a.error?.code||'')+' '+(a.error?.message||''));tts.cache.delete(text);tts.off=true;tts.at=Date.now();listVoices();rdSay()};
   a.src=url;a.preservesPitch=true;a.playbackRate=cfg.rate;
-  try{await a.play()}catch{if(no!==rd.no)return;rdPause();return say('Brauzer ovozga ruxsat bermadi. O‘qish tugmasini yana bir marta bosing.')}
+  try{await a.play()}catch(e){if(no!==rd.no)return;if(e.name==='NotSupportedError')return a.onerror?.();report('play: '+e.name+' '+e.message);rdPause();return say('Brauzer ovozga ruxsat bermadi. O‘qish tugmasini yana bir marta bosing.')}
   if(no===rd.no){if(list[0]){last=list[0];rdWord(list[0])}tick()}
 }
 function rdSay(){ // bitta gapni aytadi, tugagach keyingisiga o'tadi
   const no=++rd.no,p=rdPiece(rd.b,rd.i);if(!p)return rdNext(no);if(p.done)return rdDone();
-  if(useAi())return rdAi(no,p);
+  if(useAi()){ // avval Gemini ovozi; u tayyor bo'lguncha zaxira ovoz o'qib turadi
+    const o=voOf(rd.b,p.from.i);if(o){voGet(o.c);if(o.c.ready)return rdStudio(no,p,o)}
+    return rdAi(no,p)}
   const {f,from,z,text,at,list}=p,v=voice();if(!v){rdStop();return say('Brauzeringizda inglizcha ovoz topilmadi.')}
   const u=rd.u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=cfg.rate;
   const need=text.length/14*1000/cfg.rate,t0=performance.now();let marks=false,last=null;
@@ -1344,11 +1419,11 @@ function rdSay(){ // bitta gapni aytadi, tugagach keyingisiga o'tadi
   speechSynthesis.speak(u);
 }
 function rdDone(){rdPause();rd.end=0;rd.on=false;rdView()}
-async function rdNext(no,w){
+async function rdNext(no,w,flow){
   if(rd.end&&w&&globalOf(rd.b,w.e-1)+1>=rd.end-1)return rdDone();
   const l=wordsOf(rd.b),n=l.find(m=>m.i>=rd.i);if(n){rd.i=n.i;return rdSay()}
   const all=lines(),k=all.indexOf(rd.b)+1;
-  for(let j=k;j<all.length;j++)if(wordsOf(all[j]).length){rd.b=all[j];rd.i=wordsOf(all[j])[0].i;rd.est=setTimeout(()=>{if(no===rd.no)rdSay()},220);return}
+  for(let j=k;j<all.length;j++)if(wordsOf(all[j]).length){rd.b=all[j];rd.i=wordsOf(all[j])[0].i;rd.est=setTimeout(()=>{if(no===rd.no)rdSay()},flow?0:220);return}
   if(rd.end)return rdDone();
   while(cur+1<bk.spine.length){ // keyingi bob
     await show(cur+1);if(no!==rd.no)return;const p=wordAt(0);if(p){Object.assign(rd,{b:p.b,i:p.i,n:cur});return void(rd.est=setTimeout(()=>{if(no===rd.no)rdSay()},700))}}

@@ -1,6 +1,6 @@
 // Kitobxon server: Telegram orqali kirish, umumiy kutubxona, har kimning o'z javoni va belgilari, adabiy tarjima (Gemini).
 const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024,
-  LIB_SIZE = 850 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250; // bepul xotira 1 GB; egasidan boshqalar uchun kunlik/umumiy chegara
+  LIB_SIZE = 520 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_STUDIO = 12; // bepul xotira 1 GB; egasidan boshqalar uchun kunlik/umumiy chegara
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
@@ -139,28 +139,35 @@ async function geminiModels(g) {
   return list;
 }
 const note = (env, me, why) => env.DB.prepare('INSERT INTO keylog (at, user, why) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM keylog) < 2000').bind(Date.now(), me.id, why).run().catch(() => {}); // xatolar kundaligi
-async function gemini(me, env, lite, system, text, schema, ok) { // modellarni navbat bilan sinaydi, limiti tugagani o'tkazib yuboriladi
+async function gemini(me, env, lite, system, text, schema, ok, hedge = 0) { // modellarni navbat bilan sinaydi, limiti tugagani o'tkazib yuboriladi
   const key = await geminiKey(me, env), g = { base: env.GEMINI_URL || API, key, id: await sha(key) };
   if (blocks.size > 200) blocks.clear(); if (!blocks.has(g.id)) blocks.set(g.id, {});
-  const block = blocks.get(g.id);
-  for (const m of [...await geminiModels(g)].sort((a, b) => lite ? b.lite - a.lite : a.lite - b.lite)) {
-    if ((block[m.id]?.until || 0) > Date.now()) continue;
+  const block = blocks.get(g.id), list = [...await geminiModels(g)].sort((a, b) => lite ? b.lite - a.lite : a.lite - b.lite);
+  const one = async m => {
+    const think = () => m.plain ? {} : { thinkingConfig: m.v >= 3 ? { thinkingLevel: m.lite ? 'minimal' : 'low' } : { thinkingBudget: 0 } };
     const ask = () => fetch(`${g.base}/${m.id}:generateContent`, {
-      method: 'POST', headers: { 'x-goog-api-key': g.key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(90000),
+      method: 'POST', headers: { 'x-goog-api-key': g.key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(hedge ? 40000 : 90000),
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text }] }],
-        generationConfig: { responseMimeType: 'application/json', responseSchema: schema, ...(m.plain ? {} : { thinkingConfig: m.v >= 3 ? { thinkingLevel: 'low' } : { thinkingBudget: 0 } }) } })
-    });
+        generationConfig: { responseMimeType: 'application/json', responseSchema: schema, ...think() } }) });
     try {
       let r = await ask();
       if (r.status === 400 && !m.plain) { m.plain = true; r = await ask() }
-      if (!r.ok) { await note(env, me, m.id + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 260)); const n = (block[m.id]?.n || 0) + 1; block[m.id] = { n, until: Date.now() + (r.status === 404 ? DAY : Math.min(36e5, 60000 * 4 ** (n - 1))) }; continue }
+      if (!r.ok) {
+        await note(env, me, m.id + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 260));
+        const n = (block[m.id]?.n || 0) + 1; block[m.id] = { n, until: Date.now() + (r.status === 404 ? DAY : r.status === 503 ? 20000 : Math.min(36e5, 60000 * 4 ** (n - 1))) }; return null }
       const x = JSON.parse(((await r.json()).candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
-      if (!ok(x)) throw 0;
-      delete block[m.id];
-      return x;
-    } catch (e) { await note(env, me, m.id + ' ' + String(e?.message || e).slice(0, 160)); block[m.id] = { n: 1, until: Date.now() + 60000 } }
-  }
-  return null;
+      if (!ok(x)) throw Error('javob to‘liq emas');
+      delete block[m.id]; return x;
+    } catch (e) { await note(env, me, m.id + ' ' + String(e?.message || e).slice(0, 160)); block[m.id] = { n: 1, until: Date.now() + 60000 }; return null }
+  };
+  const free = list.filter(m => (block[m.id]?.until || 0) <= Date.now());
+  if (!hedge) { for (const m of free) { const x = await one(m); if (x) return x } return null }
+  return new Promise(done => { // kutib turmaslik uchun: model hedge ms ichida javob bermasa, keyingisi ham yonma-yon so'raladi
+    let k = 0, open = 0, timer, end = false;
+    const next = () => { clearTimeout(timer); if (end) return; if (k >= free.length) { if (!open) done(null); return }
+      open++; one(free[k++]).then(x => { open--; if (end) return; if (x) { end = true; clearTimeout(timer); done(x) } else next() }); timer = setTimeout(next, hedge) };
+    next();
+  });
 }
 const EXPLAIN=`Sen inglizcha kitob o'qiyotgan o'zbek o'quvchining yonida o'tirgan sabrli do'stisan. U PARCHAni tushunmadi. Uni sodda, og'zaki o'zbek tilida (lotin yozuvida) tushuntir.
 - "meaning": parcha bilan nima demoqchi ekani. "Bu gap bilan ... demoqchi" kabi, 2-4 qisqa gap. Tarjimani takrorlama, ma'nosini och. Kinoya, hazil, o'xshatish yoki yashirin ma'no bo'lsa, ayt.
@@ -189,13 +196,57 @@ async function speak(req, env, me) {
       else { const r = await env.AI.run(model, { prompt: text, lang: 'en' }); audio = Uint8Array.from(atob(r.audio), c => c.charCodeAt(0)).buffer }
     } catch (e) {
       if (e instanceof Bad) throw e;
-      console.log('tts', String(e?.message || e).slice(0, 200));
+      await note(env, me, 'melo ' + String(e?.message || e).slice(0, 200));
       throw new Bad(/limit|quota|neuron|allocation|429|4006/i.test(String(e?.message)) ? 429 : 502, 'Tabiiy ovoz hozir ishlamayapti');
     }
     if (!audio || audio.byteLength < 200) throw new Bad(502, 'Tabiiy ovoz hozir ishlamayapti');
     await env.FILES.put(key, audio, { expirationTtl: 60 * 86400 }).catch(() => {}); // xotira to'lib ketmasin
   }
-  return new Response(audio, { headers: { 'content-type': 'audio/mpeg', 'cache-control': 'private, max-age=2592000' } });
+  const h4 = new Uint8Array(audio, 0, 4); // MeloTTS ba'zan WAV qaytaradi, Safari esa noto'g'ri turdagi ovozni chalmaydi
+  return new Response(audio, { headers: { 'content-type': h4[0] === 0x52 && h4[1] === 0x49 ? 'audio/wav' : 'audio/mpeg', 'cache-control': 'private, max-age=2592000' } });
+}
+/* ---------- Gemini ovozi: matn katta bo'lak qilib o'qitiladi va hammaga saqlab qo'yiladi ----------
+   Bepul tarifda kuniga juda oz so'rov bor, shuning uchun bitta bo'lak faqat bir marta yaratiladi. Kalit: sayt egasiniki. */
+const VOICES = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'], mute = {};
+async function studio(req, env, me, ctx) {
+  const text = String((await req.json()).text || '').trim().slice(0, 2500);
+  if (!/\p{L}/u.test(text)) throw new Bad(400, 'Matn yo‘q');
+  const h = await sha('gv1:' + text), send = (b, f) => new Response(b, { headers: { 'content-type': 'application/json; fmt=' + f, 'cache-control': 'private, max-age=2592000' } });
+  const had = await env.FILES.getWithMetadata('gv:' + h, 'stream');
+  if (had.value) return send(had.value, had.metadata?.fmt || 'wav');
+  const owner = me.owner ? me : await env.DB.prepare('SELECT u.id, ' + EXTRA + ' FROM users u ORDER BY u.created LIMIT 1').first(), key = await geminiKey(owner, env);
+  const free = VOICES.filter(m => !(mute[m] > Date.now())); if (!free.length) throw new Bad(429, 'Gemini ovozining bepul hajmi hozircha tugadi');
+  if (!me.owner) {
+    const u = await env.DB.prepare('INSERT INTO usage (user, day, n) VALUES (?1, ?2, 1) ON CONFLICT (user, day) DO UPDATE SET n = n + 1 RETURNING n').bind(me.id + '#g', Math.floor(Date.now() / DAY)).first();
+    if (u.n > USER_STUDIO) throw new Bad(429, 'Gemini ovozining bugungi hajmi tugadi');
+  }
+  const make = async () => {
+    for (const m of free) for (const fmt of ['mulaw', 'wav']) {
+      const t = Date.now(), r = await fetch((env.GEMINI_URL || API).replace(/models$/, 'interactions'), { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(120000),
+        body: JSON.stringify({ model: m, input: [{ type: 'user_input', content: [{ type: 'text', text, annotations: [{ type: 'speech_metadata', style: 'warm, natural audiobook narrator, calm and clear, for a language learner' }] }] }],
+          response_format: fmt === 'mulaw' ? { type: 'audio', mime_type: 'audio/mulaw', sample_rate: 24000 } : { type: 'audio' }, generation_config: { speech_config: [{ voice: 'Sulafat' }] } }) }).catch(e => ({ ok: false, status: 0, text: async () => String(e) }));
+      if (r.ok) {
+        const b = await r.arrayBuffer();
+        if (b.byteLength > 20000) { await note(env, owner, `ovoz ${m} ${fmt} ${text.length} harf ${Math.round(b.byteLength / 1024)} KB ${Date.now() - t} ms`); return { b, fmt } }
+        await note(env, owner, `ovoz ${m} ${fmt} bo‘sh: ` + new TextDecoder().decode(b.slice(0, 400))); break;
+      }
+      const why = (await r.text().catch(() => '')).replace(/\s+/g, ' ');
+      await note(env, owner, `ovoz ${m} ${fmt} ${r.status} ${why.slice(0, 420)}`);
+      if (r.status === 400 && fmt === 'mulaw') continue; // siqilgan format bo'lmasa, oddiy WAV
+      mute[m] = Date.now() + (r.status === 404 || r.status === 400 ? DAY : /per ?day/i.test(why) ? 36e5 : 65000); break;
+    }
+    throw new Bad(429, 'Gemini ovozi hozir band');
+  };
+  const work = make().then(async x => { ctx.waitUntil(keep(env, h, x).catch(e => console.log('voice keep', String(e)))); return x });
+  ctx.waitUntil(work.catch(() => {})); // odam sahifani yopsa ham, yaratilgan ovoz saqlanadi
+  const x = await work; return send(x.b, x.fmt);
+}
+async function keep(env, h, { b, fmt }) { // joy tugasa, eng eskisi o'chadi
+  let sum = (await env.DB.prepare('SELECT COALESCE(SUM(bytes), 0) AS n FROM voice').first()).n + b.byteLength;
+  if (sum > VOICE_SIZE) for (const o of (await env.DB.prepare('SELECT hash, bytes FROM voice ORDER BY at LIMIT 12').all()).results) {
+    if (sum <= VOICE_SIZE) break; await env.FILES.delete('gv:' + o.hash); await env.DB.prepare('DELETE FROM voice WHERE hash = ?').bind(o.hash).run(); sum -= o.bytes }
+  await env.FILES.put('gv:' + h, b, { metadata: { fmt } });
+  await env.DB.prepare('INSERT OR REPLACE INTO voice (hash, bytes, at) VALUES (?, ?, ?)').bind(h, b.byteLength, Date.now()).run();
 }
 async function explain(req, env, me) {
   const q = await req.json(), cut = (k, n) => String(q[k] || '').slice(0, n);
@@ -203,7 +254,7 @@ async function explain(req, env, me) {
   if (!b.passage.trim()) throw new Bad(400, 'Matn tanlanmagan');
   const text = exText(b), h = await sha((q.simple ? 'ex2:' : 'ex1:') + text), had = await env.DB.prepare('SELECT t FROM translations WHERE hash = ?').bind(h).first();
   if (had) return JSON.parse(had.t);
-  const x = await gemini(me, env, false, EXPLAIN + (q.simple ? EXSIMPLE : ''), text, EXSCHEMA, x => x && String(x.meaning || '').trim());
+  const x = await gemini(me, env, true, EXPLAIN + (q.simple ? EXSIMPLE : ''), text, EXSCHEMA, x => x && String(x.meaning || '').trim(), 3500);
   if (!x) throw new Bad(429, 'Bepul limit tugadi, birozdan keyin urinib ko‘ring');
   await env.DB.prepare('INSERT OR REPLACE INTO translations (hash, t) VALUES (?, ?)').bind(h, JSON.stringify(x)).run();
   return x;
@@ -360,7 +411,7 @@ async function books(req, env, me, id, part) {
   throw new Bad(404, 'Topilmadi');
 }
 
-async function route(req, env) {
+async function route(req, env, ctx) {
   const p = new URL(req.url).pathname.split('/').filter(Boolean).map(decodeURIComponent), m = req.method;
   if (m === 'POST' && p[0] === 'auth' && p[1] === 'start') return start(req, env);
   if (m === 'POST' && p[0] === 'auth' && p[1] === 'check') return check(req, env);
@@ -372,18 +423,20 @@ async function route(req, env) {
   if (p[0] === 'translate' && m === 'POST') return translate(req, env, me);
   if (p[0] === 'explain' && m === 'POST') return explain(req, env, me);
   if (p[0] === 'speak' && m === 'POST') return speak(req, env, me);
+  if (p[0] === 'voice' && m === 'POST') return studio(req, env, me, ctx);
+  if (p[0] === 'log' && m === 'POST') { await note(env, me, 'sayt: ' + String((await req.json()).why || '').slice(0, 300)); return { ok: 1 } }
   if (p[0] === 'key') return keys(req, env, me);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2]);
   throw new Bad(404, 'Topilmadi');
 }
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const origin = req.headers.get('origin') || '', ok = (env.ORIGINS || '').split(',').includes(origin);
     const cors = ok ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PUT, POST, DELETE', 'access-control-max-age': '86400' } : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     let r;
-    try { const x = await route(req, env); r = x instanceof Response ? x : Response.json(x) }
+    try { const x = await route(req, env, ctx); r = x instanceof Response ? x : Response.json(x) }
     catch (e) { if (!(e instanceof Bad)) console.error(e); r = Response.json({ error: e instanceof Bad ? e.message : 'Serverda xatolik' }, { status: e.status || 500 }) }
     for (const k in cors) r.headers.set(k, cors[k]);
     return r;
