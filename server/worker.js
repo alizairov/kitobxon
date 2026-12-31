@@ -138,6 +138,7 @@ async function geminiModels(g) {
   models.set(g.id, { list, until: Date.now() + DAY / 4 });
   return list;
 }
+const note = (env, me, why) => env.DB.prepare('INSERT INTO keylog (at, user, why) SELECT ?, ?, ? WHERE (SELECT COUNT(*) FROM keylog) < 2000').bind(Date.now(), me.id, why).run().catch(() => {}); // xatolar kundaligi
 async function gemini(me, env, lite, system, text, schema, ok) { // modellarni navbat bilan sinaydi, limiti tugagani o'tkazib yuboriladi
   const key = await geminiKey(me, env), g = { base: env.GEMINI_URL || API, key, id: await sha(key) };
   if (blocks.size > 200) blocks.clear(); if (!blocks.has(g.id)) blocks.set(g.id, {});
@@ -152,12 +153,12 @@ async function gemini(me, env, lite, system, text, schema, ok) { // modellarni n
     try {
       let r = await ask();
       if (r.status === 400 && !m.plain) { m.plain = true; r = await ask() }
-      if (!r.ok) { console.log('gemini', m.id, r.status, (await r.text().catch(() => '')).slice(0, 160)); const n = (block[m.id]?.n || 0) + 1; block[m.id] = { n, until: Date.now() + (r.status === 404 ? DAY : Math.min(36e5, 60000 * 4 ** (n - 1))) }; continue }
+      if (!r.ok) { await note(env, me, m.id + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 260)); const n = (block[m.id]?.n || 0) + 1; block[m.id] = { n, until: Date.now() + (r.status === 404 ? DAY : Math.min(36e5, 60000 * 4 ** (n - 1))) }; continue }
       const x = JSON.parse(((await r.json()).candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
       if (!ok(x)) throw 0;
       delete block[m.id];
       return x;
-    } catch { block[m.id] = { n: 1, until: Date.now() + 60000 } }
+    } catch (e) { await note(env, me, m.id + ' ' + String(e?.message || e).slice(0, 160)); block[m.id] = { n: 1, until: Date.now() + 60000 } }
   }
   return null;
 }
