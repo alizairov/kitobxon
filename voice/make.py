@@ -51,7 +51,8 @@ def main(src, n, out):
     print(ch['hash'], 'daqiqa', round(len(a)/SR/60, 1), "so'z", len(O), 'xavfsiz', np.isfinite(a).all(), O == sorted(O), cs == sorted(cs))
     from faster_whisper import WhisperModel  # tekshiruv: ovozni qayta matnga o'girib solishtiradi
     import difflib
-    seg, _ = WhisperModel('base.en', compute_type='int8').transcribe('x.wav', word_timestamps=True)
+    subprocess.run(['ffmpeg','-y','-loglevel','error','-i','x.wav','-ar','16000','-ac','1','x16.wav'], check=True)
+    seg, _ = WhisperModel('base.en', compute_type='int8').transcribe(sf.read('x16.wav', dtype='float32')[0], word_timestamps=True)
     norm = lambda w: re.sub(r'[^a-z0-9]', '', w.lower()); H = [(norm(w.word), w.start) for s in seg for w in s.words]; H = [h for h in H if h[0]]
     R = []; k = 0
     al = ''.join(c for _, t, _ in ch['lines'] for c in t if c.isalnum()).lower()

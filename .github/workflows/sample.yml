@@ -1,0 +1,30 @@
+name: Ovoz namunasi
+on:
+  push:
+    paths: ['.github/workflows/sample.yml']
+permissions:
+  contents: write
+jobs:
+  silero:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          pip install -q "torch==2.8.0" "torchaudio==2.8.0" --index-url https://download.pytorch.org/whl/cpu
+          pip install -q omegaconf soundfile numpy
+          cat > s.py <<'P'
+          import torch, soundfile as sf, subprocess
+          m, _ = torch.hub.load('snakers4/silero-models', 'silero_tts', language='en', speaker='v3_en', trust_repo=True)
+          T = 'Alice was beginning to get very tired of sitting by her sister on the bank, and of having nothing to do. Once or twice she had peeped into the book her sister was reading, but it had no pictures or conversations in it.'
+          for v in ('en_0', 'en_7', 'en_21', 'en_45'):
+              a = m.apply_tts(text=T, speaker=v, sample_rate=48000)
+              sf.write('x.wav', a.numpy(), 48000); subprocess.run(['ffmpeg','-y','-loglevel','error','-i','x.wav','-b:a','64k',f'{v}.mp3'], check=True)
+          P
+          c=0; python s.py > log.txt 2>&1 || c=$?; echo "::notice::$(tail -c 900 log.txt | sed ':a;N;$!ba;s/\n/%0A/g')"; [ $c = 0 ]
+      - run: |
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git checkout --orphan namuna && git rm -rqf --cached . && git add -f en_*.mp3 && git commit -qm "Silero namunasi" && git push -f origin namuna

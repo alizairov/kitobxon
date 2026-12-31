@@ -4,6 +4,7 @@ on:
     paths: ['voice/make.py', 'voice/src/**', '.github/workflows/voice.yml']
 permissions:
   contents: read
+concurrency: {group: voice, cancel-in-progress: true}
 jobs:
   chapter:
     runs-on: ubuntu-latest
@@ -37,6 +38,6 @@ jobs:
       - uses: actions/download-artifact@v4
         with: {path: got, merge-multiple: true}
       - run: |
-          cp got/* voice/ && rm -rf got
+          mkdir -p voice/michael && cp got/* voice/michael/ && rm -rf got
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add voice && git commit -m "Alisa: Michael ovozi" && git pull --rebase && git push
