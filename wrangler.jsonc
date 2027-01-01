@@ -6,7 +6,7 @@
   "preview_urls": false,
   "observability": { "enabled": true },
   "vars": {
-    "ORIGINS": "https://alizairov.github.io",
+    "ORIGINS": "https://alizairov.github.io,https://sarvaraq.uz,https://www.sarvaraq.uz",
     "APP_URL": "https://alizairov.github.io/kitobxon/",
     "BOT_NAME": "kitobxon_reader_bot",
     "BOT_ID": "9114278478"
