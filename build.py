@@ -15,4 +15,16 @@ AR='U+600-6FF,U+750-77F,U+870-8FF,U+200C-200F,U+FB50-FDFF,U+FE70-FEFC'
 for name,rng,st in (('Noto Naskh Arabic Variable','U+20,U+A0,'+AR,'normal'),('Literata Variable',AR,'normal'),('Literata Variable',AR,'italic'),('Figtree Variable',AR,'normal')):
     fc+=f"@font-face{{font-family:'{name}';font-style:{st};font-weight:300 900;font-display:swap;src:url(fonts/noto-naskh-arabic.woff2) format('woff2');unicode-range:{rng}}}\n"
 s=s.replace('/*FONTS*/',fc)
+# Brauzerda o'qiydigan ovoz: ishchi oqim va onnxruntime alohida fayllar (tts/), faqat ovoz ishlatilganda yuklanadi. Model: voice/tts_pack.py
+import json
+ort='node_modules/onnxruntime-web/'
+os.makedirs('tts/ort',exist_ok=True)
+shutil.copyfile('src/tts-worker.js','tts/worker.js')
+for f in ('ort.wasm.min.mjs','ort-wasm-simd-threaded.wasm'):shutil.copyfile(ort+'dist/'+f,'tts/ort/'+f)
+j=open(ort+'dist/ort-wasm-simd-threaded.mjs').read();old='maximum:65536,shared:!0'
+assert j.count(old)==1 # iPhone uchun xotira chegarasi ishchi oqimdan beriladi
+open('tts/ort/ort-wasm-simd-threaded.mjs','w').write(j.replace(old,'maximum:globalThis.ortMaxPages||65536,shared:!0'))
+info={'ort':json.load(open(ort+'package.json'))['version'],'wasm':os.path.getsize('tts/ort/ort-wasm-simd-threaded.wasm')}
+assert s.count('/*ORT*/')==1
+s=s.replace('/*ORT*/','const ORT='+json.dumps(info,separators=(',',':'))+';')
 open('index.html','w').write(s)
