@@ -328,7 +328,7 @@ async function translate(req, env, me) {
 /* ---------- Umumiy kutubxona: fayl hammaga, belgi va o'qilgan joy faqat o'ziga ---------- */
 const libKey = async (id, k) => `lib/${await sha(id)}/${k}`;
 // muqova va uning turi umumiy kutubxonadan olinadi: u yerda almashtirilsa, hammaning javonida yangilanadi (cover: nashr raqami)
-const SHELF = 'id, title, author, COALESCE((SELECT art FROM library l WHERE l.id = books.id), art) AS art, size, file, COALESCE((SELECT cover FROM library l WHERE l.id = books.id), cover) AS cover, n, at, pct, chapter AS "where", last, deleted, marks, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.hidden = 0) AS shared, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.user = books.user) AS can';
+const SHELF = 'id, title, author, COALESCE((SELECT art FROM library l WHERE l.id = books.id), art) AS art, size, file, COALESCE((SELECT cover FROM library l WHERE l.id = books.id), cover) AS cover, n, at, pct, chapter AS "where", last, dev, deleted, marks, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.hidden = 0) AS shared, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.user = books.user) AS can';
 const shelfBook = b => ({ ...b, marks: JSON.parse(b.marks || '[]') });
 async function share(env, me, id, body) { // yangi kitob avval faqat o'zida turadi, hammaga alohida tugma bilan ochiladi; birinchi yuklangan nusxa qoladi, ustidan yozilmaydi
   const hash = hex(await crypto.subtle.digest('SHA-256', body)), had = await env.DB.prepare('SELECT hash, hidden, user FROM library WHERE id = ?').bind(id).first();
@@ -411,9 +411,9 @@ async function books(req, env, me, id, part) {
   if (id.length > 300) throw new Bad(400, 'Nom uzun');
   if (!part && m === 'PUT') { // yangi kitob ma'lumoti
     const b = await req.json();
-    await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, n, at, pct, chapter, last) VALUES (?,?,?,?,?,?,?,?,?,?,?)
+    await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, n, at, pct, chapter, last, dev) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, title = excluded.title, author = excluded.author, art = excluded.art`)
-      .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last)).run();
+      .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8)).run();
     return { ok: 1 };
   }
   if (!part && m === 'DELETE') {
@@ -422,8 +422,8 @@ async function books(req, env, me, id, part) {
   }
   if (part === 'pos' && m === 'PUT') { // faqat yangiroq joy yoziladi
     const b = await req.json();
-    await env.DB.prepare('UPDATE books SET n = ?, at = ?, pct = ?, chapter = ?, last = ? WHERE user = ? AND id = ? AND last < ?')
-      .bind(num(b.n), num(b.at), Math.min(100, num(b.pct)), String(b.where || '').slice(0, 200), num(b.last), me.id, id, num(b.last)).run();
+    await env.DB.prepare('UPDATE books SET n = ?, at = ?, pct = ?, chapter = ?, last = ?, dev = ? WHERE user = ? AND id = ? AND last < ?')
+      .bind(num(b.n), num(b.at), Math.min(100, num(b.pct)), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8), me.id, id, num(b.last)).run();
     return { ok: 1 };
   }
   if (part === 'marks' && m === 'PUT') { // belgilar: har birining eng yangi holati qoladi
