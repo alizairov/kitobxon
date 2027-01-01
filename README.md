@@ -6,7 +6,7 @@ Inglizcha va arabcha EPUB kitoblarni o‘zbekcha tarjima bilan o‘qish uchun il
 - Matnni tanlab, “Ta’sir qildi” yoki “Iqtibos” deb belgilash mumkin; ular tarjimasi bilan ro‘yxatda yig‘iladi.
 - Tushunmagan gapni tanlab, “Tushuntir” bosilsa, Gemini uni oldingi matnga bog‘lab, sodda o‘zbekchada izohlaydi.
 - So‘zni bosib “Shu yerdan o‘qib ber” desangiz, ilova ovoz chiqarib o‘qiydi va aytilayotgan so‘zning tarjimasini ko‘rsatib boradi.
-- Kitob tili fayldan o‘zi aniqlanadi. Arabcha kitob o‘ngdan chapga, nasx harfida ochiladi (sahifa chapga varaqlanadi). Arabchani qurilmaning arabcha ovozi yoki Gemini ovozi o‘qiydi; Michael ovozi faqat inglizcha.
+- Kitob tili fayldan o‘zi aniqlanadi. Arabcha kitob o‘ngdan chapga, nasx harfida ochiladi (sahifa chapga varaqlanadi). Arabcha kitobda oldindan o‘qib qo‘yilgan sun’iy erkak ovozi (Chatterbox) bo‘lsa, o‘sha o‘qiydi; bo‘lmagan bobda qurilmaning arabcha ovozi yoki Gemini ovozi. Michael ovozi faqat inglizcha.
 - “Avto” fon qurilmaning yorug‘ yoki tungi rejimiga ergashadi. Sahifa ostidagi yozuvni bosib, bobda va kitobda qancha qolganini ko‘rish mumkin.
 - Bosh sahifada so‘nggi o‘qilganlar turadi. Boshqa qurilmada uzoqroq o‘qigan bo‘lsangiz, ilova o‘sha yerga o‘tishni so‘raydi.
 - Telegram orqali kiriladi. Yuklangan kitob umumiy kutubxonada hammaga ko‘rinadi; belgilar va o‘qilgan joy har kimning o‘zida. Tarjima uchun sahifa matni Google Translate'ga (zaxirada MyMemory'ga) yuboriladi.

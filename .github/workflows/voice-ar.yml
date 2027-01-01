@@ -1,0 +1,87 @@
+name: Arabcha kitob ovozi
+on:
+  workflow_dispatch:   # faqat qo'lda: Actions -> Arabcha kitob ovozi -> Run workflow (sozlama: voice/ar-run.json)
+permissions:
+  contents: read
+concurrency: {group: voice-ar, cancel-in-progress: true}
+env:
+  CHATTERBOX: git+https://github.com/resemble-ai/chatterbox.git@cc812d31d4a9b05452a1b906b086f5417a4cbd4a
+jobs:
+  prep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      shards: ${{ steps.m.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11', cache: pip, cache-dependency-path: .github/workflows/voice-ar.yml}
+      - uses: actions/cache@v4
+        with: {path: ~/.cache/huggingface, key: hf-chatterbox-v3-whisper-medium}
+      - id: m
+        run: echo "shards=$(python -c 'import json;print(list(range(json.load(open("voice/ar-run.json"))["shards"])))')" >> $GITHUB_OUTPUT
+      - run: |
+          python -m venv catt && catt/bin/pip install -q catt-tashkeel==1.0.2 numpy
+          catt/bin/python voice/make_ar.py prep work
+      - name: Namuna ovozni tanlash
+        run: |
+          if [ ! -f voice/ar/ref.wav ]; then
+            sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+            python -m venv sup && sup/bin/pip install -q supertonic==1.3.1 soundfile
+            sup/bin/python voice/make_ar.py refs work
+            pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+            pip install -q "$CHATTERBOX" "setuptools<81" soundfile faster-whisper
+            python voice/make_ar.py pickref work
+            cp voice/ar/ref.json work/
+          fi
+      - uses: actions/upload-artifact@v4
+        with: {name: work, path: work}
+  shard:
+    needs: prep
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    strategy:
+      fail-fast: false
+      matrix:
+        i: ${{ fromJSON(needs.prep.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11', cache: pip, cache-dependency-path: .github/workflows/voice-ar.yml}
+      - uses: actions/cache/restore@v4
+        with: {path: ~/.cache/huggingface, key: hf-chatterbox-v3-whisper-medium}
+      - uses: actions/download-artifact@v4
+        with: {name: work, path: work}
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          pip install -q torch==2.6.0 torchaudio==2.6.0 --index-url https://download.pytorch.org/whl/cpu
+          pip install -q "$CHATTERBOX" "setuptools<81" soundfile faster-whisper
+      - run: python -u voice/make_ar.py shard work ${{ matrix.i }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: {name: 'units-${{ matrix.i }}', path: out, retention-days: 14}
+  save:
+    needs: [prep, shard]
+    if: ${{ !cancelled() && needs.prep.result == 'success' }}
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - uses: actions/download-artifact@v4
+        with: {name: work, path: work}
+      - uses: actions/download-artifact@v4
+        with: {pattern: 'units-*', path: out, merge-multiple: true}
+      - run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg && pip install -q numpy soundfile librosa
+          python voice/make_ar.py assemble work
+      - name: Saqlash
+        run: |
+          if [ -f work/ref.wav ] && [ ! -f voice/ar/ref.wav ]; then mkdir -p voice/ar && cp work/ref.wav work/ref.json voice/ar/; fi
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice && git commit -qm "Arabcha ovoz: ${{ github.run_id }}"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; sleep $((i*7)); done
+      - name: Yiqilgan boblar
+        run: python -c "import json,glob,sys;r=json.load(open(glob.glob('voice/ar-pilot/report.json' if json.load(open('voice/ar-run.json'))['mode']=='pilot' else 'voice/ar/report.json')[0]));print(r['failed']);sys.exit(1 if r['failed'] else 0)"

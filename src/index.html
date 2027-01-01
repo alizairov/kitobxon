@@ -75,7 +75,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .del{position:absolute;top:8px;right:8px;z-index:2;min-width:32px;height:32px;padding:0 10px;border-radius:16px;background:#000a;color:#fff;font-size:14px;opacity:0}
 .book:hover .del,.del:focus-visible{opacity:1}@media(hover:none){.del{opacity:1}}
 .hero .del{position:static;opacity:1;background:none;color:#c3d2c8;text-decoration:underline;text-underline-offset:3px;margin-left:12px;font-size:15px}
-#set{flex-wrap:wrap;max-width:340px}#set .aib{flex-basis:100%;text-align:left;padding:12px 0 2px;margin-top:6px;border-top:1px solid var(--line);font-weight:600}#set .aib small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
+#set{flex-wrap:wrap;max-width:340px}#set #vnote{flex-basis:100%;font-size:13px;line-height:1.4;color:var(--soft)}#set #vnote[hidden]{display:none}#set .aib{flex-basis:100%;text-align:left;padding:12px 0 2px;margin-top:6px;border-top:1px solid var(--line);font-weight:600}#set .aib small{display:block;font-weight:400;font-size:14px;color:var(--soft)}
 #foot .up{margin-top:6px;font-size:14px;color:var(--soft);text-decoration:underline;text-underline-offset:3px}
 #ai{border:0;border-radius:14px;padding:30px 32px;width:min(460px,calc(100vw - 28px));background:var(--card);color:var(--ink);box-shadow:0 20px 70px #0007}#ai::backdrop{background:#0b1512a6}
 #ai h2{font:600 26px/1.2 "Literata Variable",Georgia,serif;margin:0 0 10px}#ai p{margin:0 0 16px}#ai ol{margin:0 0 18px;padding-left:22px}#ai li{margin-bottom:8px}#ai a{color:inherit;font-weight:600}
@@ -218,7 +218,7 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
   <nav id="toc" class="panel" aria-label="Mundarija" hidden></nav>
   <div id="marks" class="panel" role="region" aria-label="Belgilaganlarim" hidden></div>
   <div id="set" class="panel" hidden><button data-size="-1" aria-label="Harfni kichraytirish">A</button><button data-size="1" aria-label="Harfni kattalashtirish">A</button>
-    <button data-v="oq" aria-label="Oq fon" style="background:#fff"></button><button data-v="sepia" aria-label="Sepiya fon" style="background:#f6eedc"></button><button data-v="tun" aria-label="Tungi fon" style="background:#191b1e"></button><button data-v="avto" aria-label="Avto: tizimga qarab" style="background:linear-gradient(90deg,#fff 50%,#191b1e 50%) border-box"></button><label class="voice" id="voicel">O‘qiydigan ovoz<select id="voice"></select></label><button class="aib" id="aib">Adabiy tarjima<small id="aist"></small></button></div>
+    <button data-v="oq" aria-label="Oq fon" style="background:#fff"></button><button data-v="sepia" aria-label="Sepiya fon" style="background:#f6eedc"></button><button data-v="tun" aria-label="Tungi fon" style="background:#191b1e"></button><button data-v="avto" aria-label="Avto: tizimga qarab" style="background:linear-gradient(90deg,#fff 50%,#191b1e 50%) border-box"></button><label class="voice" id="voicel">O‘qiydigan ovoz<select id="voice"></select></label><small id="vnote" hidden>Sun’iy ovoz: kompyuter yaratgan, hech bir haqiqiy odamning ovozi emas (Chatterbox modeli, audioda eshitilmaydigan suv belgisi bor; ohang namunasi — Supertonic’ning sintetik ovozi). Xato o‘qishi mumkin.</small><button class="aib" id="aib">Adabiy tarjima<small id="aist"></small></button></div>
 </div>
 <dialog id="ai" aria-labelledby="aih"><form id="aif" autocomplete="off"><h2 id="aih">Adabiy tarjima</h2>
   <p>Gaplarni Google’ning Gemini modeli ravon, badiiy o‘zbekchaga o‘giradi va tushunmagan joyingizni sodda qilib tushuntiradi. Buning uchun bir marta bepul kalit kerak.</p>
@@ -262,14 +262,14 @@ const LANGS={
         else o.push([index,index+segment.length])}
       return o},
     cuts:[/[;:!?.][’”"')]*\s+|—|\)\s+/g,/,[’”"']*\s+/g], after:/[.!?…’”"]/, before:/[‘“"]/, verseEnd:/[.!?’”"')*]\s*$/, quote:['“','”',/^[“"‘]+|[”"’]+$/g],
-    vk:'voice',michael:true,voice:/^en/i,best:[/^en.US/i,/^en.GB/i],places:{US:', Amerika',GB:', Britaniya',AU:', Avstraliya',IE:', Irlandiya',ZA:', Janubiy Afrika',IN:', Hindiston'},
+    vk:'voice',michael:true,pack:'michael',voice:/^en/i,best:[/^en.US/i,/^en.GB/i],places:{US:', Amerika',GB:', Britaniya',AU:', Avstraliya',IE:', Irlandiya',ZA:', Janubiy Afrika',IN:', Hindiston'},
     cps:14, pause:/[,;:.!?—]/, test:'Hello! I will read this book to you.', testLang:'en-US',
     noVoice:'Brauzeringizda inglizcha ovoz topilmadi.', help:' Ilovani Chrome, Safari yoki Edge’da oching.'},
   ar:{code:'ar',k:'ar:',a:'a3:',batch:[200,350],api:{lang:'ar'},rtl:true,font:'Noto Naskh Arabic Variable',sample:'ا',
     bare:t=>t.replace(AR_MARKS,''), word:/[\p{L}\p{M}\p{N}\u00AD\u200C\u200D]+(?:['’\-‑][\p{L}\p{M}\p{N}\u00AD]+)*/gu, wc:/[\p{L}\p{M}\p{N}]/u, // so'z harakatlari bilan birga
     sentences(s){const o=[];let a=0;for(const m of s.matchAll(/[.!?؟…۔]+[»”’"')\]\uFD3E\uFD3F]*\s+|\n/g)){const z=m.index+m[0].length;o.push([a,z]);a=z}if(a<s.length)o.push([a,s.length]);return o},
     cuts:[/[؛;:!?؟.…][»”"')]*\s+|—|\)\s+/g,/[،,][»”"']*\s+/g], after:/[.!?؟…»’”"]/, before:/[«‘“"]/, verseEnd:/[.!?؟…»’”"')*\]\uFD3E\uFD3F]\s*$/, quote:['«','»',/^[«“"‘]+|[»”"’]+$/g],
-    vk:'voiceAr',voice:/^ar/i,best:[/^ar.SA/i,/^ar.EG/i],places:{SA:', Saudiya',EG:', Misr',AE:', BAA',JO:', Iordaniya',LB:', Livan',MA:', Marokash',KW:', Quvayt',QA:', Qatar'},
+    vk:'voiceAr',pack:'ar',voice:/^ar/i,best:[/^ar.SA/i,/^ar.EG/i],places:{SA:', Saudiya',EG:', Misr',AE:', BAA',JO:', Iordaniya',LB:', Livan',MA:', Marokash',KW:', Quvayt',QA:', Qatar'},
     cps:12, pause:/[,;:.!?—،؛؟]/, test:'مرحبًا! سأقرأ لك هذا الكتاب.',
     noVoice:'Bu qurilmada arabcha ovoz topilmadi.', help:' Qurilma sozlamalaridan arabcha ovoz yuklab oling.'}
 };
@@ -716,7 +716,7 @@ async function show(n,{frag,at=0,end}={}){
   await Promise.all([font&&Promise.race([font,new Promise(k=>setTimeout(()=>{late=true;k()},4000))]),...[...book.querySelectorAll('img')].map(i=>i.decode().catch(()=>{}))]);if(my!==job)return;
   let a=-1;bk.toc.forEach((x,i)=>{if(x.n<=n&&(a<0||x.n>bk.toc[a].n))a=i});
   $$('#toc>button').forEach((x,i)=>i===a?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current'));
-  where=a>=0?bk.toc[a].label:'';$('#btitle').textContent=where||bk.title;
+  where=a>=0?bk.toc[a].label:'';$('#btitle').textContent=where||bk.title;packProbe();
   paintMarks();layout(at);
   const t=frag&&[...book.querySelectorAll('[data-id]')].find(e=>e.dataset.id===decodeURIComponent(frag));
   if(t)go(pageOf(t.getBoundingClientRect()));else if(end)go(pages-1);
@@ -1479,7 +1479,8 @@ document.addEventListener('click',e=>{
 const canSpeak=!!(window.speechSynthesis&&window.SpeechSynthesisUtterance);
 const tts={a:null,off:false}; // tabiiy ovoz
 // tanlangan ovoz (har tilda alohida). Michael faqat inglizcha; qurilmada arabcha ovoz bo'lmasa, Gemini
-const pref=()=>L.michael?cfg[L.vk]:cloud.token&&!tts.off&&(cfg[L.vk]==='gem'||!voices().length)?'gem':cfg[L.vk];
+// Arabcha: tayyor (sun'iy) ovoz bor bobda — asosiy tanlov; yo'q bobda avvalgidek qurilma ovozi yoki Gemini
+const pref=()=>L.michael?cfg[L.vk]:(cfg[L.vk]||'ai')==='ai'&&!packMissing()?'ai':cloud.token&&!tts.off&&(cfg[L.vk]==='gem'||!voices().length)?'gem':cfg[L.vk];
 const useAi=()=>!!cloud.token&&!tts.off&&/^(ai|gem)$/.test(pref()); // ai: Michael (tayyor o'qilgan), gem: Gemini ovozi
 function ttsUnlock(){if(canSpeak&&!tts.sp){tts.sp=1;try{const u=new SpeechSynthesisUtterance(' ');u.volume=0;speechSynthesis.speak(u)}catch{}}tts.a||=new Audio();if(!tts.ok){tts.a.src='data:audio/wav;base64,UklGRkQDAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YSADAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';tts.a.play().then(()=>{tts.ok=true},()=>{})}} // telefonda ovoz faqat bosishdan keyin ochiladi
 /* Gemini ovozi: bob matni katta bo'laklarda (taxminan 1-1,5 daqiqa) yaratiladi, gap va so'zlar undagi jimliklardan topiladi */
@@ -1536,27 +1537,37 @@ function voGet(c){ // bo'lakni bir marta so'raydi
   c.wait.catch(e=>{c.wait=null;vo.fail.set(c.text,Date.now()+(e.status===429?90000:300000));if(e.status!==429)report('gemini ovozi: '+e.message)});return c.wait;
 }
 /* Tayyor ovoz: butun bob oldindan o'qib qo'yilgan (voice/), har bir so'zning vaqti ma'lum. O'rin harflar soni bilan topiladi, shuning uchun gaplar qanday bo'linganiga bog'liq emas */
-const PACK=(/^https?:$/.test(location.protocol)?'':'https://alizairov.github.io/kitobxon/')+'voice/michael/',LET=/[\p{L}\p{N}]/gu,packs=new Map();
+const VOICES=(/^https?:$/.test(location.protocol)?'':'https://alizairov.github.io/kitobxon/')+'voice/',PACK=()=>VOICES+L.pack+'/',LET=/[\p{L}\p{N}]/gu,packs=new Map(); // har til ovozi o'z papkasida
 const packHash=t=>{let a=0xdeadbeef,b=0x41c6ce57;for(let i=0;i<t.length;i++){const c=t.charCodeAt(i);a=Math.imul(a^c,2654435761);b=Math.imul(b^c,1597334677)}a=Math.imul(a^a>>>16,2246822507)^Math.imul(b^b>>>13,3266489909);b=Math.imul(b^b>>>16,2246822507)^Math.imul(a^a>>>13,3266489909);return(b>>>0).toString(16).padStart(8,'0')+(a>>>0).toString(16).padStart(8,'0')};
 function packText(){ // bobdagi hamma harflar va har abzats nechanchi harfdan boshlanishi
   const root=book.firstElementChild;if(vo.pr===root&&vo.pt)return vo.pt;const at=new Map();let all='';
   for(const b of lines()){at.set(b,all.length);all+=(flat(b).s.match(LET)||[]).join('').toLowerCase()}
   vo.pr=root;return vo.pt={at,hash:packHash(all),n:all.length};
 }
+// Michael'dan boshqa ovozlarda papkada ro'yxat (index.json) bor: o'qilmagan bob uchun 404 so'rov ketmaydi
+const lists=new Map();
+function packList(dir){let l=lists.get(dir);if(!l){l=fetch(dir+'index.json',{signal:AbortSignal.timeout(8000)}).then(r=>{if(!r.ok)throw 0;return r.json()});lists.set(dir,l);l.catch(()=>lists.delete(dir))}return l}
 function packGet(){
-  const {hash}=packText();let p=packs.get(hash);if(p)return p;
-  p={ready:null};p.wait=fetch(PACK+hash+'.json',{signal:AbortSignal.timeout(8000)}).then(async r=>{if(r.status===404)return null;if(!r.ok)throw 0;const j=await r.json();let o=0,t=0;j.o=j.o.map(x=>o+=x);j.t=j.t.map(x=>(t+=x)/100);j.url=PACK+hash+'.mp3';return p.ready=j}).catch(()=>{p.seen=true;p.wait=null;setTimeout(()=>packs.delete(hash),60000);return null});
+  const {hash}=packText(),dir=PACK();let p=packs.get(hash);if(p)return p;
+  p={ready:null};const get=()=>fetch(dir+hash+'.json',{signal:AbortSignal.timeout(8000)});
+  p.wait=(L.michael?get():packList(dir).then(l=>l.includes(hash)?get():{status:404})).then(async r=>{if(r.status===404){p.miss=true;return null}if(!r.ok)throw 0;const j=await r.json();let o=0,t=0;j.o=j.o.map(x=>o+=x);j.t=j.t.map(x=>(t+=x)/100);j.url=dir+hash+'.mp3';return p.ready=j}).catch(()=>{p.miss=p.seen=true;p.wait=null;setTimeout(()=>packs.delete(hash),60000);return null});
   packs.set(hash,p);return p;
 }
+// shu bobning tayyor ovozi: yo'qligi aniqmi / borligi aniqmi (arabcha uchun: tanlov ro'yxati va zaxira ovoz)
+const packNow=()=>bk&&book.firstElementChild?packs.get(packText().hash):null;
+const packMissing=()=>!!packNow()?.miss,packHere=()=>!!L.pack&&!L.michael&&!!packNow()?.ready;
+function packProbe(){if(L.michael||!L.pack||!packText().n)return;const k=packGet();listVoices();k.wait?.then(()=>{k.seen=true;listVoices()})}
 const packPos=(b,i)=>packText().at.get(b)+(flat(b).s.slice(0,i).match(LET)||[]).length;
 function packTime(d,x){let a=0,z=d.o.length-1;while(a<z){const m=a+z+1>>1;d.o[m]<=x?a=m:z=m-1}return d.t[a]}
+// x-harfdan keyingi birinchi so'z vaqti: ichma-ich abzatsda harf o'rinlari orasida bo'shliq bo'ladi, oxirgi so'z kesilib qolmasin
+function packAfter(d,x){const k=d.o.findIndex(o=>o>=x);return k<0?d.end+.04:d.t[k]}
 async function rdPack(no,p,d){
   const a=tts.a,list=p.list.map(m=>({m,t:packTime(d,packPos(rd.b,m.i))}));if(!list.length)return rdNext(no);
-  const x1=packPos(rd.b,p.z),start=Math.max(0,list[0].t-.04),stop=x1>=packText().n?d.end:packTime(d,x1)-.04;let last=null,done=false;
+  const x1=packPos(rd.b,p.z),start=Math.max(0,list[0].t-.04),stop=x1>=packText().n?d.end:(L.michael?packTime(d,x1):packAfter(d,x1))-.04;let last=null,done=false;
   const finish=()=>{if(done||no!==rd.no)return;done=true;cancelAnimationFrame(rd.raf);a.ontimeupdate=null;const flow=!rd.end&&stop<d.end;if(!flow)a.pause();rd.i=p.z;rdNext(no,p.list.at(-1),flow)};
   const step=()=>{if(done||no!==rd.no)return;const x=a.currentTime;if(x>=stop-.01)return finish();let w=list[0];for(const m of list)if(m.t<=x+.03)w=m;if(w!==last){last=w;rdWord(w.m)}};
   const loop=()=>{if(done||no!==rd.no)return;step();rd.raf=requestAnimationFrame(loop)};
-  a.onended=finish;a.onerror=()=>{if(no!==rd.no)return;report('tayyor ovoz chalinmadi '+(a.error?.code||'')+' '+(a.error?.message||''));packs.set(packText().hash,{ready:null,wait:null});rdSay()};
+  a.onended=finish;a.onerror=()=>{if(no!==rd.no)return;report('tayyor ovoz chalinmadi '+(a.error?.code||'')+' '+(a.error?.message||''));packs.set(packText().hash,{ready:null,wait:null,miss:true});listVoices();rdSay()};
   try{
     const url=new URL(d.url,location.href).href;
     if(a.src!==url){a.src=url;if(a.readyState<1)await new Promise(k=>{a.addEventListener('loadedmetadata',k,{once:true});a.load();setTimeout(k,15000)});if(no!==rd.no)return}
@@ -1598,16 +1609,16 @@ function voices(){
   return speechSynthesis.getVoices().filter(v=>L.voice.test(v.lang)&&!FUN.test(v.name)).sort((a,b)=>score(b)-score(a));
 }
 const voice=()=>{const l=voices().filter(v=>!rd.bad.has(v.voiceURI));return l.find(v=>v.voiceURI===cfg[L.vk])||l[0]||null};
-const canRead=()=>!!voice()||useAi();
+const canRead=()=>!!voice()||useAi()||packHere();
 function listVoices(){
-  const l=voices(),s=$('#voice'),ai=cloud.token&&!tts.off,none=L.rtl&&!l.length&&!cloud.token;$('#voicel').hidden=!l.length&&!ai&&!none;$('#rdb').hidden=!canSpeak&&!ai;
+  const l=voices(),s=$('#voice'),ai=cloud.token&&!tts.off,mine=packHere(),none=L.rtl&&!l.length&&!cloud.token&&!mine;$('#voicel').hidden=!l.length&&!ai&&!none&&!mine;$('#rdb').hidden=!canSpeak&&!ai&&!mine;$('#vnote').hidden=!mine;
   const opt=(value,text)=>Object.assign(el('option','',text),{value});
-  s.replaceChildren(...(cloud.token?[...(L.michael?[['ai','Michael (erkak ovozi)']]:[]),['gem','Sulafat (ayol ovozi, Gemini)']].map(([v,t])=>opt(v,t)):[]),
+  s.replaceChildren(...[...(cloud.token&&L.michael?[['ai','Michael (erkak ovozi)']]:mine?[['ai','Sun’iy erkak ovozi (tayyor)']]:[]),...(cloud.token?[['gem','Sulafat (ayol ovozi, Gemini)']]:[])].map(([v,t])=>opt(v,t)),
     ...l.slice(0,14).map(v=>opt(v.voiceURI,v.name.replace(/\s*\(.*\)/,'')+(L.places[v.lang.slice(-2).toUpperCase()]||''))),
     ...(none?[Object.assign(opt('',L.noVoice.replace(/\.$/,'')),{disabled:true,selected:true})]:[]));
-  const v=voice();if(cloud.token&&/^(ai|gem)$/.test(pref()))s.value=pref();else if(v)s.value=v.voiceURI;
+  const v=voice(),q=pref();if(q==='ai'&&mine||cloud.token&&/^(ai|gem)$/.test(q)&&(q==='gem'||L.michael))s.value=q;else if(v)s.value=v.voiceURI;
 }
-$('#voice').onchange=()=>{cfg[L.vk]=$('#voice').value;rd.bad.delete(cfg[L.vk]);applyCfg();if(rd.live)rdPlay();else if(useAi()){quietVoice();tts.a||=new Audio();if(pref()==='gem')return;tts.a.src=PACK+'hello.mp3';tts.a.playbackRate=cfg.rate;tts.a.play().then(()=>{tts.ok=true},()=>say('Ovozga ulanib bo‘lmadi.'))}else if(canSpeak&&voice()){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(L.test);u.voice=voice();u.lang=L.testLang||u.voice.lang;u.rate=cfg.rate;rd.u=u;speechSynthesis.speak(u)}};
+$('#voice').onchange=()=>{cfg[L.vk]=$('#voice').value;rd.bad.delete(cfg[L.vk]);applyCfg();if(rd.live)rdPlay();else if(useAi()||pref()==='ai'&&packHere()){quietVoice();tts.a||=new Audio();if(pref()==='gem')return;tts.a.src=PACK()+'hello.mp3';tts.a.playbackRate=cfg.rate;tts.a.play().then(()=>{tts.ok=true},()=>say('Ovozga ulanib bo‘lmadi.'))}else if(canSpeak&&voice()){speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(L.test);u.voice=voice();u.lang=L.testLang||u.voice.lang;u.rate=cfg.rate;rd.u=u;speechSynthesis.speak(u)}};
 listVoices();if(canSpeak)speechSynthesis.addEventListener?.('voiceschanged',listVoices);
 /* matn bo'ylab yurish */
 const own=n=>{let b=n.parentElement;while(b!==book&&!BLOCK.test(b.tagName))b=b.parentElement;return b};
@@ -1666,10 +1677,11 @@ async function rdAi(no,o){ // tayyor ovoz yo'q: Gemini bo'lagini kutadi, bo'lmas
   if(!voice()){rdStop();return say('Tabiiy ovoz hozir tayyor emas. Birozdan keyin urinib ko‘ring.'+(L.rtl?' '+L.noVoice:''))}
   say('Bu joyning tabiiy ovozi hali tayyor emas. Hozircha qurilma ovozi o‘qiydi.');rdSay();
 }
+function aiNote(){try{if(localStorage.kitobxonAiVoice)return;localStorage.kitobxonAiVoice=1}catch{return}say('Bu sun’iy (kompyuter yaratgan) ovoz. Haqiqiy odamning ovozi emas.')} // bir marta
 function rdSay(){ // bitta gapni aytadi, tugagach keyingisiga o'tadi
   const no=++rd.no,p=rdPiece(rd.b,rd.i);if(!p)return rdNext(no);if(p.done)return rdDone();
   if(pref()==='ai'){ // avval tayyor o'qilgan bob, keyin Gemini
-    const k=packGet();if(k.ready)return rdPack(no,p,k.ready);
+    const k=packGet();if(k.ready){if(!L.michael)aiNote();return rdPack(no,p,k.ready)}
     if(k.wait&&!k.seen){k.wait.then(()=>{k.seen=true;if(no===rd.no)rdSay()});return}}
   if(useAi()){const o=voOf(rd.b,p.from.i);if(o){voGet(o.c);if(o.c.ready)return rdStudio(no,p,o)}return rdAi(no,o)}
   const {f,from,z,text,at,list}=p,v=voice();if(!v){rdStop();return say(L.rtl?L.noVoice+L.help:L.noVoice)}
