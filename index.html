@@ -239,6 +239,242 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
 <section id="exp" aria-label="Tushuntirish" aria-live="polite" hidden></section>
 <section id="pad" role="region" aria-label="Tarjima va belgilash" hidden></section>
 <div id="tip" role="status" hidden></div><div id="msg" role="alert" hidden></div>
+<!-- "Bu sayt qanday ishlaydi?": 4:5 slaydlar karuseli. Slayd 1080×1350 o'lchamda chiziladi va ekranga scale bilan moslanadi,
+     shuning uchun ilovada ham, Instagram uchun PNG'da ham (tools/slaydlar.py) bir xil ko'rinadi. Faqat ochilganda DOM'ga qo'shiladi. -->
+<style>
+.hwq{display:inline-flex;align-items:center;min-height:44px;color:inherit;text-underline-offset:4px;cursor:pointer}
+.hero .hwq.big{display:flex;width:max-content;margin:14px 0 0;height:52px;padding:0 24px;border-radius:26px;border:1.5px solid #ffffff73;color:#f4f6ef;font-weight:600;text-decoration:none}.hero .hwq.big:hover{background:#ffffff14}
+#who .hwq{text-decoration:underline;white-space:nowrap;min-height:0;align-self:center}.touch #who .hwq{min-height:44px}
+#who>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:min(160px,22vw);align-self:center}
+#hw{--s:.4;padding:0;border:0;color:var(--ink);background:var(--desk);flex-direction:column;overflow:hidden;width:100%;height:100%;height:100dvh;max-width:100%;max-height:100%;max-height:100dvh;margin:0}
+#hw[open]{display:flex}#hw::backdrop{background:#0b1512cc}
+#hw .hh{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(6px + env(safe-area-inset-top)) 8px 4px 20px}
+#hw h1{margin:0;font:600 17px/1.3 "Literata Variable",Georgia,serif}
+#hw .hx{flex:none;width:44px;height:44px;border-radius:50%;font-size:26px;line-height:1}#hw .hx:hover,#hw .ha:hover{background:var(--hover)}
+#hw .hm{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;gap:16px}
+#hw ol{list-style:none;margin:0;display:flex;align-items:center;align-self:stretch;width:100%;overflow-x:auto;overflow-y:hidden;scroll-snap-type:x mandatory;overscroll-behavior:contain;scrollbar-width:none;gap:10px;padding:0 calc(50% - var(--w,300px)/2)}
+#hw ol::-webkit-scrollbar{display:none}
+#hw li{flex:none;width:var(--w,300px);height:calc(var(--w,300px)*1.25);scroll-snap-align:center;scroll-snap-stop:always;overflow:hidden;border-radius:14px;position:relative}
+#hw li .hc{transform:scale(var(--s));transform-origin:0 0}[data-theme=tun] #hw li .hc{filter:brightness(.9)}
+#hw .ha{display:none;flex:none;width:52px;height:52px;border-radius:50%;border:1px solid var(--line);background:var(--card);place-items:center}#hw .ha:disabled{opacity:.3;cursor:default}
+#hw .ha svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#hw .hd2{display:flex;justify-content:center;padding:4px 0 calc(8px + env(safe-area-inset-bottom))}
+#hw .hd2 button{width:24px;height:32px;display:grid;place-items:center}#hw .hd2 i{width:7px;height:7px;border-radius:4px;background:var(--soft);opacity:.45;transition:width .2s,opacity .2s}#hw .hd2 [aria-current] i{width:18px;opacity:1;background:var(--ink)}
+#hw .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+@media(min-width:701px) and (min-height:561px){#hw{width:calc(var(--w,480px) + 184px);height:min(96vh,860px);margin:auto;border-radius:18px;box-shadow:0 30px 90px #0008}
+  #hw .ha{display:grid}#hw ol{flex:none;width:var(--w,480px);align-self:center;padding:0;gap:24px;height:calc(var(--w,480px)*1.25)}}
+
+/* ---- Slayd: 1080×1350, chetlari 80, hamma o'lcham shu to'rda ---- */
+.hc{--fg:#1d4036;--sub:#40544b;width:1080px;height:1350px;position:relative;overflow:hidden;background:#f2eee1;color:var(--fg);font:40px/1.4 "Figtree Variable",system-ui,sans-serif;text-align:left;font-synthesis:none}
+.hc.g{--fg:#f7f4e9;--sub:#c6d6cc;background:#1d4036}
+.hc *{box-sizing:border-box}
+.hc .top{position:absolute;left:80px;right:80px;top:64px;display:flex;justify-content:space-between;align-items:flex-start}
+.hc .top svg{width:122px;height:82px;display:block;fill:var(--fg)}.hc .top span{font-size:38px;line-height:1.2;color:var(--sub);font-variant-numeric:tabular-nums}
+.hc .tx{position:absolute;left:80px;right:80px;top:196px}
+.hc h2{margin:0;font:600 92px/1.08 "Literata Variable",Georgia,serif;letter-spacing:-.012em;text-wrap:balance;color:var(--fg)}
+.hc .tx p{margin:28px 0 0;font-size:46px;line-height:1.34;color:var(--sub);max-width:900px;text-wrap:balance}
+.hc .art{position:absolute;left:80px;right:80px;top:600px;bottom:80px;color:#23282a}
+:where(.hc .art *){margin:0;padding:0}
+.hc .pg,.hc .cd{position:absolute;background:#fffefa;border-radius:28px;box-shadow:0 2px 4px #0b1a1424,0 30px 60px #0b1a1438}
+.hc .bk{font:52px/1.72 "Literata Variable",Georgia,serif;color:#23282a}
+.hc mark{background:#ffdc55;color:inherit;border-radius:8px;padding:2px 6px;margin:0 -6px;box-decoration-break:clone;-webkit-box-decoration-break:clone}
+.hc .s{background:#fff3bd;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:4px 0}
+.hc .w{position:relative}.hc .tip{position:absolute;left:50%;bottom:calc(100% + 22px);translate:-50% 0;direction:ltr;font-family:"Figtree Variable",system-ui,sans-serif;background:#1d4036;color:#fff;border-radius:24px;padding:20px 40px 24px;text-align:center;box-shadow:0 14px 36px #0006;white-space:nowrap}
+.hc .tip::after{content:"";position:absolute;left:calc(50% - 16px);bottom:-14px;width:32px;height:32px;background:#1d4036;transform:rotate(45deg);border-radius:5px}
+.hc .tip b{display:block;font-size:56px;font-weight:600;line-height:1.2}.hc .tip span{display:block;font-size:36px;color:#c6d6cc;line-height:1.3}
+.hc .btn{display:flex;align-items:center;justify-content:center;gap:18px;height:104px;border-radius:52px;font-weight:600;font-size:42px;white-space:nowrap}
+.hc .btn svg,.hc .ico{width:44px;height:44px;flex:none;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.hc .btn.dk{background:#1d4036;color:#fff}.hc .btn.ln{box-shadow:inset 0 0 0 3px #cfd5cc;color:#23282a}.hc .btn.yl{background:#ffdc55;color:#23282a}
+.hc .ar{font-family:"Noto Naskh Arabic Variable",serif;direction:rtl}
+.hc .soft{color:#66706c}
+.hc .dot{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;flex:none;background:var(--d)}.hc .dot svg{width:30px;height:30px;fill:#33201c;stroke:none}
+</style>
+<template id="hwT">
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><symbol id="hwm" viewBox="0 0 2748 1845"><g transform="translate(80,635)"><path d="M238.5 15Q138.5 15 76 -30Q13.5 -75 0 -156.5L123 -175.5Q132.5 -135.5 165 -112.5Q197.5 -89.5 247 -89.5Q290.5 -89.5 314.25 -106.75Q338 -124 338 -154Q338 -172.5 329.25 -183.75Q320.5 -195 291 -205.5Q261.5 -216 200.5 -232Q132.5 -250 92.5 -270.75Q52.5 -291.5 35 -320Q17.5 -348.5 17.5 -389Q17.5 -439.5 44 -477Q70.5 -514.5 118 -534.75Q165.5 -555 230 -555Q293 -555 341.75 -535.5Q390.5 -516 420.5 -480Q450.5 -444 457.5 -395.5L334.5 -373.5Q330 -408 303.25 -428Q276.5 -448 232 -450.5Q189.5 -453 163.5 -437.75Q137.5 -422.5 137.5 -395Q137.5 -379.5 148 -368.5Q158.5 -357.5 190.25 -346.5Q222 -335.5 285 -319.5Q349.5 -303 388.25 -281.75Q427 -260.5 444.25 -231Q461.5 -201.5 461.5 -159.5Q461.5 -78 402.25 -31.5Q343 15 238.5 15ZM722.5 15Q664 15 623.5 -7.25Q583 -29.5 562.25 -66.5Q541.5 -103.5 541.5 -148Q541.5 -187 554.5 -218.25Q567.5 -249.5 594.5 -272.25Q621.5 -295 664.5 -309.5Q697 -320 740.75 -328.5Q784.5 -337 835.75 -344.25Q887 -351.5 943 -360L900 -335.5Q900.5 -391.5 875 -418Q849.5 -444.5 789 -444.5Q752.5 -444.5 718.5 -427.5Q684.5 -410.5 671 -369L561 -403.5Q581 -472 637.25 -513.5Q693.5 -555 789 -555Q861 -555 915.75 -531.5Q970.5 -508 997 -454.5Q1011.5 -426 1014.5 -396.25Q1017.5 -366.5 1017.5 -331.5V0H912V-117L929.5 -98Q893 -39.5 844.25 -12.25Q795.5 15 722.5 15ZM746.5 -81Q787.5 -81 816.5 -95.5Q845.5 -110 862.75 -131Q880 -152 886 -170.5Q895.5 -193.5 896.75 -223.25Q898 -253 898 -271.5L935 -260.5Q880.5 -252 841.5 -245.5Q802.5 -239 774.5 -233.25Q746.5 -227.5 725 -220.5Q704 -213 689.5 -203Q675 -193 667.25 -180Q659.5 -167 659.5 -149.5Q659.5 -129.5 669.5 -114.25Q679.5 -99 698.75 -90Q718 -81 746.5 -81ZM1147.5 0V-540H1254V-408.5L1241 -425.5Q1251 -452.5 1267.75 -474.75Q1284.5 -497 1308 -511.5Q1328 -525 1352.25 -532.75Q1376.5 -540.5 1402 -542.25Q1427.5 -544 1451.5 -540V-427.5Q1427.5 -434.5 1396.25 -432Q1365 -429.5 1340 -414.5Q1315 -401 1299.25 -380Q1283.5 -359 1276 -332.25Q1268.5 -305.5 1268.5 -274.5V0Z"/><rect x="0" y="155.00" width="1451.50" height="40.00"/><path transform="translate(0 890.00)" d="M196 0 0 -540H120.5L256.5 -148.5L392 -540H513L317 0ZM724 15Q665.5 15 625 -7.25Q584.5 -29.5 563.75 -66.5Q543 -103.5 543 -148Q543 -187 556 -218.25Q569 -249.5 596 -272.25Q623 -295 666 -309.5Q698.5 -320 742.25 -328.5Q786 -337 837.25 -344.25Q888.5 -351.5 944.5 -360L901.5 -335.5Q902 -391.5 876.5 -418Q851 -444.5 790.5 -444.5Q754 -444.5 720 -427.5Q686 -410.5 672.5 -369L562.5 -403.5Q582.5 -472 638.75 -513.5Q695 -555 790.5 -555Q862.5 -555 917.25 -531.5Q972 -508 998.5 -454.5Q1013 -426 1016 -396.25Q1019 -366.5 1019 -331.5V0H913.5V-117L931 -98Q894.5 -39.5 845.75 -12.25Q797 15 724 15ZM748 -81Q789 -81 818 -95.5Q847 -110 864.25 -131Q881.5 -152 887.5 -170.5Q897 -193.5 898.25 -223.25Q899.5 -253 899.5 -271.5L936.5 -260.5Q882 -252 843 -245.5Q804 -239 776 -233.25Q748 -227.5 726.5 -220.5Q705.5 -213 691 -203Q676.5 -193 668.75 -180Q661 -167 661 -149.5Q661 -129.5 671 -114.25Q681 -99 700.25 -90Q719.5 -81 748 -81ZM1149 0V-540H1255.5V-408.5L1242.5 -425.5Q1252.5 -452.5 1269.25 -474.75Q1286 -497 1309.5 -511.5Q1329.5 -525 1353.75 -532.75Q1378 -540.5 1403.5 -542.25Q1429 -544 1453 -540V-427.5Q1429 -434.5 1397.75 -432Q1366.5 -429.5 1341.5 -414.5Q1316.5 -401 1300.75 -380Q1285 -359 1277.5 -332.25Q1270 -305.5 1270 -274.5V0ZM1686.5 15Q1628 15 1587.5 -7.25Q1547 -29.5 1526.25 -66.5Q1505.5 -103.5 1505.5 -148Q1505.5 -187 1518.5 -218.25Q1531.5 -249.5 1558.5 -272.25Q1585.5 -295 1628.5 -309.5Q1661 -320 1704.75 -328.5Q1748.5 -337 1799.75 -344.25Q1851 -351.5 1907 -360L1864 -335.5Q1864.5 -391.5 1839 -418Q1813.5 -444.5 1753 -444.5Q1716.5 -444.5 1682.5 -427.5Q1648.5 -410.5 1635 -369L1525 -403.5Q1545 -472 1601.25 -513.5Q1657.5 -555 1753 -555Q1825 -555 1879.75 -531.5Q1934.5 -508 1961 -454.5Q1975.5 -426 1978.5 -396.25Q1981.5 -366.5 1981.5 -331.5V0H1876V-117L1893.5 -98Q1857 -39.5 1808.25 -12.25Q1759.5 15 1686.5 15ZM1710.5 -81Q1751.5 -81 1780.5 -95.5Q1809.5 -110 1826.75 -131Q1844 -152 1850 -170.5Q1859.5 -193.5 1860.75 -223.25Q1862 -253 1862 -271.5L1899 -260.5Q1844.5 -252 1805.5 -245.5Q1766.5 -239 1738.5 -233.25Q1710.5 -227.5 1689 -220.5Q1668 -213 1653.5 -203Q1639 -193 1631.25 -180Q1623.5 -167 1623.5 -149.5Q1623.5 -129.5 1633.5 -114.25Q1643.5 -99 1662.75 -90Q1682 -81 1710.5 -81ZM2328 15Q2253.5 15 2198 -22.5Q2142.5 -60 2112 -124.5Q2081.5 -189 2081.5 -270Q2081.5 -352 2112.25 -416.25Q2143 -480.5 2199.5 -517.75Q2256 -555 2332.5 -555Q2409.5 -555 2461.75 -517.75Q2514 -480.5 2541 -416Q2568 -351.5 2568 -270Q2568 -189.5 2541 -124.75Q2514 -60 2460.5 -22.5Q2407 15 2328 15ZM2346.5 -93Q2395 -93 2424.75 -115.25Q2454.5 -137.5 2468.25 -177.5Q2482 -217.5 2482 -270Q2482 -323 2468.25 -362.75Q2454.5 -402.5 2425.5 -424.75Q2396.5 -447 2350.5 -447Q2302 -447 2270.5 -423.25Q2239 -399.5 2224 -359.25Q2209 -319 2209 -270Q2209 -220.5 2223.75 -180.25Q2238.5 -140 2269 -116.5Q2299.5 -93 2346.5 -93ZM2467 240V-161H2482V-540H2588.5V240Z"/></g></symbol></svg>
+<div class="hh"><h1 id="hwh">Bu sayt qanday ishlaydi?</h1><button class="hx" aria-label="Yopish" autofocus>×</button></div>
+<div class="hm"><button class="ha" data-d="-1" aria-label="Oldingi slayd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button>
+<ol aria-roledescription="karusel" aria-label="Slaydlar" tabindex="0">
+
+<li><div class="hc g">
+ <div class="tx" style="top:212px"><h2 style="font-size:104px">Sarvaraq qanday ishlaydi?</h2><p>Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing.</p></div>
+ <div class="art" aria-hidden="true" style="top:670px;bottom:0">
+  <div class="pg" style="left:0;right:0;top:0;bottom:-40px;padding:24px 64px"><p class="bk" style="font-size:54px;line-height:3.35">Alice was beginning to<br>get very <mark class="w">tired<span class="tip" data-pop style="padding:10px 34px 14px;bottom:calc(100% + 18px)"><b style="font-size:50px">zerikkan</b></span></mark> of sitting<br>by her sister on the bank&hellip;</p></div>
+ </div>
+</div></li>
+
+<li><div class="hc">
+ <div class="tx"><h2>Telegram bilan kiring</h2><p>Botda START, keyin “Ha, kiraman”. Parol kerak emas.</p></div>
+ <div class="art" aria-hidden="true">
+  <div class="btn" style="position:absolute;left:0;right:0;top:0;background:#1d4036;color:#fff;height:120px;border-radius:60px"><svg viewBox="0 0 24 24" style="width:60px;height:60px;stroke:none"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path d="M5.3 11.8l11.5-4.6c.6-.2 1 .1.8.9l-2 9.2c-.1.7-.5.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.3.3-.6.3l.2-3 5.6-5.1c.2-.2 0-.3-.4-.1l-6.9 4.4-3-.9c-.6-.2-.6-.6.4-.8z" fill="#fff"/></svg>Telegram orqali kirish</div>
+  <div class="cd" style="left:0;right:140px;top:170px;padding:40px 48px;border-bottom-left-radius:8px"><p class="soft" style="font-size:38px">Telegram bot</p><p style="font-size:46px;line-height:1.4;margin-top:8px">Saytdagi raqam: <b style="font-size:60px">47</b></p></div>
+  <div class="btn" data-pop style="position:absolute;left:0;right:140px;top:404px;background:#fffefa;color:#1769aa;border-radius:24px;box-shadow:0 14px 30px #0b1a1429">Ha, kiraman</div>
+  <p style="position:absolute;left:0;right:0;top:564px;font-size:40px;line-height:1.4;color:#40544b">Sayt ham shu raqamni ko‘rsatadi: <b>47</b></p>
+ </div>
+</div></li>
+
+<li><div class="hc g">
+ <div class="tx"><h2>Kitob tanlang yoki yuklang</h2><p>Kutubxonadan oling yoki EPUB faylingizni qo‘shing.</p></div>
+ <div class="art" aria-hidden="true" style="top:590px">
+  <div style="display:flex;gap:40px;position:absolute;left:0;top:0">
+   <div class="cv" style="background:#2f4a63"><b>Alice’s Adventures in Wonderland</b><small>Lewis Carroll</small></div>
+   <div class="cv" style="background:#7a2f35"><b class="ar" style="font-size:40px;line-height:1.7">آراء أهل المدينة الفاضلة</b><small class="ar">الفارابي</small></div>
+   <div class="cv" style="background:none;box-shadow:inset 0 0 0 4px #ffdc55;color:#ffdc55;justify-content:center;gap:16px" data-pop><svg viewBox="0 0 24 24" style="width:90px;height:90px;fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round"><path d="M12 5v14M5 12h14"/></svg><b style="padding:0 20px">Kitob qo‘shish</b><small style="margin:0">.epub</small></div>
+  </div>
+  <div class="cd" style="left:0;right:0;bottom:0;padding:34px 44px;display:flex;gap:30px;align-items:center"><svg class="ico" viewBox="0 0 24 24" style="width:60px;height:60px;color:#1d4036"><rect x="5" y="10.500" width="14" height="10" rx="2"/><path d="M8 10.500V8a4 4 0 0 1 8 0v2.500"/></svg><p style="font-size:38px;line-height:1.35">Yuklagan kitobingiz avval faqat o‘zingizga ko‘rinadi.</p></div>
+ </div>
+</div></li>
+
+<li><div class="hc">
+ <div class="tx"><h2>So‘zni bosing</h2><p>So‘z va gapning tarjimasi birga chiqadi.</p></div>
+ <div class="art" aria-hidden="true" style="top:500px;left:150px;right:150px;bottom:0">
+  <div style="position:absolute;inset:0 0 -40px;border:16px solid #17241f;border-bottom:0;border-radius:80px 80px 0 0;background:#fffefa;overflow:hidden">
+   <p class="bk" style="padding:44px 48px 0;font-size:42px;line-height:1.65"><span class="s">Alice was beginning to get very tired of sitting by her sister on the <mark>bank</mark>.</span></p>
+   <div style="position:absolute;left:0;right:0;bottom:40px;height:492px;border-radius:48px 48px 0 0;background:#fffefa;box-shadow:0 -10px 40px #0003;padding:34px 40px" data-pop>
+    <p style="font-size:64px;font-weight:600;line-height:1.15">qirg‘oq</p><p class="soft" style="font-size:36px">bank</p>
+    <p style="font-size:40px;line-height:1.42;margin-top:18px">Alisa <mark>sohilda</mark> opasining yonida o‘tiraverib, juda zerika boshlagan edi.</p>
+    <div style="display:flex;gap:14px;margin-top:30px"><div class="btn ln" style="flex:1;font-size:34px;gap:10px;height:92px"><svg viewBox="0 0 24 24" style="fill:currentColor"><path d="M8 5.500v13l11-6.500z"/></svg>O‘qib ber</div><div class="btn ln" style="flex:1;font-size:34px;gap:10px;height:92px"><svg viewBox="0 0 24 24"><path d="M9 17h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.7.500 1 1.200 1 2h5.200c0-.8.300-1.500 1-2A6 6 0 0 0 12 3.500z"/></svg>Tushuntir</div></div>
+   </div>
+  </div>
+ </div>
+</div></li>
+
+<li><div class="hc g">
+ <div class="tx"><h2>Tarjimani adabiy qiling</h2><p>Bir marta bepul Gemini kalitini qo‘shasiz.</p></div>
+ <div class="art" aria-hidden="true">
+  <div class="cd" style="left:0;right:0;top:0;padding:38px 44px 42px">
+   <p style="font:600 48px/1.2 'Literata Variable',Georgia,serif">Adabiy tarjima</p>
+   <div style="display:flex;gap:20px;margin-top:26px"><div style="flex:1;height:104px;border-radius:18px;box-shadow:inset 0 0 0 3px #cfd5cc;display:flex;align-items:center;padding:0 32px;font-size:44px;letter-spacing:6px;color:#66706c">••••••••••••</div><div class="btn dk" style="width:220px">Yoqish</div></div>
+  </div>
+  <div class="cd" data-pop style="left:0;right:0;top:300px;bottom:0;padding:40px 44px">
+   <p class="bk soft" style="font-size:40px;line-height:1.5;color:#66706c">She was beginning to <mark style="color:#23282a">get tired of</mark> it.</p>
+   <p class="bk" style="font-size:52px;line-height:1.5;margin-top:24px">Bu uning <mark>joniga tega</mark> boshladi.</p>
+   <p style="font-size:36px;margin-top:28px;color:#40544b">Iboralar butun ma’nosi bilan o‘giriladi.</p>
+  </div>
+ </div>
+</div></li>
+
+<li><div class="hc">
+ <div class="tx"><h2>Arabchada harakat va e’rob</h2><p>Bosilgan so‘zning ma’nosi ham chiqadi. Kalit kerak.</p></div>
+ <div class="art" aria-hidden="true" style="top:600px">
+  <div class="pg" style="left:0;right:0;top:0;bottom:0;padding:290px 56px 0"><p class="ar" lang="ar" style="font-size:62px;line-height:2.05;text-align:right">الموجود الأول هو <mark class="w">السبب<span class="tip" data-pop style="min-width:430px;padding:6px 48px 28px"><b class="ar" lang="ar" style="font-size:92px;line-height:1.75">السَّبَبُ</b><span style="color:#fff;font-size:50px">sabab</span><span style="margin-top:6px">xabar · marfu’</span></span></mark> الأول<br>لوجود سائر الموجودات كلها.</p></div>
+ </div>
+</div></li>
+
+<li><div class="hc g">
+ <div class="tx"><h2>Yoqqanini belgilang</h2><p>Uch xil belgi. Hammasi tarjimasi bilan ro‘yxatda.</p></div>
+ <div class="art" aria-hidden="true" style="top:580px">
+  <div class="pg" style="left:0;right:0;top:0;height:520px;padding:38px 52px"><p class="bk" style="font-size:44px;line-height:1.68">Once or twice she had <mark style="background:#cfc0fa">peeped</mark> into the book <mark style="background:#f9bcd5">her sister was reading</mark>, but it had no pictures in it, <mark style="background:#ffc58a">“and what is the use of a book,” thought Alice, “without pictures?”</mark></p></div>
+  <div style="position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between" data-pop>
+   <div class="lg"><i class="dot" style="--d:#f9bcd5"><svg viewBox="0 0 24 24"><path d="M12 20s-7.500-4.600-7.500-10A4.300 4.300 0 0 1 12 7.300 4.300 4.300 0 0 1 19.500 10c0 5.400-7.500 10-7.500 10z"/></svg></i>Ta’sir qildi</div>
+   <div class="lg"><i class="dot" style="--d:#ffc58a"><svg viewBox="0 0 24 24"><path d="M4 17V11.500C4 8.300 6 6.200 9.300 6v2.500c-1.500.2-2.300 1-2.400 2.500H10v6zM13.500 17V11.500c0-3.200 2-5.300 5.300-5.500v2.500c-1.500.2-2.300 1-2.400 2.500h3.100v6z"/></svg></i>Iqtibos</div>
+   <div class="lg"><i class="dot" style="--d:#cfc0fa"><svg viewBox="0 0 24 24"><path d="M6.500 3.500h11a1 1 0 0 1 1 1V21L12 16.500 5.500 21V4.500a1 1 0 0 1 1-1z"/></svg></i>Yangi so‘z</div>
+  </div>
+ </div>
+</div></li>
+
+<li><div class="hc">
+ <div class="tx"><h2>Gap tushunarsizmi?</h2><p>Belgilab “Tushuntir”ni bosing. Kalit kerak.</p></div>
+ <div class="art" aria-hidden="true" style="top:520px">
+  <p class="bk" style="position:absolute;left:0;right:0;top:0;font-size:50px"><span style="background:#bfd8c9;box-decoration-break:clone;-webkit-box-decoration-break:clone;padding:6px 0">“Curiouser and curiouser!”</span></p>
+  <div class="btn dk" style="position:absolute;left:0;top:124px;width:330px;height:96px"><svg viewBox="0 0 24 24"><path d="M9 17h6M10 20.500h4M12 3.500a6 6 0 0 0-3.600 10.800c.7.500 1 1.200 1 2h5.200c0-.8.300-1.500 1-2A6 6 0 0 0 12 3.500z"/></svg>Tushuntir</div>
+  <div class="cd" data-pop style="left:0;right:0;top:258px;bottom:0;padding:36px 48px">
+   <p style="font:600 44px/1.2 'Literata Variable',Georgia,serif">Tushuntirish</p>
+   <p style="font-size:42px;line-height:1.45;margin-top:18px">Alisa shunchalik hayron qoldiki, inglizchani buzib gapirib yubordi.</p>
+   <p class="soft" style="font-size:34px;margin-top:24px;font-weight:600">Iboralar</p>
+   <p style="font-size:40px;line-height:1.45"><b>curiouser</b> — to‘g‘risi “more curious”,<br>ya’ni “yanada qiziq”</p>
+  </div>
+ </div>
+</div></li>
+
+<li><div class="hc g">
+ <div class="tx"><h2>Tinglab ham o‘qing</h2><p>Aytilayotgan so‘z sahifada belgilanib boradi.</p></div>
+ <div class="art" aria-hidden="true" style="top:540px">
+  <div class="pg" style="left:0;right:0;top:0;height:440px;padding:150px 56px 0"><p class="bk" style="font-size:56px"><span class="s">“Oh dear! I shall be <mark class="w">late<span class="tip" data-pop style="padding:14px 34px 18px"><b style="font-size:46px">kechikaman</b></span></mark>!”</span><br><span class="s">said the White Rabbit.</span></p></div>
+  <div class="cd" style="left:0;right:0;bottom:0;height:190px;display:flex;align-items:center;justify-content:center;gap:36px">
+   <div class="pb"><svg class="ico" viewBox="0 0 24 24"><path d="M5 5v5h5M5.500 10A7.500 7.500 0 1 1 4.600 14"/></svg></div>
+   <div class="pb" style="width:230px;background:#1d4036;color:#fff"><svg class="ico" viewBox="0 0 24 24" style="fill:currentColor;stroke:none"><rect x="6.500" y="5" width="4" height="14" rx="1"/><rect x="13.500" y="5" width="4" height="14" rx="1"/></svg></div>
+   <div class="pb">0,9×</div>
+   <div class="pb"><svg class="ico" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></div>
+  </div>
+ </div>
+</div></li>
+
+<li><div class="hc">
+ <div class="tx"><h2>Istalgan qurilmada davom eting</h2><p>O‘qigan joyingiz va belgilaringiz o‘zi saqlanadi.</p></div>
+ <div class="art" aria-hidden="true" style="top:580px">
+  <div style="position:absolute;left:0;width:730px;top:0;height:440px;border:16px solid #17241f;border-radius:28px;background:#fffefa;padding:40px 44px"><p class="bk" style="font-size:36px;width:450px">Alice was beginning to get very <mark style="background:#f9bcd5">tired of sitting</mark> by her sister on the bank.</p><div class="pr" style="position:absolute;left:44px;width:420px;bottom:40px"><i></i></div></div>
+  <div style="position:absolute;left:-30px;width:790px;top:440px;height:26px;background:#17241f;border-radius:4px 4px 30px 30px"></div>
+  <div data-pop style="position:absolute;right:0;top:80px;width:330px;height:470px;border:14px solid #17241f;border-radius:52px;background:#fffefa;padding:38px 28px;box-shadow:-16px 20px 40px #0b1a1440"><p class="bk" style="font-size:32px">Alice was beginning to get very <mark style="background:#f9bcd5">tired of sitting</mark> by her sister on the bank.</p><div class="pr" style="position:absolute;left:28px;right:28px;bottom:32px"><i></i></div></div>
+  <div class="btn yl hgo" style="position:absolute;left:0;right:0;bottom:0;height:118px;border-radius:59px;font-size:46px">O‘qishni boshlash</div>
+ </div>
+</div></li>
+</ol><button class="ha" data-d="1" aria-label="Keyingi slayd"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 6l6 6-6 6"/></svg></button></div>
+<div class="hd2"></div><div class="sr" role="status"></div>
+</template>
+<style>
+.hc .cv{width:280px;height:450px;border-radius:6px 16px 16px 6px;color:#f8f1df;display:flex;flex-direction:column;align-items:center;text-align:center;box-shadow:inset 0 0 0 2px #f8f1df40,0 24px 40px #0006}
+.hc .cv b{padding:52px 12px 0;font:600 34px/1.25 "Literata Variable",Georgia,serif;text-wrap:balance}.hc .cv b.ar{font-family:"Noto Naskh Arabic Variable",serif}.hc .cv small{margin-top:auto;padding-bottom:34px;font-size:28px}
+.hc .lg{display:flex;align-items:center;gap:16px;height:96px;padding:0 30px 0 22px;border-radius:48px;background:#fffefa;font-weight:600;font-size:36px;font-style:normal;white-space:nowrap}
+.hc .pb{width:124px;height:116px;border-radius:58px;display:grid;place-items:center;box-shadow:inset 0 0 0 3px #cfd5cc;font-weight:600;font-size:42px}.hc .pb .ico{width:52px;height:52px}
+.hc .pr{height:10px;border-radius:5px;background:#d9ded3}.hc .pr i{display:block;width:34%;height:100%;border-radius:5px;background:#1d4036}
+#hw li.on [data-pop]{animation:hwp .45s .12s cubic-bezier(.2,.8,.3,1) backwards}@keyframes hwp{from{opacity:0;transform:translateY(22px)}}
+@media(prefers-reduced-motion:reduce){#hw li.on [data-pop]{animation:none}}
+</style>
+<dialog id="hw" aria-labelledby="hwh"></dialog>
+<script>
+{ // Karusel: havola #qanday; Esc, × va orqaga tugmasi yopadi
+const d=document.querySelector('#hw'),$d=s=>d.querySelector(s),still=matchMedia('(prefers-reduced-motion:reduce)');
+let ol,li=[],dots=[],at=0,pushed=false,goTo=null,gt=0;
+const build=()=>{
+  d.append(document.querySelector('#hwT').content.cloneNode(true));ol=$d('ol');li=[...ol.children];
+  li.forEach((x,i)=>{
+    x.setAttribute('aria-roledescription','slayd');x.setAttribute('aria-label',i+1+' / '+li.length);
+    const t=document.createElement('div');t.className='top';t.innerHTML='<svg role="img" aria-label="Sarvaraq"><use href="#hwm"/></svg><span aria-hidden="true">'+(i+1)+' / '+li.length+'</span>';x.firstElementChild.prepend(t);
+    const b=document.createElement('button');b.innerHTML='<i></i>';b.setAttribute('aria-label',i+1+'-slayd');b.onclick=()=>go(i);$d('.hd2').append(b);dots.push(b)});
+  // Oxirgi slayddagi tugma: ko'rinishi slaydda, bosiladigan tugma ham shu
+  const g=$d('.hgo'),b=document.createElement('button');b.className=g.className;b.style.cssText=g.style.cssText+';width:100%;border:0;font-family:inherit';b.textContent=g.textContent;
+  g.parentNode.removeAttribute('aria-hidden');[...g.parentNode.children].forEach(c=>c!==g&&c.setAttribute('aria-hidden','true'));g.replaceWith(b);
+  b.onclick=()=>{d.addEventListener('close',()=>setTimeout(()=>{const t=document.querySelector('#top .cta');if(t&&!document.querySelector('#home').hidden){t.scrollIntoView({block:'center'});t.focus()}},80),{once:true});d.close()};
+  $d('.hx').onclick=()=>d.close();
+  d.querySelectorAll('.ha').forEach(x=>x.onclick=()=>go((goTo??at)+ +x.dataset.d));
+  ol.addEventListener('scroll',()=>{const i=Math.round(ol.scrollLeft/step());if(goTo!=null){if(i!==goTo)return;goTo=null}if(i!==at)mark(i)},{passive:true});
+  ol.addEventListener('pointerdown',()=>goTo=null);
+  new ResizeObserver(fit).observe($d('.hm'));
+};
+const step=()=>li[0].offsetWidth+parseFloat(getComputedStyle(ol).columnGap);
+function fit(){
+  const m=$d('.hm');if(!d.open||!m.clientHeight)return;
+  const wide=matchMedia('(min-width:701px) and (min-height:561px)').matches;
+  const w=Math.floor(Math.min(wide?Math.min(innerWidth-232,640):m.clientWidth-32,(m.clientHeight-8)*.8));
+  d.style.setProperty('--w',w+'px');d.style.setProperty('--s',w/1080);
+  ol.scrollTo({left:at*step(),behavior:'instant'});
+}
+function mark(i){
+  at=i;li.forEach((x,k)=>{x.classList.toggle('on',k===i);x.inert=k!==i});
+  dots.forEach((x,k)=>k===i?x.setAttribute('aria-current','true'):x.removeAttribute('aria-current'));
+  const [p,n]=d.querySelectorAll('.ha');p.disabled=!i;n.disabled=i===li.length-1;
+  $d('.sr').textContent=i+1+' / '+li.length+': '+li[i].querySelector('h2').textContent;
+}
+function go(i){
+  i=Math.max(0,Math.min(li.length-1,i));if(i===at&&goTo==null)return;
+  goTo=i;mark(i);clearTimeout(gt);gt=setTimeout(()=>goTo=null,900);
+  ol.scrollTo({left:i*step(),behavior:still.matches?'instant':'smooth'});
+}
+function open(){
+  if(d.open)return;if(!ol)build();d.showModal();at=0;goTo=null;mark(0);fit();ol.scrollTo({left:0,behavior:'instant'});
+}
+d.addEventListener('keydown',e=>{
+  e.stopPropagation(); // orqadagi o'quvchi sahifa varaqlamasin
+  if(e.altKey||e.ctrlKey||e.metaKey)return; // Alt+← brauzerning "orqaga"si
+  const k={ArrowLeft:(goTo??at)-1,ArrowRight:(goTo??at)+1,Home:0,End:li.length-1}[e.key];
+  if(k!=null){e.preventDefault();const f=ol.contains(document.activeElement);go(k);if(f)ol.focus({preventScroll:true})}
+});
+d.addEventListener('click',e=>{if(e.target===d)d.close()}); // tashqarisi bosilsa
+d.addEventListener('close',()=>{if(location.hash!=='#qanday')return;if(pushed)history.back();else history.replaceState(history.state,'',location.pathname+location.search);pushed=false});
+addEventListener('hashchange',()=>{if(location.hash==='#qanday'){pushed=true;open()}else if(d.open)d.close()});
+if(location.hash==='#qanday')open();
+}
+</script>
 <script>/*!
 
 JSZip v3.10.1 - A JavaScript class for generating and reading zip files
@@ -495,12 +731,13 @@ function loginView(){
   try{ticket??=JSON.parse(localStorage.kitobxonLogin||'null')}catch{}
   if(ticket&&Date.now()-ticket.at<600000){show();poll()}else{ticket=null;fresh()}
   d.append(el('h1','','Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing'),el('p','','Kiring: kitoblaringiz va o‘qigan joyingiz barcha qurilmalaringizda birga yuradi.'),b,e);
-  const t=el('template');t.innerHTML=ART;d.insertBefore(h,e);$('#top').replaceChildren(d,t.content);$('#shelf').hidden=true;
+  const t=el('template');t.innerHTML=ART;d.insertBefore(h,e);const q=el('a','hwq big','Bu sayt qanday ishlaydi?');q.href='#qanday';b.after(q);$('#top').replaceChildren(d,t.content);$('#shelf').hidden=true;
 }
 function whoBar(){
   listVoices();
   const w=$('#who');w.hidden=!cloud.token;if(!cloud.token)return;
-  const b=el('button','','Chiqish');b.onclick=()=>{call('POST','/auth/logout').catch(()=>{});signedOut()};w.replaceChildren(el('span','',cloud.user?.name||''),b);
+  const q=el('a','hwq','Bu sayt qanday ishlaydi?');q.href='#qanday';
+  const b=el('button','','Chiqish');b.onclick=()=>{call('POST','/auth/logout').catch(()=>{});signedOut()};w.replaceChildren(q,el('span','',cloud.user?.name||''),b);
 }
 async function upload(b,on){ // yangi kitobni serverga saqlaydi
   const f=unpack(await get('files',b.id));if(!f)return;on();

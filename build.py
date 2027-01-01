@@ -1,4 +1,5 @@
 s=open('src/index.html').read()
+s=s.replace('<!--QANDAY-->',open('src/qanday.html').read().rstrip())
 for k,p in(('/*JSZIP*/','node_modules/jszip/dist/jszip.min.js'),('/*PURIFY*/','node_modules/dompurify/dist/purify.min.js')):
     j=open(p).read();assert '</script' not in j.lower();s=s.replace(k,j)
 import base64,os,shutil
