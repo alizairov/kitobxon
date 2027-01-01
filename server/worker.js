@@ -1,4 +1,4 @@
-// Kitobxon server: Telegram orqali kirish, umumiy kutubxona, har kimning o'z javoni va belgilari, adabiy tarjima (Gemini).
+// Sarvaraq server: Telegram orqali kirish, umumiy kutubxona, har kimning o'z javoni va belgilari, adabiy tarjima (Gemini).
 const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024,
   LIB_SIZE = 520 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_STUDIO = 12; // bepul xotira 1 GB; egasidan boshqalar uchun kunlik/umumiy chegara
 const enc = new TextEncoder();
@@ -53,7 +53,7 @@ async function bot(req, env) {
     await tg(env, 'answerCallbackQuery', { callback_query_id: q.id });
     await edit(no || '✅ Tayyor. Brauzerdagi saytga qayting, kutubxonangiz ochildi.');
   } else await tg(env, 'sendMessage', no ? { chat_id: chat, text: no } : { chat_id: chat,
-    text: `Kitobxon saytiga kirasizmi?\n\nSaytdagi raqam: ${row.code}\nRaqam mos kelmasa yoki siz kirmayotgan bo‘lsangiz, tugmani bosmang.`,
+    text: `Sarvaraq saytiga kirasizmi?\n\nSaytdagi raqam: ${row.code}\nRaqam mos kelmasa yoki siz kirmayotgan bo‘lsangiz, tugmani bosmang.`,
     reply_markup: { inline_keyboard: [[{ text: 'Ha, kiraman', callback_data: 'ok:' + id }]] } });
   return { ok: 1 };
 }
