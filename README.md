@@ -1,11 +1,12 @@
 # Kitobxon
 
-Inglizcha EPUB kitoblarni o‘zbekcha tarjima bilan o‘qish uchun ilova: https://alizairov.github.io/kitobxon/
+Inglizcha va arabcha EPUB kitoblarni o‘zbekcha tarjima bilan o‘qish uchun ilova: https://alizairov.github.io/kitobxon/
 
 - Kompyuterda kursorni so‘z ustiga olib borsangiz, telefonda so‘zni bossangiz, so‘z va gapning tarjimasi chiqadi.
 - Matnni tanlab, “Ta’sir qildi” yoki “Iqtibos” deb belgilash mumkin; ular tarjimasi bilan ro‘yxatda yig‘iladi.
 - Tushunmagan gapni tanlab, “Tushuntir” bosilsa, Gemini uni oldingi matnga bog‘lab, sodda o‘zbekchada izohlaydi.
 - So‘zni bosib “Shu yerdan o‘qib ber” desangiz, ilova ovoz chiqarib o‘qiydi va aytilayotgan so‘zning tarjimasini ko‘rsatib boradi.
+- Kitob tili fayldan o‘zi aniqlanadi. Arabcha kitob o‘ngdan chapga, nasx harfida ochiladi (sahifa chapga varaqlanadi). Arabchani qurilmaning arabcha ovozi yoki Gemini ovozi o‘qiydi; Michael ovozi faqat inglizcha.
 - Telegram orqali kiriladi. Yuklangan kitob umumiy kutubxonada hammaga ko‘rinadi; belgilar va o‘qilgan joy har kimning o‘zida. Tarjima uchun sahifa matni Google Translate'ga (zaxirada MyMemory'ga) yuboriladi.
 - Adabiy tarjima ixtiyoriy: o‘z bepul Gemini kalitingizni bir marta qo‘yasiz. Kalit hisobingizda shifrlangan holda turadi va barcha qurilmalaringizda ishlaydi.
 
