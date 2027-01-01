@@ -319,7 +319,10 @@ def assemble(work):
     shards = jload(work + '/shards.json')
     all_units = [u for s in shards for u in s]
     pilot = CFG['mode'] == 'pilot'
-    done = {os.path.basename(f)[:-5]: f for f in glob.glob('out/*.json')}
+    done = {}
+    for f in glob.glob('out/*.json'):  # to'xtatilgan ishdan chala fayl qolsa, hisobga olinmaydi
+        try: jload(f); sf.info(f[:-5] + '.flac'); done[os.path.basename(f)[:-5]] = f
+        except Exception as e: print('chala bo‘lak', f, e)
     groups = {}
     for u in all_units: groups.setdefault((u['variant'], u['n'], u['hash']), []).append(u)
     report, failed = [], []
@@ -328,7 +331,7 @@ def assemble(work):
         out = f'voice/ar-pilot/{v}' if pilot else OUT
         os.makedirs(out, exist_ok=True)
         lost = [u['id'] for u in U if f"{v}_{u['id']}" not in done]
-        if lost: failed.append({'chapter': n, 'variant': v, 'reason': 'o‘qilmagan bo‘laklar', 'units': lost}); continue
+        if lost: failed.append({'chapter': n, 'variant': v, 'reason': 'o‘qilmagan bo‘laklar', 'done_units': len(U) - len(lost), 'all_units': len(U), 'units': lost}); continue
         R = [jload(done[f"{v}_{u['id']}"]) for u in U]
         parts, O, T, at = [], [], [], 0
         sr = sf.info(done[f"{v}_{U[0]['id']}"][:-5] + '.flac').samplerate

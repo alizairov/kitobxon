@@ -1,8 +1,6 @@
 name: Arabcha kitob ovozi
 on:
-  push:
-    branches: [ovoz-ar]
-    paths: ['voice/ar-run.json']
+  workflow_dispatch:   # faqat qo'lda: Actions -> Arabcha kitob ovozi -> Run workflow (sozlama: voice/ar-run.json)
 permissions:
   contents: read
 concurrency: {group: voice-ar, cancel-in-progress: true}
