@@ -1,4 +1,4 @@
-CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT, username TEXT, picture TEXT, created INTEGER, key_from TEXT);
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT, username TEXT, picture TEXT, created INTEGER, key_from TEXT, seen INTEGER);
 CREATE TABLE IF NOT EXISTS sessions (hash TEXT PRIMARY KEY, user TEXT NOT NULL, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS logins (id TEXT PRIMARY KEY, poll TEXT NOT NULL UNIQUE, code TEXT NOT NULL, user TEXT, name TEXT, username TEXT, expires INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS books (user TEXT NOT NULL, id TEXT NOT NULL, title TEXT, author TEXT, art INTEGER DEFAULT 0, size INTEGER DEFAULT 0, file INTEGER DEFAULT 0, cover INTEGER DEFAULT 0, n INTEGER DEFAULT 0, at INTEGER DEFAULT 0, pct INTEGER DEFAULT 0, chapter TEXT DEFAULT '', last INTEGER DEFAULT 0, deleted INTEGER DEFAULT 0, marks TEXT DEFAULT '[]', dev TEXT DEFAULT '', PRIMARY KEY (user, id));
@@ -10,4 +10,8 @@ CREATE TABLE IF NOT EXISTS keylog (at INTEGER, user TEXT, why TEXT);
 CREATE TABLE IF NOT EXISTS voice (hash TEXT PRIMARY KEY, bytes INTEGER, at INTEGER);
 -- sayt egasini tez topish uchun (ixtiyoriy, kod busiz ham ishlaydi)
 CREATE INDEX IF NOT EXISTS users_created ON users (created);
+-- kunlik faollar (egasining statistikasi)
+CREATE TABLE IF NOT EXISTS daily (day INTEGER NOT NULL, user TEXT NOT NULL, PRIMARY KEY (day, user)) WITHOUT ROWID;
+-- mavjud bazada avval: ALTER TABLE users ADD COLUMN seen INTEGER;
+CREATE INDEX IF NOT EXISTS users_seen ON users (seen);
 -- mavjud baza uchun: ALTER TABLE books ADD COLUMN dev TEXT DEFAULT '';

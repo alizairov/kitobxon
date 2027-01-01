@@ -1,13 +1,18 @@
 // Sarvaraq server: Telegram orqali kirish, umumiy kutubxona, har kimning o'z javoni va belgilari, adabiy tarjima (Gemini).
 const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024,
-  LIB_SIZE = 520 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_STUDIO = 12, USER_SHELF = 1000, USER_MARKS = 10e6, // bepul xotira 1 GB; egasidan boshqalar uchun kunlik/umumiy chegara
+  LIB_SIZE = 520 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_SHELF = 1000, USER_MARKS = 10e6, // bepul xotira 1 GB; egasidan boshqalar uchun kunlik/umumiy chegara
   USER_SIZE = 100 * 1024 * 1024, USER_MAIL = 5, WIPE = 5; // bir hisobning yuklamalari; botga kunlik xabar; hisob o'chirishda bir so'rovdagi kitoblar
-const DOWN = 'Bu kitob sayt egasi tomonidan olib tashlangan'; // library.hidden: 0 ochiq, 1 yopiq, 2 sayt egasi olib tashlagan
+const DOWN = 'Bu kitob sayt egasi tomonidan olib tashlangan'; // library.hidden: 0 ochiq, 1 yopiq; sayt egasi olib tashlagani: 2 (ochiq edi), 3 (yopiq edi)
+// O'z kaliti yo'qlar sayt egasining kalitidan foydalanadi. Kunlik chegaralar (UTC sutka): [bir odamga, shunday odamlarning hammasiga birga].
+// t: tarjima so'rovi, e: tushuntirish, g: Gemini ovozining yangi bo'lagi (taxminan 1,5 daqiqa). Tayyor (saqlangan) javoblar sanalmaydi
+const SHARED = { t: [150, 1000], e: [30, 200], g: [40, 120] };
+const CAPPED = 'Bugungi bepul hajm tugadi, ertaga yana ishlaydi. Cheklovsiz bo‘lishi uchun o‘z bepul kalitingizni qo‘shing (Sozlamalar → Adabiy tarjima).',
+  BUSY = 'Saytning umumiy bepul hajmi hozircha band yoki tugagan. Birozdan keyin urinib ko‘ring yoki o‘z bepul kalitingizni qo‘shing (Sozlamalar → Adabiy tarjima).';
 const enc = new TextEncoder();
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', enc.encode(s)));
 const random = () => hex(crypto.getRandomValues(new Uint8Array(32)));
-class Bad extends Error { constructor(status, message) { super(message); this.status = status } }
+class Bad extends Error { constructor(status, message, code) { super(message); this.status = status; this.code = code } }
 
 /* ---------- Himoya: so'rov hajmi, tez-tez urinish, kam-kam tozalash ---------- */
 const MB = 1024 * 1024;
@@ -120,7 +125,7 @@ async function ownerId(env) {
 const EXTRA = '(SELECT k.key FROM keys k WHERE k.user = u.id) AS key, ' +
   // key_from: shu odamga kalitini ulashgan hisob (egasi ruxsati bilan bazada qo'yiladi)
   '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from';
-const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: (await sha('uid:' + u.id)).slice(0, 24), owner: !!u.owner, bot: env.BOT_NAME }, literary: !!(u.key || u.lent || (u.owner && env.GEMINI_KEY)), own: !!u.key });
+const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: (await sha('uid:' + u.id)).slice(0, 24), owner: !!u.owner, bot: env.BOT_NAME }, literary: !!(u.key || u.lent || await ownerKey(env)), own: !!u.key });
 async function login(c, env) {
   const id = String(c.id || c.sub);
   await env.DB.prepare('INSERT INTO users (id, name, username, picture, created) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET name = excluded.name, username = excluded.username')
@@ -147,9 +152,41 @@ async function seal(text, me, env) {
   const iv = crypto.getRandomValues(new Uint8Array(12));
   return b64(iv) + '.' + b64(new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(me.id) }, await vault(env), enc.encode(text))));
 }
+async function unseal(box, holder, env) {
+  const [iv, d] = box.split('.').map(unb64); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(holder) }, await vault(env), d));
+}
+async function ownerKey(env) { // sayt egasining kaliti yoki GEMINI_KEY zaxirasi. Ochilmasa bu yerda o'chirilmaydi: begonaning so'rovi egasining kalitiga tegmaydi
+  const id = await ownerId(env), k = id && await env.DB.prepare('SELECT key FROM keys WHERE user = ?').bind(id).first();
+  if (k) try { return await unseal(k.key, id, env) } catch {}
+  return String(env.GEMINI_KEY || '').trim();
+}
+async function spend(env, me, kind) { // avval o'zining chegarasi: tugatgan odam umumiy hisobni ko'paytirmaydi
+  const day = Math.floor(Date.now() / DAY), max = SHARED[kind];
+  for (const [who, limit] of [[me.id, max[0]], ['*', max[1]]]) {
+    const u = await env.DB.prepare('INSERT INTO usage (user, day, n) VALUES (?1, ?2, 1) ON CONFLICT (user, day) DO UPDATE SET n = n + 1 RETURNING n').bind(who + '#' + kind, day).first();
+    if (u.n > limit) throw new Bad(429, CAPPED, 'cap');
+  }
+}
+// run(key, pay): natija yoki null; pay Google'ga so'rov ketishidan oldin chaqiriladi. Tartib: o'z kaliti → ulashilgan kalit → sayt egasining kaliti
+async function withKey(me, env, kind, run) {
+  const free = async () => {};
+  if (me.owner) return run(await geminiKey(me, env), free);
+  let why;
+  if (me.key) try { const x = await run(await geminiKey(me, env), free); if (x) return x } catch (e) { why = e } // o'zinikining limiti tugagan yoki ishlamay qolgan
+  let key = '', paid = false; if (me.lent) try { key = await unseal(me.lent, me.key_from, env) } catch {}
+  const lent = !!key && kind !== 'g'; // egasi kalitini ataylab ulashgan odamga matn chegarasi yo'q
+  key ||= await ownerKey(env);
+  if (!key) { if (why) throw why; if (me.key) return null; throw new Bad(501, 'Adabiy tarjima yoqilmagan') }
+  try {
+    const x = await run(key, lent ? free : () => spend(env, me, kind));
+    if (x) return x;
+  } catch (e) { if (e.code === 'cap' && !me.key) throw e; console.log('shared key', String(e?.message || e).slice(0, 100)) }
+  if (me.key) { if (why) throw why; return null } // o'z kaliti bor odamga «kalit qo'shing» deyilmaydi
+  throw new Bad(429, BUSY, 'busy');
+}
 async function geminiKey(me, env) { // o'z kaliti, bo'lmasa unga ulashilgani
   const box = me.key || me.lent, holder = me.key ? me.id : me.key_from;
-  if (box) try { const [iv, d] = box.split('.').map(unb64); return new TextDecoder().decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv, additionalData: enc.encode(holder) }, await vault(env), d)) }
+  if (box) try { return await unseal(box, holder, env) }
     catch { // bot tokeni almashgan bo'lsa, eski shifr ochilmaydi
       await env.DB.prepare('DELETE FROM keys WHERE user = ?').bind(holder).run(); throw new Bad(409, 'Gemini kalitini qaytadan kiriting') }
   if (me.owner && env.GEMINI_KEY) return env.GEMINI_KEY.trim();
@@ -226,9 +263,9 @@ async function geminiModels(g) {
 const note = (env, me, why) => env.DB.batch([
   env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), me.id, why),
   env.DB.prepare('DELETE FROM keylog WHERE rowid <= (SELECT MAX(rowid) FROM keylog) - 2000')]).catch(() => {});
-async function gemini(me, env, lite, system, text, schema, ok, hedge = 0, deep = false) { // deep: sifatli model javobdan oldin o'ylaydi (arabcha)
+async function gemini(key, pay, me, env, lite, system, text, schema, ok, hedge = 0, deep = false) { // deep: sifatli model javobdan oldin o'ylaydi (arabcha)
   // modellarni navbat bilan sinaydi, limiti tugagani o'tkazib yuboriladi
-  const key = await geminiKey(me, env), g = { base: env.GEMINI_URL || API, key, id: await sha(key) };
+  const g = { base: env.GEMINI_URL || API, key, id: await sha(key) }, hide = s => String(s).split(key).join('***'); // kalit kundalikka tushmaydi
   if (blocks.size > 200) blocks.clear(); if (!blocks.has(g.id)) blocks.set(g.id, {});
   const block = blocks.get(g.id), list = [...await geminiModels(g)].sort((a, b) => lite ? b.lite - a.lite : a.lite - b.lite);
   const one = async m => {
@@ -241,14 +278,16 @@ async function gemini(me, env, lite, system, text, schema, ok, hedge = 0, deep =
       let r = await ask();
       if (r.status === 400 && !m.plain) { m.plain = true; r = await ask() }
       if (!r.ok) {
-        await note(env, me, m.id + ' ' + r.status + ' ' + (await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 260));
+        await note(env, me, m.id + ' ' + r.status + ' ' + hide(await r.text().catch(() => '')).replace(/\s+/g, ' ').slice(0, 260));
         const n = (block[m.id]?.n || 0) + 1; block[m.id] = { n, until: Date.now() + (r.status === 404 ? DAY : r.status === 503 ? 20000 : Math.min(36e5, 60000 * 4 ** (n - 1))) }; return null }
       const x = JSON.parse(((await r.json()).candidates?.[0]?.content?.parts || []).filter(p => !p.thought).map(p => p.text || '').join(''));
       if (!ok(x)) throw Error('javob to‘liq emas');
       delete block[m.id]; return x;
-    } catch (e) { await note(env, me, m.id + ' ' + String(e?.message || e).slice(0, 160)); block[m.id] = { n: 1, until: Date.now() + 60000 }; return null }
+    } catch (e) { await note(env, me, m.id + ' ' + hide(e?.message || e).slice(0, 160)); block[m.id] = { n: 1, until: Date.now() + 60000 }; return null }
   };
   const free = list.filter(m => (block[m.id]?.until || 0) <= Date.now());
+  if (!free.length) return null;
+  await pay();
   if (!hedge) { for (const m of free) { const x = await one(m); if (x) return x } return null }
   return new Promise(done => { // kutib turmaslik uchun: model hedge ms ichida javob bermasa, keyingisi ham yonma-yon so'raladi
     let k = 0, open = 0, timer, end = false;
@@ -311,14 +350,10 @@ async function studio(req, env, me, ctx) {
   const h = await sha('gv1' + other(q.lang) + ':' + text), send = (b, f) => new Response(b, { headers: { 'content-type': 'application/json; fmt=' + f, 'cache-control': 'private, max-age=2592000' } });
   const had = await env.FILES.getWithMetadata('gv:' + h, 'stream');
   if (had.value) return send(had.value, had.metadata?.fmt || 'wav');
-  // tayyor bo'lak hammaga; yangisi faqat o'z (yoki o'ziga ulashilgan) kaliti bor odamga: sayt egasining kaliti begonalarga sarflanmaydi
-  if (!me.owner && !me.key && !me.lent) throw new Bad(501, 'Bu ovoz uchun o‘zingizning bepul Gemini kalitingiz kerak');
-  const key = await geminiKey(me, env), kid = await sha(key);
-  const free = VOICES.filter(m => !(mute.get(kid + m) > Date.now())); if (!free.length) throw new Bad(429, 'Gemini ovozining bepul hajmi hozircha tugadi');
-  if (!me.owner) {
-    const u = await env.DB.prepare('INSERT INTO usage (user, day, n) VALUES (?1, ?2, 1) ON CONFLICT (user, day) DO UPDATE SET n = n + 1 RETURNING n').bind(me.id + '#g', Math.floor(Date.now() / DAY)).first();
-    if (u.n > USER_STUDIO) throw new Bad(429, 'Gemini ovozining bugungi hajmi tugadi');
-  }
+  // tayyor bo'lak hammaga; yangisi o'z kaliti bilan, bo'lmasa sayt egasining kaliti bilan (kunlik chegarada)
+  const create = async (key, pay) => {
+  const kid = await sha(key), free = VOICES.filter(m => !(mute.get(kid + m) > Date.now())); if (!free.length) throw new Bad(429, 'Gemini ovozining bepul hajmi hozircha tugadi');
+  await pay();
   const make = async () => {
     for (const m of free) for (const fmt of ['mulaw', 'wav']) {
       const t = Date.now(), r = await fetch((env.GEMINI_URL || API).replace(/models$/, 'interactions'), { method: 'POST', headers: { 'x-goog-api-key': key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(120000),
@@ -329,7 +364,7 @@ async function studio(req, env, me, ctx) {
         if (b.byteLength > 20000) { await note(env, me, `ovoz ${m} ${fmt} ${text.length} harf ${Math.round(b.byteLength / 1024)} KB ${Date.now() - t} ms`); return { b, fmt } }
         await note(env, me, `ovoz ${m} ${fmt} bo‘sh: ` + new TextDecoder().decode(b.slice(0, 400))); break;
       }
-      const why = (await r.text().catch(() => '')).replace(/\s+/g, ' ');
+      const why = (await r.text().catch(() => '')).split(key).join('***').replace(/\s+/g, ' ');
       await note(env, me, `ovoz ${m} ${fmt} ${r.status} ${why.slice(0, 420)}`);
       if (r.status === 400 && fmt === 'mulaw') continue; // siqilgan format bo'lmasa, oddiy WAV
       if (mute.size > 600) mute.clear();
@@ -337,7 +372,9 @@ async function studio(req, env, me, ctx) {
     }
     throw new Bad(429, 'Gemini ovozi hozir band');
   };
-  const work = make().then(async x => { ctx.waitUntil(keep(env, h, x).catch(e => console.log('voice keep', String(e)))); return x });
+  return make();
+  };
+  const work = withKey(me, env, 'g', create).then(x => x || Promise.reject(new Bad(429, 'Gemini ovozi hozir band'))).then(async x => { ctx.waitUntil(keep(env, h, x).catch(e => console.log('voice keep', String(e)))); return x });
   ctx.waitUntil(work.catch(() => {})); // odam sahifani yopsa ham, yaratilgan ovoz saqlanadi
   const x = await work; return send(x.b, x.fmt);
 }
@@ -355,7 +392,7 @@ async function explain(req, env, me) {
   const text = exText(b), ar = q.lang === 'ar', h = await sha((ar ? (q.simple ? 'ex4-ar' : 'ex3-ar') : q.simple ? 'ex2' : 'ex1') + ':' + text), had = await env.DB.prepare('SELECT t FROM translations WHERE hash = ?').bind(h).first();
   if (had) return JSON.parse(had.t);
   // arabchada avval sifatli model: unga o'ylash uchun ko'proq vaqt beriladi, keyingina boshqasi qo'shib so'raladi
-  const x = await gemini(me, env, !ar, (ar ? EXPLAIN_AR : EXPLAIN) + (q.simple ? EXSIMPLE : ''), text, EXSCHEMA, x => x && String(x.meaning || '').trim(), ar ? 25000 : 3500, ar);
+  const x = await withKey(me, env, 'e', (key, pay) => gemini(key, pay, me, env, !ar, (ar ? EXPLAIN_AR : EXPLAIN) + (q.simple ? EXSIMPLE : ''), text, EXSCHEMA, x => x && String(x.meaning || '').trim(), ar ? 25000 : 3500, ar));
   if (!x) throw new Bad(429, 'Bepul limit tugadi, birozdan keyin urinib ko‘ring');
   await env.DB.prepare('INSERT OR REPLACE INTO translations (hash, t) VALUES (?, ?)').bind(h, JSON.stringify(x)).run();
   return x;
@@ -381,7 +418,9 @@ async function translate(req, env, me) {
   const item = obj({ i: { type: 'INTEGER' }, t: str, p: { type: 'ARRAY', items: obj({ e: str, u: str }, ['e', 'u']) } }, ['i', 't']);
   if (detail) { item.properties.w = { type: 'ARRAY', items: obj({ v: str, u: str, g: str }, ['v', 'u', 'g']) }; item.required = ['i', 't', 'w']; item.propertyOrdering = ['i', 't', 'p', 'w'] }
   // arabchada har doim avval sifatli model (lite faqat zaxira)
-  const got = await gemini(me, env, ar ? false : q.lite, ar ? RULES_AR : RULES, head + JSON.stringify(need), { type: 'ARRAY', items: item }, a => Array.isArray(a) && a.some(good), 0, ar);
+  let got = null;
+  try { got = await withKey(me, env, 't', (key, pay) => gemini(key, pay, me, env, ar ? false : q.lite, ar ? RULES_AR : RULES, head + JSON.stringify(need), { type: 'ARRAY', items: item }, a => Array.isArray(a) && a.some(good), 0, ar)) }
+  catch (e) { if (!out.some(Boolean)) throw e } // chegara tugasa ham, saqlangan tarjima beriladi
   if (got) {
     const save = got.filter(good).map(x => { const t = String(x.t).trim(), p = (Array.isArray(x.p) ? x.p : []).filter(y => y && y.e && y.u).slice(0, ar ? 16 : 12).map(y => ({ e: String(y.e).slice(0, ar ? 120 : 80), u: String(y.u).slice(0, 80) }));
       out[x.i] = t; phrases[x.i] = p;
@@ -409,14 +448,15 @@ async function share(env, me, id, body) { // yangi kitob avval faqat o'zida tura
     const claim = () => env.DB.prepare(`INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created, hidden)
       SELECT id, title, author, art, ?3, ?4, cover, user, ?5, 1 FROM books WHERE user = ?1 AND id = ?2
         AND (SELECT COALESCE(SUM(size), 0) FROM library) + ?3 <= ?6
-        AND (?7 = 1 OR ((SELECT COUNT(*) FROM library WHERE user = ?1) < ?8 AND (SELECT COALESCE(SUM(size), 0) FROM library WHERE user = ?1) + ?3 <= ?9))`)
-      .bind(me.id, id, body.byteLength, hash, Date.now(), LIB_SIZE, me.owner ? 1 : 0, max, quota).run();
+        AND (?7 = 1 OR ((SELECT COUNT(*) FROM library WHERE user = ?1) < ?8 AND (SELECT COALESCE(SUM(size), 0) FROM library WHERE user = ?1) + ?3 <= ?9))
+      RETURNING title`)
+      .bind(me.id, id, body.byteLength, hash, Date.now(), LIB_SIZE, me.owner ? 1 : 0, max, quota).first();
     let r = await claim();
-    if (!r.meta.changes && !await find() && await sweep(env, me)) r = await claim(); // avval javondan o'chirilgan yopiq yuklamalar joyi bo'shatiladi
-    if (r.meta.changes) {
+    if (!r && !await find() && await sweep(env, me)) r = await claim(); // avval javondan o'chirilgan yopiq yuklamalar joyi bo'shatiladi
+    if (r) {
       try { await env.FILES.put(key, body) }
       catch (e) { await env.DB.prepare('DELETE FROM library WHERE id = ? AND user = ? AND hash = ?').bind(id, me.id, hash).run(); throw e } // fayl yozilmasa, bo'sh qator qolmasin
-      return;
+      return r; // yangi kitob
     }
     had = await find();
     if (!had) {
@@ -436,7 +476,7 @@ const wipeFiles = (env, user, id) => Promise.all(['file', 'cover'].flatMap(k => 
   libKey(id, k).then(x => env.FILES.delete(x)), sha(id).then(h => env.FILES.delete(`${user}/${h}/${k}`))])).catch(e => console.log('wipe', String(e).slice(0, 200))); // ikkinchisi: eski shaxsiy nusxa
 // Boshqa birovning javonidagi kitob faylga tayanadimi
 const NEEDED = 'EXISTS (SELECT 1 FROM books WHERE id = ?1 AND user <> ?2 AND file = 1 AND deleted = 0)';
-// O'zi yuklagan (yoki egasiz qolgan) YOPIQ kitob, unga boshqa hech kim tayanmasa, butunlay o'chadi. Olib tashlangani (hidden = 2) qoladi: taqiq saqlanishi kerak
+// O'zi yuklagan (yoki egasiz qolgan) YOPIQ kitob, unga boshqa hech kim tayanmasa, butunlay o'chadi. Olib tashlangani (hidden >= 2) qoladi: taqiq saqlanishi kerak
 async function release(env, me, id) {
   const r = await env.DB.prepare(`DELETE FROM library WHERE id = ?1 AND (user = ?2 OR user = '') AND hidden = 1 AND NOT ${NEEDED}`).bind(id, me.id).run();
   if (!r.meta.changes) return false;
@@ -454,7 +494,7 @@ async function account(env, me) {
   if (me.owner) throw new Bad(403, 'Sayt egasining hisobini o‘chirib bo‘lmaydi');
   const up = (await env.DB.prepare(`SELECT id, hidden FROM library WHERE user = ? LIMIT ${WIPE}`).bind(me.id).all()).results;
   for (const b of up) {
-    if (b.hidden === 2) { // fayl va ma'lumot o'chadi, faqat xesh qoladi: olib tashlangan kitob qayta ro'yxatdan o'tib ulashilmasin
+    if (b.hidden >= 2) { // fayl va ma'lumot o'chadi, faqat xesh qoladi: olib tashlangan kitob qayta ro'yxatdan o'tib ulashilmasin
       await env.DB.prepare("UPDATE library SET id = ?, title = '', author = '', art = 0, size = 0, cover = 0, user = '' WHERE id = ? AND user = ?").bind('down:' + random(), b.id, me.id).run();
       await env.DB.prepare('UPDATE books SET file = 0, cover = 0 WHERE id = ?').bind(b.id).run();
       await wipeFiles(env, me.id, b.id);
@@ -473,9 +513,10 @@ async function account(env, me) {
     await env.DB.prepare('UPDATE books SET file = 0 WHERE user = ? AND id = ?').bind(me.id, b.id).run();
   }
   if (up.length === WIPE || old.length === WIPE) return { more: 1 };
+  await env.DB.prepare('DELETE FROM daily WHERE user = ?').bind(me.id).run().catch(() => {}); // jadval hali bo'lmasligi mumkin
   await env.DB.batch([ // oxirida hammasi birga: sessiya va hisob
     'DELETE FROM keys WHERE user = ?1', 'UPDATE users SET key_from = NULL WHERE key_from = ?1', 'DELETE FROM books WHERE user = ?1',
-    "DELETE FROM usage WHERE user IN (?1, ?1 || '#g', ?1 || '#m')", 'DELETE FROM keylog WHERE user = ?1', 'DELETE FROM logins WHERE user = ?1',
+    "DELETE FROM usage WHERE user IN (?1, ?1 || '#t', ?1 || '#e', ?1 || '#g', ?1 || '#m')", 'DELETE FROM keylog WHERE user = ?1', 'DELETE FROM logins WHERE user = ?1',
     "UPDATE library SET user = '' WHERE user = ?1", 'DELETE FROM sessions WHERE user = ?1', 'DELETE FROM users WHERE id = ?1'].map(q => env.DB.prepare(q).bind(me.id)));
   return { ok: 1 };
 }
@@ -507,6 +548,102 @@ async function sendFile(env, id, part) {
   const type = metadata?.type || '', safe = part === 'file' ? 'application/epub+zip' : /^image\/(png|jpe?g|gif|webp)$/.test(type) ? type : 'application/octet-stream';
   return new Response(value, { headers: { 'content-type': safe, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
 }
+const takeDown = (env, id) => env.DB.prepare('UPDATE library SET hidden = CASE hidden WHEN 0 THEN 2 WHEN 1 THEN 3 ELSE hidden END WHERE id = ?').bind(id).run();
+/* ---------- Faollik: oxirgi kirgan vaqt (users.seen) va kunlik faollar (daily). Bir odamga soatiga ko'pi bilan bir marta yoziladi.
+   Ustun yoki jadval hali qo'shilmagan bo'lsa, xato jim o'tkaziladi va sayt eskidek ishlaydi ---------- */
+const TZ = 5 * 3600e3, KEEP_DAYS = 90, seenMemo = new Map(), dayOf = t => Math.floor((t + TZ) / DAY); // statistika kuni: Toshkent vaqti
+async function touch(env, id) {
+  const now = Date.now(), day = dayOf(now), had = seenMemo.get(id);
+  if (had && had.day === day && now - had.at < 3600e3) return;
+  if (seenMemo.size > 5000) seenMemo.clear(); seenMemo.set(id, { at: now, day });
+  const r = await env.DB.prepare('UPDATE users SET seen = ?2 WHERE id = ?1 AND (seen IS NULL OR seen < ?3)').bind(id, now, Math.max(now - 3600e3, day * DAY - TZ)).run();
+  if (!r.meta.changes) return;
+  await env.DB.prepare('INSERT OR IGNORE INTO daily (day, user) VALUES (?, ?)').bind(day, id).run();
+  if (due(env, 'daily', DAY)) await env.DB.prepare('DELETE FROM daily WHERE day < ?').bind(day - KEEP_DAYS).run();
+}
+/* ---------- Faqat sayt egasiga: barcha yuklangan kitoblar (u joylanganiga javobgar). Alohida yo'l: /books dagi tekshiruv hamma uchun o'zgarmaydi ---------- */
+async function adminBooks(req, env, me, id, part) {
+  if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
+  if (id) {
+    if ((part !== 'file' && part !== 'cover') || !await env.DB.prepare('SELECT 1 FROM library WHERE id = ?').bind(id).first()) throw new Bad(404, 'Kitob topilmadi');
+    return sendFile(env, id, part);
+  }
+  await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
+  const page = Math.max(0, Math.floor(+new URL(req.url).searchParams.get('page') || 0)), size = 40;
+  const live = "l.id NOT LIKE 'down:%'"; // o'chirilgan hisobning taqiq belgilari kitob emas
+  const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM library l WHERE ${live}`).first()).n;
+  const l = (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, l.created, l.hidden, l.user = ?1 AS mine, u.name, u.username
+    FROM library l LEFT JOIN users u ON u.id = l.user WHERE ${live} ORDER BY l.created DESC, l.id LIMIT ?2 OFFSET ?3`).bind(me.id, size, page * size).all()).results;
+  // javonlar soni bitta so'rovda: har kitobga alohida sanash butun jadvalni qayta-qayta o'qirdi
+  const n = new Map((await env.DB.prepare('SELECT id, COUNT(*) AS n FROM books WHERE deleted = 0 AND id IN (SELECT value FROM json_each(?)) GROUP BY id').bind(JSON.stringify(l.map(b => b.id))).all()).results.map(r => [r.id, r.n]));
+  return { total, more: (page + 1) * size < total, books: l.map(({ hidden, name, username, ...b }) => ({ ...b, name: name || '', username: username || '', state: hidden >= 2 ? 'down' : hidden ? 'private' : 'shared', shelves: n.get(b.id) || 0 })) };
+}
+const list = async q => (await q.all()).results, ids = l => JSON.stringify(l.map(x => x.id));
+// foydalanuvchilar: sahifada 30 tadan. Faqat sonlar va vaqtlar; belgi matni, kalit, tarjima, o'qilgan joy berilmaydi
+async function adminUsers(req, env) {
+  if (req.method !== 'POST') throw new Bad(404, 'Topilmadi');
+  const q = await data(req, 4096), size = 30, page = Math.max(0, Math.floor(+q.page || 0));
+  const find = String(q.q || '').trim().replace(/^@/, '').slice(0, 60), like = '%' + find.replace(/[\\%_]/g, '\\$&') + '%';
+  const where = find ? "WHERE name LIKE ?1 ESCAPE '\\' OR username LIKE ?1 ESCAPE '\\'" : '', args = find ? [like] : [];
+  const select = (cols, order) => list(env.DB.prepare(`SELECT id, name, username, created${cols} FROM users ${where} ORDER BY ${order} LIMIT ${size + 1} OFFSET ${page * size}`).bind(...args));
+  let tracked = true, l;
+  try { l = await select(', seen', q.sort === 'active' ? 'seen DESC, created DESC' : 'created DESC') } catch { tracked = false; l = await select('', 'created DESC') }
+  const more = l.length > size; l = l.slice(0, size);
+  const who = ids(l), by = rows => new Map(rows.map(r => [r.user, r]));
+  const shelf = by(await list(env.DB.prepare(`SELECT user, COUNT(*) AS books, MAX(last) AS read,
+    SUM((SELECT COUNT(*) FROM json_each(CASE WHEN json_valid(marks) THEN marks ELSE '[]' END) m WHERE json_extract(m.value, '$.del') IS NULL)) AS marks
+    FROM books WHERE deleted = 0 AND user IN (SELECT value FROM json_each(?)) GROUP BY user`).bind(who)));
+  const up = by(await list(env.DB.prepare("SELECT user, COUNT(*) AS n, SUM(size) AS size FROM library WHERE user IN (SELECT value FROM json_each(?)) GROUP BY user").bind(who)));
+  const keyed = by(await list(env.DB.prepare('SELECT user FROM keys WHERE user IN (SELECT value FROM json_each(?))').bind(who)));
+  const used = by(await list(env.DB.prepare("SELECT user, n FROM usage WHERE day = ?2 AND user IN (SELECT j.value || k.value FROM json_each(?1) j, json_each('[\"#t\",\"#e\",\"#g\"]') k)").bind(who, Math.floor(Date.now() / DAY))));
+  const count = kind => id => Math.min(used.get(id + '#' + kind)?.n || 0, SHARED[kind][0]), // chegaradan keyingi urinishlar ko'rsatilmaydi
+    t = count('t'), e = count('e'), g = count('g'), owner = await ownerId(env);
+  return { page, more, tracked, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: l.map(u => ({
+    uid: u.id === owner ? 'owner' : undefined, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
+    books: shelf.get(u.id)?.books || 0, marks: shelf.get(u.id)?.marks || 0, uploads: up.get(u.id)?.n || 0, size: up.get(u.id)?.size || 0,
+    key: keyed.has(u.id), used: { t: t(u.id), e: e(u.id), g: g(u.id) } })) };
+}
+const statsMemo = new WeakMap(); // og'ir so'rovlar bir necha daqiqa eslab qolinadi (server nusxasi xotirasida)
+async function adminStats(req, env) {
+  if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
+  const had = statsMemo.get(env.DB), now = Date.now(), fresh = new URL(req.url).searchParams.get('fresh');
+  if (had && now - had.at < (fresh ? 20e3 : 300e3)) return had;
+  const today = dayOf(now), start = d => d * DAY - TZ, since = n => start(today - n + 1), one = (sql, ...a) => env.DB.prepare(sql).bind(...a).first();
+  const maybe = p => p.catch(() => null); // yangi ustun/jadval hali yo'q: «ma’lumot yig‘ilmoqda»
+  const users = await one('SELECT COUNT(*) AS total, COALESCE(SUM(created >= ?1), 0) AS d1, COALESCE(SUM(created >= ?2), 0) AS d7, COALESCE(SUM(created >= ?3), 0) AS d30 FROM users', since(1), since(7), since(30));
+  const active = await maybe(one('SELECT COALESCE(SUM(seen >= ?1), 0) AS d1, COALESCE(SUM(seen >= ?2), 0) AS d7, COUNT(*) AS d30 FROM users WHERE seen >= ?3', since(1), since(7), since(30)));
+  const joined = new Map((await list(env.DB.prepare('SELECT CAST((created + ?2) / 86400000 AS INTEGER) AS d, COUNT(*) AS n FROM users WHERE created >= ?1 GROUP BY d').bind(since(30), TZ))).map(r => [r.d, r.n]));
+  const daily = await maybe(list(env.DB.prepare('SELECT day AS d, COUNT(*) AS n FROM daily WHERE day > ? GROUP BY day').bind(today - 30)));
+  const first = daily && (await maybe(one('SELECT MIN(day) AS d FROM daily')))?.d, on = new Map((daily || []).map(r => [r.d, r.n]));
+  const days = Array.from({ length: 30 }, (_, i) => { const d = today - 29 + i; return { day: start(d) + DAY / 2, new: joined.get(d) || 0, active: first && d >= first ? on.get(d) || 0 : null } });
+  const states = await env.DB.prepare("SELECT MIN(hidden, 2) AS h, COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM library WHERE id NOT LIKE 'down:%' GROUP BY h").all();
+  const st = new Map(states.results.map(r => [r.h, r])), lib = { shared: st.get(0)?.n || 0, private: st.get(1)?.n || 0, down: st.get(2)?.n || 0, size: states.results.reduce((a, r) => a + r.size, 0), max: LIB_SIZE, userMax: +env.USER_SIZE || USER_SIZE };
+  const owner = await ownerId(env);
+  lib.heavy = await list(env.DB.prepare("SELECT u.name, u.username, COUNT(*) AS n, SUM(l.size) AS size FROM library l JOIN users u ON u.id = l.user WHERE l.user <> ?1 GROUP BY l.user HAVING SUM(l.size) >= ?2 ORDER BY size DESC LIMIT 10").bind(owner, lib.userMax * .8));
+  // eng ko'p o'qilayotganlar: faqat yuklangan (umumiy xotiradagi) kitoblar nomi chiqadi
+  const top = await list(env.DB.prepare(`SELECT l.title, l.author, MIN(l.hidden, 2) AS h, x.shelves, x.recent FROM
+    (SELECT id, COUNT(*) AS shelves, SUM(last >= ?1) AS recent FROM books WHERE deleted = 0 GROUP BY id) x JOIN library l ON l.id = x.id ORDER BY x.shelves DESC, x.recent DESC LIMIT 10`).bind(since(7)));
+  const utc = Math.floor(now / DAY), use = await list(env.DB.prepare("SELECT user, day, n FROM usage WHERE user IN ('*#t', '*#e', '*#g') AND day > ?").bind(utc - 7));
+  const gemini = Object.fromEntries(['t', 'e', 'g'].map(k => { const r = use.filter(x => x.user === '*#' + k); const n = x => Math.min(x?.n || 0, SHARED[k][1]); return [k, { today: n(r.find(x => x.day === utc)), week: r.reduce((a, x) => a + n(x), 0), max: SHARED[k][1], each: SHARED[k][0] }] }));
+  // jadval o'lchami: katta jadvallar sanalmaydi (har sanash hamma qatorni o'qiydi), oxirgi rowid yuqori chegara bo'ladi
+  const last = await env.DB.prepare('SELECT (SELECT MAX(rowid) FROM translations) AS translations, (SELECT MAX(rowid) FROM books) AS books, (SELECT MAX(rowid) FROM usage) AS usage, (SELECT MAX(rowid) FROM sessions) AS sessions').all();
+  const voice = await one('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS size FROM voice');
+  const x = { at: now, users, active, since: first ? start(first) + DAY / 2 : null, days, library: lib, top: top.map(({ h, ...b }) => ({ ...b, state: ['shared', 'private', 'down'][h] })), gemini,
+    rows: Object.fromEntries(Object.entries(last.results[0]).map(([k, v]) => [k, v || 0])), db: last.meta?.size_after || null, voice: { n: voice.n, size: voice.size, max: VOICE_SIZE } };
+  statsMemo.set(env.DB, x); return x;
+}
+async function admin(req, env, me, what, id, part) {
+  if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
+  if (what === 'books') return adminBooks(req, env, me, id, part);
+  if (what === 'users' && !id) return adminUsers(req, env);
+  if (what === 'stats' && !id) return adminStats(req, env);
+  throw new Bad(404, 'Topilmadi');
+}
+// boshqa odam yangi kitob yuklasa, egasiga botdan xabar. Chegara server nusxasi xotirasida (bazaga yozilmaydi); xato yuklashni to'xtatmaydi
+async function announce(env, me, title) {
+  if (many('new:' + me.id, 5, 3600e3) || many('new:*', 20, 3600e3)) return;
+  await tg(env, 'sendMessage', { chat_id: await ownerId(env), text: `Yangi kitob yuklandi: ${String(title || 'nomsiz').slice(0, 200)} — ${String(me.name || '').slice(0, 100)}${me.username ? ' @' + me.username : ''}` });
+}
 async function library(req, env, me, id, part) {
   const m = req.method;
   if (!id && m === 'GET') {
@@ -525,19 +662,20 @@ async function library(req, env, me, id, part) {
   }
   if (!part && m === 'PUT') { // hammaga ochish yoki yopish: yuklagan odam; sayt egasi yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
     const on = !!(await data(req, 4096)).shared, mine = b.user === me.id;
-    if (!mine && !(me.owner && (!on || b.hidden === 2))) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
+    if (!mine && !(me.owner && (!on || b.hidden >= 2))) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
     // olib tashlangan kitobni (yoki aynan o'sha faylni boshqa nom bilan) faqat sayt egasi qayta ocha oladi
-    if (on && !me.owner && (b.hidden === 2 || await env.DB.prepare('SELECT 1 FROM library WHERE hash = ? AND hidden = 2').bind(b.hash).first())) throw new Bad(403, DOWN);
+    if (on && !me.owner && (b.hidden >= 2 || await env.DB.prepare('SELECT 1 FROM library WHERE hash = ? AND hidden >= 2').bind(b.hash).first())) throw new Bad(403, DOWN);
     if (on && !b.user && !b.size) throw new Bad(404, 'Kitob topilmadi');
-    if (on) await env.DB.prepare('UPDATE library SET hidden = 0 WHERE id = ?1 AND (hidden <> 2 OR ?2 = 1)').bind(id, me.owner ? 1 : 0).run();
-    else if (!mine) await env.DB.prepare('UPDATE library SET hidden = 2 WHERE id = ?').bind(id).run();
+    // egasi begonaning kitobini qaytarganda avvalgi holiga qaytadi: yopiq turgani (3) hammaga ochilib ketmaydi
+    if (on) await env.DB.prepare('UPDATE library SET hidden = CASE WHEN hidden = 3 AND ?3 = 0 THEN 1 ELSE 0 END WHERE id = ?1 AND (hidden < 2 OR ?2 = 1)').bind(id, me.owner ? 1 : 0, mine ? 1 : 0).run();
+    else if (!mine) await takeDown(env, id);
     else await env.DB.prepare('UPDATE library SET hidden = MAX(hidden, 1) WHERE id = ?').bind(id).run();
     return { ok: 1 };
   }
   if (!part && m === 'DELETE') {
     if (!me.owner && b.user !== me.id) throw new Bad(403, 'Buni faqat yuklagan odam olib tashlay oladi');
-    if (me.owner && b.user !== me.id) { await env.DB.prepare('UPDATE library SET hidden = 2 WHERE id = ?').bind(id).run(); return { ok: 1 } }
-    if (b.hidden === 2 && !me.owner) throw new Bad(403, DOWN);
+    if (me.owner && b.user !== me.id) { await takeDown(env, id); return { ok: 1 } }
+    if (b.hidden >= 2 && !me.owner) throw new Bad(403, DOWN);
     const used = await env.DB.prepare('SELECT 1 FROM books WHERE id = ? AND deleted = 0 LIMIT 1').bind(id).first();
     if (used) await env.DB.prepare('UPDATE library SET hidden = MAX(hidden, 1) WHERE id = ?').bind(id).run(); // javonida borlar o'qiyveradi
     else {
@@ -553,7 +691,7 @@ async function library(req, env, me, id, part) {
 
 /* ---------- Mening javonim ---------- */
 const num = x => Math.max(0, Math.floor(Number(x) || 0));
-async function books(req, env, me, id, part) {
+async function books(req, env, me, id, part, ctx) {
   const m = req.method;
   if (!id) return { books: (await env.DB.prepare(`SELECT ${SHELF} FROM books WHERE user = ?`).bind(me.id).all()).results.map(shelfBook) };
   if (id.length > 300) throw new Bad(400, 'Nom uzun');
@@ -609,7 +747,8 @@ async function books(req, env, me, id, part) {
       let full = 0; // muqovaga joy yetmadi: sayt qayta-qayta yubormaydi
       if (part === 'file') {
         if (h[0] !== 0x50 || h[1] !== 0x4b) throw new Bad(400, 'Bu EPUB emas');
-        await share(env, me, id, body);
+        const added = await share(env, me, id, body);
+        if (added && !me.owner) ctx.waitUntil(announce(env, me, added.title).catch(e => console.log('announce', String(e).slice(0, 100))));
       } else { // muqovani faqat kitobni yuklagan odam, bir marta qo'yadi
         const l = await env.DB.prepare('SELECT user, cover FROM library WHERE id = ?').bind(id).first();
         if (l && l.user === me.id && !l.cover) { // muqova ham umumiy va shaxsiy joydan oladi: chegara shu yozuvning o'zida tekshiriladi
@@ -630,7 +769,7 @@ async function books(req, env, me, id, part) {
       if (!l) { await adopt(env, me); l = await env.DB.prepare('SELECT user, hidden FROM library WHERE id = ?').bind(id).first() }
       // javondagi yozuvni istalgan nom bilan o'zi yarata oladi: fayli tasdiqlanmagan (file = 0) odamga yopiq kitob berilmaydi
       if (!mine.file && (!l || (l.hidden && l.user !== me.id))) throw new Bad(404, 'Fayl topilmadi');
-      if (l?.hidden === 2 && l.user !== me.id) throw new Bad(404, DOWN); // olib tashlangani faqat yuklagan odamning javonida o'qiladi
+      if (l?.hidden >= 2 && l.user !== me.id) throw new Bad(404, DOWN); // olib tashlangani faqat yuklagan odamning javonida o'qiladi
       return sendFile(env, id, part);
     }
   }
@@ -645,6 +784,7 @@ async function route(req, env, ctx) {
   if (m === 'POST' && p[0] === 'bot') return bot(req, env);
   if (!p.length) return { name: 'kitobxon' };
   const me = await auth(req, env);
+  if (p[0] !== 'account') ctx.waitUntil?.(touch(env, me.id).catch(() => {}));
   if (p[0] === 'me' && m === 'GET') return profile(me, env);
   if (p[0] === 'auth' && p[1] === 'logout' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(me.hash).run(); return { ok: 1 } }
   if (p[0] === 'auth' && p[1] === 'logout-all' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE user = ?').bind(me.id).run(); return { ok: 1 } }
@@ -656,7 +796,8 @@ async function route(req, env, ctx) {
   if (p[0] === 'log' && m === 'POST') { const why = String((await data(req, 16 * 1024)).why || '').slice(0, 300); if (!many('log:' + me.id, 30, 3600e3)) await note(env, me, 'sayt: ' + why); return { ok: 1 } }
   if (p[0] === 'key') return keys(req, env, me);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
-  if (p[0] === 'books') return books(req, env, me, p[1], p[2]);
+  if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
+  if (p[0] === 'admin') return admin(req, env, me, p[1], p[2], p[3]);
   throw new Bad(404, 'Topilmadi');
 }
 export default {
@@ -666,7 +807,7 @@ export default {
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
     let r;
     try { const x = await route(req, env, ctx); r = x instanceof Response ? x : Response.json(x) }
-    catch (e) { if (!(e instanceof Bad)) console.error(e); r = Response.json({ error: e instanceof Bad ? e.message : 'Serverda xatolik' }, { status: e.status || 500 }) }
+    catch (e) { if (!(e instanceof Bad)) console.error(e); r = Response.json({ error: e instanceof Bad ? e.message : 'Serverda xatolik', ...(e instanceof Bad && e.code ? { code: e.code } : {}) }, { status: e.status || 500 }) }
     for (const k in cors) r.headers.set(k, cors[k]);
     r.headers.set('x-content-type-options', 'nosniff');
     if (!r.headers.has('cache-control')) r.headers.set('cache-control', 'no-store'); // kirish kaliti va shaxsiy ma'lumot saqlanib qolmasin
