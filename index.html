@@ -2,6 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-GUlbmgMGNGZqye+YPIIk+obV5cE/YMY0s4C+3PVnH08='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: https://alizairov.github.io; connect-src 'self' blob: data: https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -630,7 +631,10 @@ async function openEpub(blob){
   const coverId=byTag(opf,'meta').find(m=>m.getAttribute('name')==='cover')?.getAttribute('content');
   const cov=list.find(i=>/cover-image/.test(i.props))||(items[coverId]?.type.startsWith('image/')?items[coverId]:null)||list.find(i=>/cover/i.test(i.path)&&i.type.startsWith('image/'));
   const urls={},gray={};
-  const img=async p=>{if(urls[p])return urls[p];const f=file(p);if(!f)return'';const type=list.find(i=>i.path===p)?.type||'';
+  const img=async p=>{if(urls[p])return urls[p];const f=file(p);if(!f)return'';let type=list.find(i=>i.path===p)?.type||'';
+    // blob: manzili sayt nomidan ochiladi, shuning uchun kitob aytgan turga ishonilmaydi; SVG data: bo'lib beriladi
+    if(/svg/i.test(type)||/\.svg$/i.test(p))return urls[p]='data:image/svg+xml;base64,'+await f.async('base64');
+    if(!/^image\/(png|jpe?g|gif|webp|avif|bmp)$/i.test(type))type='application/octet-stream';
     const o=new Blob([await f.async('arraybuffer')],{type});gray[p]=await isGray(o);return urls[p]=URL.createObjectURL(o)};
   // Kitob uslubidan faqat kursiv, qalin, markazlash kabi mayda narsalar olinadi
   let css='';
@@ -741,7 +745,7 @@ function loginView(){
   const d=el('div'),b=el('a','cta tg'),e=el('p','err'),h=el('p','how');e.setAttribute('role','alert');h.setAttribute('role','status');h.hidden=true;
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path d="M5.3 11.8l11.5-4.6c.6-.2 1 .1.8.9l-2 9.2c-.1.7-.5.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.3.3-.6.3l.2-3 5.6-5.1c.2-.2 0-.3-.4-.1l-6.9 4.4-3-.9c-.6-.2-.6-.6.4-.8z" fill="#fff"/></svg>';
   b.append('Telegram orqali kirish');b.target='_blank';b.rel='noopener';
-  const run=++polling;let timer,busy=false,making=false;
+  const run=++polling;let timer,busy=false,making=false,polls=0;
   const show=()=>{b.href=ticket.link;if(ticket.used){h.hidden=false;h.innerHTML='Telegram’da <b>START</b>, keyin <b>Ha, kiraman</b> tugmasini bosing.<br>Bot ko‘rsatadigan raqam: <b></b>';h.lastChild.textContent=ticket.code}};
   const fresh=async()=>{if(making)return;making=true;b.removeAttribute('href');try{const t=await call('POST','/auth/start');if(run!==polling)return;ticket={...t,at:Date.now()};e.textContent='';show()}catch(x){e.textContent=x.status?x.message:'Serverga ulanib bo‘lmadi. Internetni tekshirib, tugmani qayta bosing.'}finally{making=false}};
   const poll=async()=>{
@@ -750,7 +754,7 @@ function loginView(){
       if(run!==polling)return;
       if(m.token){polling++;ticket=null;saveTicket();await claim(m.user);Object.assign(cloud,{literary:false,own:false},m,{checked:true});remember();aiState();await home();sync();return}}
     catch(x){if(run!==polling)return;if(x.status===403||x.status===410){ticket=null;saveTicket();h.hidden=true;await fresh();e.textContent=x.message+(x.status===410?'. Tugmani qayta bosing.':'');busy=false;return}}
-    busy=false;timer=setTimeout(poll,2000)};
+    busy=false;timer=setTimeout(poll,++polls<60?2000:10000)};
   b.onclick=ev=>{
     if(!b.href){ev.preventDefault();e.textContent='Havola tayyorlanmoqda, bir necha soniyadan keyin yana bosing.';fresh();return}
     if(!ticket.used&&Date.now()-ticket.at>840000){ev.preventDefault();ticket=null;e.textContent='Havola yangilandi, tugmani yana bir marta bosing.';const t=e.textContent;fresh().then(()=>{if(ticket)e.textContent=t});return} // server havolani 15 daqiqa saqlaydi
@@ -800,7 +804,7 @@ async function syncRun(){
     if(l&&r.cover&&(r.cover>1?l.cv!==r.cover:!l.cover))try{ // muqova almashtirilgan yoki keyin kelgan
       const c=await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).then(pack);on();const o=rec?.id===r.id?rec:await get('books',r.id);if(o){Object.assign(o,{cover:c,art:!!r.art,cv:r.cover});await put('books',o);changed=true}}catch{on()}
     if(l&&(!!l.can!==!!r.can||!!l.shared!==!!r.shared)){const o=rec?.id===r.id?rec:await get('books',r.id);on();if(o){o.can=!!r.can;o.shared=!!r.shared;await put('books',o);changed=true}}
-    if(l&&l.last>r.last){on();await call('PUT',bookPath(r.id,'/pos'),l).catch(()=>{})}
+    if(l&&l.last>r.last){on();await call('PUT',bookPath(r.id,'/pos'),posOf(l)).catch(()=>{})}
   }
   on();if(changed&&!$('#home').hidden)await home();
   for(const l of local.values()){const r=remote.get(l.id);on();
@@ -969,12 +973,12 @@ let bk,rec,cur=0,page=0,pages=1,step=1,anchor=0,job=0,where='';
 const sheet=el('style');document.head.append(sheet);
 const book=$('#book');
 async function start(b,r){
-  bk?.close();bk=b;rec=r;L=LANGS[b.lang];r.lang=b.lang;sheet.textContent=b.css;try{localStorage.kitobxonOpen=r.id}catch{}
+  bk?.close();bk=b;rec=r;L=LANGS[b.lang];r.lang=b.lang;sheet.textContent=b.css;try{delete localStorage.kitobxonOpen}catch{}
   $('#home').hidden=true;$('#reader').hidden=false;document.title=b.title;tint();book.replaceChildren();
   if(!history.state?.r)history.pushState({r:1},''); // telefonning "orqaga"si saytdan chiqarmay, javonga qaytaradi
   book.lang=L.code;book.dir=L.rtl?'rtl':'ltr';$('#reader').classList.toggle('rtl',L.rtl);$('#btitle').dir='auto';listVoices();
   $('#toc').replaceChildren(...(TOUCH?[panelHead('Mundarija')]:[]),...b.toc.map(t=>{const x=auto(el('button','',t.label));x.style.paddingInlineStart=12+t.depth*18+'px';x.onclick=()=>{panel();if(rd.on)rdPause(true);show(t.n,{frag:t.frag})};return x}));
-  await show(Math.min(r.n||0,b.spine.length-1),{at:r.at||0});
+  await show(Math.min(r.n||0,b.spine.length-1),{at:r.at||0});try{localStorage.kitobxonOpen=r.id}catch{}
 }
 function dress(f){ // bobning birinchi harfi katta chiqadi
   if(!L.cap)return; // arab yozuvida harflar ulanadi, bosh harf ajratilmaydi

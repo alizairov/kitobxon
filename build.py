@@ -28,4 +28,13 @@ open('tts/ort/ort-wasm-simd-threaded.mjs','w').write(j.replace(old,'maximum:glob
 info={'ort':json.load(open(ort+'package.json'))['version'],'wasm':os.path.getsize('tts/ort/ort-wasm-simd-threaded.wasm')}
 assert s.count('/*ORT*/')==1
 s=s.replace('/*ORT*/','const ORT='+json.dumps(info,separators=(',',':'))+';')
+import hashlib,re
+# CSP: sahifadagi o'z skriptlari xeshi bilan ruxsat etiladi, kitobdan kelgan hech qanday skript ishlamaydi
+h=' '.join("'sha256-"+base64.b64encode(hashlib.sha256(m.encode()).digest()).decode()+"'" for m in re.findall(r'<script>(.*?)</script>',s,re.S))
+csp=("default-src 'none'; script-src 'self' 'wasm-unsafe-eval' "+h+"; worker-src 'self' blob:; style-src 'unsafe-inline'; "
+ "img-src 'self' blob: data:; font-src 'self' data:; media-src 'self' blob: https://alizairov.github.io; "
+ "connect-src 'self' blob: data: https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com "
+ "https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'")
+assert s.count('<meta charset="utf-8">')==1
+s=s.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="'+csp+'">')
 open('index.html','w').write(s)
