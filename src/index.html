@@ -1521,7 +1521,7 @@ function webStart(){
   web.w.onmessage=({data:m})=>{
     if(m.t==='progress')web.bar?.(m.done,m.total);
     else if(m.t==='init')webMark(true);
-    else if(m.t==='need'||m.t==='ready'){const a=web.ask;web.ask=null;if(m.t==='ready')webMark(false);a?.ok(m.bytes)}
+    else if(m.t==='need'||m.t==='ready'){const a=web.ask;web.ask=null;a?.ok(m.bytes)} // belgi birinchi ovoz chiqqanda o'chadi: hisoblash paytida yopilib qolsa ham sanaladi
     else if(m.t==='error'){webMark(false);const a=web.ask;web.ask=null;a?.no(Object.assign(Error(m.msg),{kind:m.kind}))}
     else if(m.t==='pcm'||m.t==='no'){
       for(const [k,j] of web.jobs)if(j.id===m.id){
