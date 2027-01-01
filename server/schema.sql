@@ -8,4 +8,6 @@ CREATE TABLE IF NOT EXISTS keys (user TEXT PRIMARY KEY, key TEXT NOT NULL, at IN
 CREATE TABLE IF NOT EXISTS usage (user TEXT NOT NULL, day INTEGER NOT NULL, n INTEGER DEFAULT 0, PRIMARY KEY (user, day));
 CREATE TABLE IF NOT EXISTS keylog (at INTEGER, user TEXT, why TEXT);
 CREATE TABLE IF NOT EXISTS voice (hash TEXT PRIMARY KEY, bytes INTEGER, at INTEGER);
+-- sayt egasini tez topish uchun (ixtiyoriy, kod busiz ham ishlaydi)
+CREATE INDEX IF NOT EXISTS users_created ON users (created);
 -- mavjud baza uchun: ALTER TABLE books ADD COLUMN dev TEXT DEFAULT '';
