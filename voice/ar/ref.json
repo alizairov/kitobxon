@@ -1,0 +1,27 @@
+{
+ "approved_f0": 129,
+ "approved_halves_sim": 0.979,
+ "default_voice_sim": 0.777,
+ "ref-approved.wav": {
+  "sim": 0.958,
+  "f0": 127
+ },
+ "ref-st0.wav": {
+  "sim": 0.958,
+  "f0": 129
+ },
+ "ref-st1.wav": {
+  "sim": 0.963,
+  "f0": 114
+ },
+ "ref-st2.wav": {
+  "sim": 0.95,
+  "f0": 133
+ },
+ "ref-st3.wav": {
+  "sim": 0.959,
+  "f0": 131
+ },
+ "chosen": "ref-st0.wav",
+ "revision": "5bb1f6ee58e50c3b8d408bc82a6d3740c2db6e18"
+}

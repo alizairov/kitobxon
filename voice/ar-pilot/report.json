@@ -1,0 +1,51 @@
+{
+ "chapters": [
+  {
+   "chapter": 4,
+   "variant": "catt",
+   "hash": "e820977fa70856f9",
+   "words": 303,
+   "units": 20,
+   "duration_s": 152.5,
+   "wer_pct": 4.29,
+   "missing_words": 0,
+   "missing_pct": 0.0,
+   "failed_units": [],
+   "retries": 0,
+   "split_units": 0,
+   "aligned_pct": 100.0,
+   "first_try": {
+    "wer_pct": 4.29,
+    "missing_words": 0,
+    "ok_units": 20
+   },
+   "speaker_sim_mean": 0.944,
+   "speaker_sim_min": 0.868,
+   "gen_s": 1042
+  },
+  {
+   "chapter": 4,
+   "variant": "printed",
+   "hash": "e820977fa70856f9",
+   "words": 303,
+   "units": 20,
+   "duration_s": 150.9,
+   "wer_pct": 3.3,
+   "missing_words": 0,
+   "missing_pct": 0.0,
+   "failed_units": [],
+   "retries": 0,
+   "split_units": 0,
+   "aligned_pct": 100.0,
+   "first_try": {
+    "wer_pct": 3.3,
+    "missing_words": 0,
+    "ok_units": 20
+   },
+   "speaker_sim_mean": 0.943,
+   "speaker_sim_min": 0.851,
+   "gen_s": 1173
+  }
+ ],
+ "failed": []
+}
