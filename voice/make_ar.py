@@ -366,6 +366,8 @@ def assemble(work):
         cs = [round(x * 100) for x in T]; d = lambda l: [l[0]] + [y - x for x, y in zip(l, l[1:])]
         assert O == sorted(O) and cs == sorted(cs)
         json.dump({'o': d(O), 't': d(cs), 'end': round(len(a) / sr - .05, 2), 'voice': VOICE}, open(f'{out}/{h}.json', 'w'), separators=(',', ':'))
+    if not pilot:  # ilova shu ro'yxatda bor boblarnigina so'raydi
+        json.dump(sorted(os.path.basename(f)[:-5] for f in glob.glob(OUT + '/*.json') if re.fullmatch('[0-9a-f]{16}', os.path.basename(f)[:-5])), open(OUT + '/index.json', 'w'), separators=(',', ':'))
     name = 'voice/ar-pilot/report.json' if pilot else OUT + '/report.json'
     jsave({'chapters': report, 'failed': failed}, name)
     for r in report: print('BOB', r['variant'], r['chapter'], 'so‘z', r['words'], 'daq', round(r['duration_s'] / 60, 1), 'WER', r['wer_pct'], 'tushgan', r['missing_words'], 'qayta', r['retries'], 'birinchi', r['first_try'], 'sim', r['speaker_sim_mean'], r['speaker_sim_min'], 'gen_s', r['gen_s'])
