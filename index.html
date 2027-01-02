@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-UkTPvMTHoflkR1Qs+wQ2fr+IOwuZks71LqI9HNWC7l8='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-kwbw6kIeyPw9rpGggBwzo3/fiigf8XdCkGuR2RjtYfY='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -2870,6 +2870,15 @@ addEventListener('online',()=>{if(cloud.token){if(!$('#home').hidden)library();s
 
 applyCfg();aiState();
 let openId;try{openId=localStorage.kitobxonOpen}catch{}
+/* Sahifa yangilansa, turgan joy qoladi: boshqaruv bo'limi, katalog tili va filtrlari, sahifadagi balandlik. Faqat shu oynada saqlanadi */
+const VIEW='kitobxonView',pick=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o[k]])),admK=['tab','q','sort','page'],katK=['lang','g','q','lv','sz','src','era','by'];
+addEventListener('pagehide',()=>{try{if(cloud.token)sessionStorage[VIEW]=JSON.stringify({adm:pick(adm,admK),kat:pick(kat,katK),y:scrollY});else sessionStorage.removeItem(VIEW)}catch{}});
+try{const v=JSON.parse(sessionStorage[VIEW]||'null');if(v&&cloud.token){
+  Object.assign(adm,pick(v.adm,admK));if(KAT_L[v.kat.lang])Object.assign(kat,pick(v.kat,katK));
+  if(v.y>0&&!openId&&performance.getEntriesByType('navigation')[0]?.type==='reload'){ // ro'yxatlar yuklanib sahifa uzaygani sari avvalgi joyga suriladi; odam o'zi sursa yoki bossa to'xtaydi
+    const ev=['wheel','touchstart','pointerdown','keydown'],end=Date.now()+8000,t=setInterval(()=>{if(Math.abs(scrollY-v.y)>1)scrollTo(0,v.y);else if(++still>5)return stop();if(Date.now()>end)stop()},100),stop=()=>{clearInterval(t);ev.forEach(e=>removeEventListener(e,stop,true))};let still=0;
+    ev.forEach(e=>addEventListener(e,stop,{capture:true,passive:true}))}
+}}catch{}
 for(const t of ['pageshow','focus'])addEventListener(t,()=>loginWake());document.addEventListener('visibilitychange',()=>{if(!document.hidden)loginWake()}); // Telegram'dan qaytganda darrov tekshiradi
 (openId&&(!cloud.on||cloud.token)?read(openId):home()).then(async()=>{const key=location.hash==='#adabiy'; // havola orqali kalit oynasi ochiladi
   if(cloud.token){sync();if(key)await me().catch(()=>{})}
