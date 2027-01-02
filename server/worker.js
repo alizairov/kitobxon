@@ -1,7 +1,48 @@
 // Sarvaraq server: Telegram orqali kirish, umumiy kutubxona, har kimning o'z javoni va belgilari, adabiy tarjima (Gemini).
 const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024,
-  LIB_SIZE = 520 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_SHELF = 1000, USER_MARKS = 10e6, // bepul xotira 1 GB; egasidan boshqalar uchun kunlik/umumiy chegara
+  LIB_KV = 520 * 1024 * 1024, LIB_R2 = 8.5 * 1024 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_SHELF = 1000, USER_MARKS = 10e6, // bepul xotira: KV da 1 GB, R2 ulangan bo'lsa 10 GB (9 GB dan oshirilmaydi); egasidan boshqalar uchun kunlik/umumiy chegara
   USER_SIZE = 100 * 1024 * 1024, USER_MAIL = 5, WIPE = 5; // bir hisobning yuklamalari; botga kunlik xabar; hisob o'chirishda bir so'rovdagi kitoblar
+/* ---------- Fayllar ombori ----------
+   R2 (BUCKET) ulangan bo'lsa kitob, muqova va Gemini ovozi o'sha yerda turadi (bepul 10 GB). Eski KV dagi fayllar: o'qilganda ham, har 5 daqiqada ishlaydigan
+   ko'chirish (move) bilan ham R2 ga o'tadi; hammasi o'tgach KV ga "r2:moved" belgisi qo'yiladi va KV ga boshqa murojaat qilinmaydi. "tts:" keshi KV da qoladi. */
+const libSize = env => env.BUCKET ? LIB_R2 : LIB_KV;
+const meta = m => m ? { customMetadata: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, String(v)])) } : undefined;
+let moved = false; // har server nusxasi belgini bir marta o'qiydi
+const isMoved = async env => moved ||= !!(await env.FILES.get('r2:moved'));
+function store(env) {
+  const r2 = env.BUCKET, kv = env.FILES; if (!r2) return kv;
+  const getWithMetadata = async (k, type) => {
+    const o = await r2.get(k);
+    if (o) return { value: type === 'stream' ? o.body : await o.arrayBuffer(), metadata: o.customMetadata && Object.keys(o.customMetadata).length ? o.customMetadata : null };
+    if (await isMoved(env)) return { value: null, metadata: null };
+    const old = await kv.getWithMetadata(k, 'arrayBuffer'); if (!old.value) return { value: null, metadata: null };
+    await r2.put(k, old.value, meta(old.metadata)).catch(e => console.log('r2 copy', String(e).slice(0, 100))); // KV nusxasini move o'chiradi
+    return { value: type === 'stream' ? new Response(old.value).body : old.value, metadata: old.metadata };
+  };
+  return { getWithMetadata, get: async (k, type) => (await getWithMetadata(k, type)).value,
+    put: (k, v, o) => r2.put(k, v, meta(o?.metadata)),
+    delete: async k => { await r2.delete(k); if (!await isMoved(env)) await kv.delete(k) } };
+}
+async function move(env, max = 8) { // bir ishga tushishda bir nechta fayl (bepul tarifda so'rovlar soni cheklangan); nusxa hajmi tekshirilgach KV dagisi o'chadi
+  if (!env.BUCKET || await isMoved(env)) return 0;
+  let n = 0, cursor;
+  do {
+    const l = await env.FILES.list({ cursor, limit: 1000 });
+    for (const { name } of l.keys) {
+      if (name.startsWith('tts:') || name === 'r2:moved') continue;
+      if (n >= max) return n;
+      n++;
+      const old = await env.FILES.getWithMetadata(name, 'arrayBuffer'); if (!old.value) continue;
+      if (!await env.BUCKET.head(name)) { // R2 da bor bo'lsa, o'sha yangiroq
+        const o = await env.BUCKET.put(name, old.value, meta(old.metadata));
+        if (o?.size !== old.value.byteLength) throw Error('r2 nusxa mos emas: ' + name.slice(0, 40));
+      }
+      await env.FILES.delete(name);
+    }
+    cursor = l.list_complete ? null : l.cursor;
+  } while (cursor);
+  await env.FILES.put('r2:moved', '1'); moved = true; return n;
+}
 const DOWN = 'Bu kitob sayt egasi tomonidan olib tashlangan'; // library.hidden: 0 ochiq, 1 yopiq; sayt egasi olib tashlagani: 2 (ochiq edi), 3 (yopiq edi)
 // O'z kaliti yo'qlar sayt egasining kalitidan foydalanadi. Kunlik chegaralar (UTC sutka): [bir odamga, shunday odamlarning hammasiga birga].
 // t: tarjima so'rovi, e: tushuntirish, g: Gemini ovozining yangi bo'lagi (taxminan 1,5 daqiqa). Tayyor (saqlangan) javoblar sanalmaydi
@@ -350,7 +391,7 @@ async function studio(req, env, me, ctx) {
   const q = await data(req, 32 * 1024), text = String(q.text || '').trim().slice(0, 2500), ar = q.lang === 'ar';
   if (!/\p{L}/u.test(text)) throw new Bad(400, 'Matn yo‘q');
   const h = await sha('gv1' + other(q.lang) + ':' + text), send = (b, f) => new Response(b, { headers: { 'content-type': 'application/json; fmt=' + f, 'cache-control': 'private, max-age=2592000' } });
-  const had = await env.FILES.getWithMetadata('gv:' + h, 'stream');
+  const had = await store(env).getWithMetadata('gv:' + h, 'stream');
   if (had.value) return send(had.value, had.metadata?.fmt || 'wav');
   // tayyor bo'lak hammaga; yangisi o'z kaliti bilan, bo'lmasa sayt egasining kaliti bilan (kunlik chegarada)
   const create = async (key, pay) => {
@@ -383,8 +424,8 @@ async function studio(req, env, me, ctx) {
 async function keep(env, h, { b, fmt }) { // joy tugasa, eng eskisi o'chadi
   let sum = (await env.DB.prepare('SELECT COALESCE(SUM(bytes), 0) AS n FROM voice').first()).n + b.byteLength;
   if (sum > VOICE_SIZE) for (const o of (await env.DB.prepare('SELECT hash, bytes FROM voice ORDER BY at LIMIT 12').all()).results) {
-    if (sum <= VOICE_SIZE) break; await env.FILES.delete('gv:' + o.hash); await env.DB.prepare('DELETE FROM voice WHERE hash = ?').bind(o.hash).run(); sum -= o.bytes }
-  await env.FILES.put('gv:' + h, b, { metadata: { fmt } });
+    if (sum <= VOICE_SIZE) break; await store(env).delete('gv:' + o.hash); await env.DB.prepare('DELETE FROM voice WHERE hash = ?').bind(o.hash).run(); sum -= o.bytes }
+  await store(env).put('gv:' + h, b, { metadata: { fmt } });
   await env.DB.prepare('INSERT OR REPLACE INTO voice (hash, bytes, at) VALUES (?, ?, ?)').bind(h, b.byteLength, Date.now()).run();
 }
 async function explain(req, env, me) {
@@ -452,18 +493,18 @@ async function share(env, me, id, body) { // yangi kitob avval faqat o'zida tura
         AND (SELECT COALESCE(SUM(size), 0) FROM library) + ?3 <= ?6
         AND (?7 = 1 OR ((SELECT COUNT(*) FROM library WHERE user = ?1) < ?8 AND (SELECT COALESCE(SUM(size), 0) FROM library WHERE user = ?1) + ?3 <= ?9))
       RETURNING title`)
-      .bind(me.id, id, body.byteLength, hash, Date.now(), LIB_SIZE, me.owner ? 1 : 0, max, quota).first();
+      .bind(me.id, id, body.byteLength, hash, Date.now(), libSize(env), me.owner ? 1 : 0, max, quota).first();
     let r = await claim();
     if (!r && !await find() && await sweep(env, me)) r = await claim(); // avval javondan o'chirilgan yopiq yuklamalar joyi bo'shatiladi
     if (r) {
-      try { await env.FILES.put(key, body) }
+      try { await store(env).put(key, body) }
       catch (e) { await env.DB.prepare('DELETE FROM library WHERE id = ? AND user = ? AND hash = ?').bind(id, me.id, hash).run(); throw e } // fayl yozilmasa, bo'sh qator qolmasin
       return r; // yangi kitob
     }
     had = await find();
     if (!had) {
       const sum = await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS size FROM library').first();
-      if (sum.size + body.byteLength > LIB_SIZE) throw new Bad(507, 'Umumiy kutubxona to‘ldi');
+      if (sum.size + body.byteLength > libSize(env)) throw new Bad(507, 'Umumiy kutubxona to‘ldi');
       const own = await env.DB.prepare('SELECT COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM library WHERE user = ?').bind(me.id).first();
       if (!me.owner && own.n < max && own.size + body.byteLength > quota) // 413: 507 (kutubxona to'la) va 409 dan farqli
         throw new Bad(413, `Sizning joyingiz to‘ldi: ${Math.round(quota / MB)} MB dan ${Math.round(own.size / MB)} MB. Eski kitoblaringizdan birini o‘chiring.`);
@@ -471,11 +512,11 @@ async function share(env, me, id, body) { // yangi kitob avval faqat o'zida tura
     }
   }
   if (had.hash !== hash && !isCat(id)) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
-  const old = await env.FILES.get(key, 'stream'); // oldingi yuklash yarmida uzilgan bo'lsa, fayl qayta yoziladi
-  if (old) await old.cancel?.(); else await env.FILES.put(key, body);
+  const old = await store(env).get(key, 'stream'); // oldingi yuklash yarmida uzilgan bo'lsa, fayl qayta yoziladi
+  if (old) await old.cancel?.(); else await store(env).put(key, body);
 }
 const wipeFiles = (env, user, id) => Promise.all(['file', 'cover'].flatMap(k => [
-  libKey(id, k).then(x => env.FILES.delete(x)), sha(id).then(h => env.FILES.delete(`${user}/${h}/${k}`))])).catch(e => console.log('wipe', String(e).slice(0, 200))); // ikkinchisi: eski shaxsiy nusxa
+  libKey(id, k).then(x => store(env).delete(x)), sha(id).then(h => store(env).delete(`${user}/${h}/${k}`))])).catch(e => console.log('wipe', String(e).slice(0, 200))); // ikkinchisi: eski shaxsiy nusxa
 // Boshqa birovning javonidagi kitob faylga tayanadimi
 const NEEDED = 'EXISTS (SELECT 1 FROM books WHERE id = ?1 AND user <> ?2 AND file = 1 AND deleted = 0)';
 // O'zi yuklagan (yoki egasiz qolgan) YOPIQ kitob, unga boshqa hech kim tayanmasa, butunlay o'chadi. Olib tashlangani (hidden >= 2) qoladi: taqiq saqlanishi kerak
@@ -506,12 +547,12 @@ async function account(env, me) {
     if (r.meta.changes) { await env.DB.prepare('UPDATE books SET file = 0, cover = 0 WHERE id = ?').bind(b.id).run(); await wipeFiles(env, me.id, b.id) }
     else { // boshqalar o'qiyapti: umumiy fayl qoladi va hisobdan uziladi, eski shaxsiy nusxa esa o'chadi
       await env.DB.prepare("UPDATE library SET user = '' WHERE id = ? AND user = ?").bind(b.id, me.id).run();
-      const h = await sha(b.id); await Promise.all(['file', 'cover'].map(k => env.FILES.delete(`${me.id}/${h}/${k}`)));
+      const h = await sha(b.id); await Promise.all(['file', 'cover'].map(k => store(env).delete(`${me.id}/${h}/${k}`)));
     }
   }
   const old = (await env.DB.prepare(`SELECT id FROM books WHERE user = ? AND file = 1 AND NOT EXISTS (SELECT 1 FROM library l WHERE l.id = books.id) LIMIT ${WIPE}`).bind(me.id).all()).results;
   for (const b of old) { // umumiy xotiraga ko'chmagan eski fayllar
-    const h = await sha(b.id); await Promise.all(['file', 'cover'].map(k => env.FILES.delete(`${me.id}/${h}/${k}`)));
+    const h = await sha(b.id); await Promise.all(['file', 'cover'].map(k => store(env).delete(`${me.id}/${h}/${k}`)));
     await env.DB.prepare('UPDATE books SET file = 0 WHERE user = ? AND id = ?').bind(me.id, b.id).run();
   }
   if (up.length === WIPE || old.length === WIPE) return { more: 1 };
@@ -525,8 +566,8 @@ async function account(env, me) {
 async function adopt(env, me) { // eski shaxsiy fayllar bir marta umumiy kutubxonaga ko'chiriladi, asl nusxasi joyida qoladi
   const l = await env.DB.prepare('SELECT id, cover FROM books b WHERE user = ? AND file = 1 AND deleted = 0 AND NOT EXISTS (SELECT 1 FROM library l WHERE l.id = b.id) LIMIT 3').bind(me.id).all();
   for (const b of l.results) {
-    const old = `${me.id}/${await sha(b.id)}/`, f = await env.FILES.get(old + 'file', 'arrayBuffer'); if (!f) continue;
-    if (b.cover) { const c = await env.FILES.getWithMetadata(old + 'cover', 'arrayBuffer'); if (c.value) await env.FILES.put(await libKey(b.id, 'cover'), c.value, { metadata: c.metadata }) }
+    const old = `${me.id}/${await sha(b.id)}/`, f = await store(env).get(old + 'file', 'arrayBuffer'); if (!f) continue;
+    if (b.cover) { const c = await store(env).getWithMetadata(old + 'cover', 'arrayBuffer'); if (c.value) await store(env).put(await libKey(b.id, 'cover'), c.value, { metadata: c.metadata }) }
     await share(env, me, b.id, f);
   }
 }
@@ -545,7 +586,7 @@ async function sendFile(env, id, part) {
       return new Response(r.body, { headers: { 'content-type': 'application/epub+zip', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
     }
   }
-  const { value, metadata } = await env.FILES.getWithMetadata(await libKey(id, part), 'stream');
+  const { value, metadata } = await store(env).getWithMetadata(await libKey(id, part), 'stream');
   if (!value) throw new Bad(404, 'Fayl topilmadi');
   const type = metadata?.type || '', safe = part === 'file' ? 'application/epub+zip' : /^image\/(png|jpe?g|gif|webp)$/.test(type) ? type : 'application/octet-stream';
   return new Response(value, { headers: { 'content-type': safe, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
@@ -625,7 +666,7 @@ async function adminStats(req, env) {
   const first = daily && (await maybe(one('SELECT MIN(day) AS d FROM daily')))?.d, on = new Map((daily || []).map(r => [r.d, r.n]));
   const days = Array.from({ length: 30 }, (_, i) => { const d = today - 29 + i; return { day: start(d) + DAY / 2, new: joined.get(d) || 0, active: first && d >= first ? on.get(d) || 0 : null } });
   const states = await env.DB.prepare("SELECT MIN(hidden, 2) AS h, COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM library WHERE id NOT LIKE 'down:%' GROUP BY h").all();
-  const st = new Map(states.results.map(r => [r.h, r])), lib = { shared: st.get(0)?.n || 0, private: st.get(1)?.n || 0, down: st.get(2)?.n || 0, size: states.results.reduce((a, r) => a + r.size, 0), max: LIB_SIZE, userMax: +env.USER_SIZE || USER_SIZE };
+  const st = new Map(states.results.map(r => [r.h, r])), lib = { shared: st.get(0)?.n || 0, private: st.get(1)?.n || 0, down: st.get(2)?.n || 0, size: states.results.reduce((a, r) => a + r.size, 0), max: libSize(env), userMax: +env.USER_SIZE || USER_SIZE };
   const owner = await ownerId(env);
   lib.heavy = await list(env.DB.prepare("SELECT u.name, u.username, COUNT(*) AS n, SUM(l.size) AS size FROM library l JOIN users u ON u.id = l.user WHERE l.user <> ?1 GROUP BY l.user HAVING SUM(l.size) >= ?2 ORDER BY size DESC LIMIT 10").bind(owner, lib.userMax * .8));
   // eng ko'p o'qilayotganlar: faqat yuklangan (umumiy xotiradagi) kitoblar nomi chiqadi
@@ -748,7 +789,7 @@ async function library(req, env, me, id, part) {
       await env.DB.prepare('DELETE FROM library WHERE id = ?').bind(id).run();
       // eski belgi qolsa, shu nom bilan keyin boshqa odam yuklagan yopiq kitob ochilib qolardi
       await env.DB.prepare('UPDATE books SET file = 0, cover = 0 WHERE id = ?').bind(id).run();
-      await Promise.all(['file', 'cover'].map(async k => env.FILES.delete(await libKey(id, k))));
+      await Promise.all(['file', 'cover'].map(async k => store(env).delete(await libKey(id, k))));
     }
     return { ok: 1 };
   }
@@ -823,9 +864,9 @@ async function books(req, env, me, id, part, ctx) {
           const size = body.byteLength, quota = +env.USER_SIZE || USER_SIZE;
           const r = await env.DB.prepare(`UPDATE library SET cover = 1, size = size + ?1 WHERE id = ?2 AND user = ?3 AND cover = 0
             AND (SELECT COALESCE(SUM(size), 0) FROM library) + ?1 <= ?4 AND (?5 = 1 OR (SELECT COALESCE(SUM(size), 0) FROM library WHERE user = ?3) + ?1 <= ?6)`)
-            .bind(size, id, me.id, LIB_SIZE, me.owner ? 1 : 0, quota).run();
+            .bind(size, id, me.id, libSize(env), me.owner ? 1 : 0, quota).run();
           if (!r.meta.changes) full = 1;
-          else try { await env.FILES.put(await libKey(id, 'cover'), body, { metadata: { type: String(req.headers.get('content-type') || '').slice(0, 60) } }) }
+          else try { await store(env).put(await libKey(id, 'cover'), body, { metadata: { type: String(req.headers.get('content-type') || '').slice(0, 60) } }) }
           catch (e) { await env.DB.prepare('UPDATE library SET cover = 0, size = size - ? WHERE id = ?').bind(size, id).run(); throw e }
         }
       }
@@ -884,5 +925,6 @@ export default {
     r.headers.set('x-content-type-options', 'nosniff');
     if (!r.headers.has('cache-control')) r.headers.set('cache-control', 'no-store'); // kirish kaliti va shaxsiy ma'lumot saqlanib qolmasin
     return r;
-  }
+  },
+  async scheduled(event, env, ctx) { await move(env).catch(e => console.error('move', String(e))) },
 };

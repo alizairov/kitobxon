@@ -15,5 +15,7 @@
   // GEMINI_KEY (ixtiyoriy, faqat ega uchun) va BOT_TOKEN maxfiy: faqat Cloudflare panelida "Secret" sifatida turadi
   "ai": { "binding": "AI" }, // tabiiy ovoz (Workers AI, bepul kunlik hajm)
   "d1_databases": [{ "binding": "DB", "database_name": "kitobxon", "database_id": "da131e72-4feb-49c3-8d3f-78a0e45ed464" }],
+  "r2_buckets": [{ "binding": "BUCKET", "bucket_name": "kitobxon" }], // kitob, muqova va ovoz fayllari (bepul 10 GB); KV da faqat vaqtinchalik ovoz keshi
+  "triggers": { "crons": ["*/5 * * * *"] }, // eski KV fayllarini R2 ga ko'chiradi; tugagach hech narsa qilmaydi
   "kv_namespaces": [{ "binding": "FILES", "id": "31eb5a83f9ef4f488f330f7889a6af86" }]
 }
