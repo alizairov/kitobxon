@@ -967,7 +967,8 @@ async function adminSpace(req, env) {
   if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
   const had = spaceMemo.get(env.DB), now = Date.now(); if (had && now - had.at < 3000) return had;
   const r = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM library WHERE id NOT LIKE 'down:%') AS books, (SELECT COALESCE(SUM(size), 0) FROM library) AS lib, (SELECT COUNT(*) FROM voice) AS voices, (SELECT COALESCE(SUM(bytes), 0) FROM voice) AS voice").all();
-  const q = r.results[0], x = { at: now, r2: !!env.BUCKET, used: q.lib + q.voice, max: env.BUCKET ? R2_FREE : KV_FREE,
+  const by = (await env.DB.prepare("SELECT COALESCE(lang, '') AS lang, COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM library WHERE id NOT LIKE 'down:%' GROUP BY 1").all()).results; // til bo'yicha: rangli tarkib uchun
+  const q = r.results[0], x = { at: now, by, r2: !!env.BUCKET, used: q.lib + q.voice, max: env.BUCKET ? R2_FREE : KV_FREE,
     library: { n: q.books, size: q.lib, max: libSize(env) }, voice: { n: q.voices, size: q.voice, max: VOICE_SIZE }, db: { size: r.meta?.size_after || null, max: DB_FREE } };
   spaceMemo.set(env.DB, x); return x;
 }
