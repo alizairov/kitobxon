@@ -13,18 +13,31 @@ const schema = readFileSync(join(here, 'schema.sql'), 'utf8').replace(/^--.*$/gm
 
 const LOG = console.log, quiet = () => {}; const say = (...a) => LOG(...a); // worker o'z loglarini yozmasin
 console.log = console.error = quiet;
-const net = { tgWebhook: { ok: true }, gemini: null, sent: [], calls: [], tgSend: { ok: true }, fail: {} }; // fail[kalit]: Google shu kalitga qaytaradigan xato kodi (400: yaroqsiz, 429: limit)
+const net = { tgWebhook: { ok: true }, gemini: null, sent: [], calls: [], alt: null, altCalls: [], cf: null, streamBad: 0, tgSend: { ok: true }, fail: {} }; // fail[kalit]: Google shu kalitga qaytaradigan xato kodi (400: yaroqsiz, 429: limit)
 globalThis.fetch = async (url, opt = {}) => {
   url = String(url);
   if (url.includes('api.telegram.org')) {
     const method = url.split('/').pop(), body = JSON.parse(opt.body); if (method !== 'setWebhook') net.sent.push({ method, ...body });
     return Response.json(method === 'setWebhook' ? net.tgWebhook : method === 'sendMessage' ? net.tgSend : { ok: true });
   }
+  if (/api\.groq\.com|api\.mistral\.ai|openrouter\.ai/.test(url)) { // zaxira xizmatlar: net.alt[host] = { models, reply(body) → matn yoki xato kodi }
+    const host = new URL(url).host, a = net.alt?.[host]; net.altCalls.push({ url, auth: opt.headers?.authorization, body: opt.body });
+    if (!a) return new Response('yo‘q', { status: 401 });
+    if (url.endsWith('/models')) return Response.json({ data: a.models.map(id => ({ id })) });
+    const out = a.reply(JSON.parse(opt.body)); return typeof out === 'number' ? new Response('xato', { status: out }) : Response.json({ choices: [{ message: { content: out } }] });
+  }
   net.calls.push({ url, key: opt.headers?.['x-goog-api-key'], body: opt.body });
   const bad = net.fail[opt.headers?.['x-goog-api-key']];
   if (bad && (bad === 400 || !url.includes('pageSize=1000'))) return new Response('xato: ' + opt.headers['x-goog-api-key'], { status: bad });
   if (url.includes('pageSize=1000')) return Response.json({ models: [{ name: 'models/gemini-3-flash', supportedGenerationMethods: ['generateContent'] }] });
   if (url.endsWith('/interactions')) return new Response(new Uint8Array(30000));
+  if (url.includes(':streamGenerateContent')) { // oqim: javob uch bo'lakda keladi; net.streamBad: birinchi model yarim yo'lda uziladi
+    if (net.streamEmpty) return new Response('', { headers: { 'content-type': 'text/event-stream' } });
+    const all = JSON.stringify(net.gemini), n = Math.ceil(all.length / 3), parts = [all.slice(0, n), all.slice(n, 2 * n), all.slice(2 * n)], cut = net.streamBad-- > 0;
+    const sse = (cut ? parts.slice(0, 1) : parts).map(x => 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: x }] } }] }) + '\r\n\r\n').join('');
+    return new Response(sse, { headers: { 'content-type': 'text/event-stream' } });
+  }
+  if (url.includes(':generateContent') && net.slow) await new Promise(f => setTimeout(f, net.slow));
   if (url.includes(':generateContent')) return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(net.gemini) }] } }] });
   throw Error('kutilmagan so‘rov ' + url);
 };
@@ -55,7 +68,7 @@ async function world(extra = {}) {
       put: async (k, v, o) => { if (hooks.r2Fail) throw Error('r2'); const x = { v: v.buffer ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : v.slice(0), m: o?.customMetadata }; r2.set(k, x); return { size: x.v.byteLength } },
       delete: async k => void r2.delete(k),
     } } : {}),
-    AI: { run: async () => ({ audio: Buffer.alloc(400).toString('base64') }) },
+    AI: { run: async (m, q) => q?.messages ? (net.cf ? { response: net.cf(m, q) } : {}) : { audio: Buffer.alloc(400).toString('base64') } },
   };
   const waits = [], ctx = { waitUntil: p => waits.push(p) };
   const call = async (method, path, { token, body, raw, headers = {} } = {}) => {
@@ -281,8 +294,8 @@ const tests = {
   },
   async 'boshqa odam javonida turgan yoki umumiy kitob o‘chirilmaydi'() {
     const w = await world(); await w.user(1); const b = await w.user(2), c = await w.user(3);
-    await add(w, b, 's', epub(1)); await w.call('PUT', '/library/s', { token: b, body: { shared: true } });
-    await add(w, b, 't', epub(2)); await w.call('PUT', '/library/t', { token: b, body: { shared: true } });
+    await add(w, b, 's', epub(1)); w.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run('s');
+    await add(w, b, 't', epub(2)); w.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run('t');
     await w.call('POST', '/library/s', { token: c }); await w.call('PUT', '/library/s', { token: b, body: { shared: false } });
     await w.call('DELETE', '/books/s', { token: b }); await w.call('DELETE', '/books/t', { token: b });
     if (w.db.prepare('SELECT COUNT(*) n FROM library').get().n !== 2) return 'qator o‘chdi';
@@ -300,7 +313,7 @@ const tests = {
   /* ---------- 3. Sayt egasi olib tashlashi ---------- */
   async 'ega olib tashlagani (hidden = 2): yuklagan qayta ulasha olmaydi, ega qaytaradi'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3);
-    await add(w, b, 'k', epub(1)); await w.call('PUT', '/library/k', { token: b, body: { shared: true } });
+    await add(w, b, 'k', epub(1)); w.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run('k');
     await w.call('POST', '/library/k', { token: c });
     const l = (await w.call('GET', '/library', { token: a })).json.books[0]; if (!l.can || l.mine) return 'ega belgisi';
     if ((await w.call('PUT', '/library/k', { token: c, body: { shared: false } })).status !== 403) return 'begona yopdi';
@@ -348,10 +361,20 @@ const tests = {
     if (!await ok() || !await ok()) return 'ikkinchi bosish';
     if (!(await w.call('POST', '/auth/check', { body: { poll: s.poll } })).json.token) return 'kirmadi';
     if (!await ok()) return 'kirgandan keyin bosish';
-    if ((await w.call('POST', '/auth/check', { body: { poll: s.poll } })).status !== 410) return 'ikki marta kirdi';
+    const again = (await w.call('POST', '/auth/check', { body: { poll: s.poll } })).json.token; // birinchi javob yo'qolgan telefon
+    if (!again || (await w.call('GET', '/me', { token: again })).status !== 200) return 'javob yo‘qolsa qayta bermadi';
     if ((await w.call('POST', '/auth/check', { body: { poll: 'x' + id } })).status !== 410) return 'belgi bilan kirdi';
     if ((await tap({ id: 6, first_name: 'v' })).find(x => x.method === 'editMessageText').text.startsWith('✅')) return 'begonaga ✅';
-    if (!(await send({ message: { text: '/start ' + id, from, chat } }))[0].text.includes('eskirgan')) return '/start ishlatilgan havola';
+    if (!(await send({ message: { text: '/start ' + id, from: { id: 6, first_name: 'v' }, chat: { id: 6, type: 'private' } } }))[0].text.includes('eskirgan')) return 'begona /start';
+    const key = m => /^https:\/\/sarvaraq\.uz\/#kir=([0-9a-f]{64})$/.exec(m?.reply_markup?.inline_keyboard[0][0].url)?.[1];
+    const who = async k => { const t = (await w.call('POST', '/auth/check', { body: { poll: k } })).json.token; return t && (await w.call('GET', '/me', { token: t })).json.user.name };
+    const re = (await send({ message: { text: '/start ' + id, from, chat } }))[0]; if (!re.text.startsWith('✅') || await who(key(re)) !== 'u') return 'START ikkinchi marta';
+    const ed = (await tap()).find(x => x.method === 'editMessageText'), k = key(ed); if (await who(k) !== 'u') return 'tasdiqdan keyingi tugma';
+    const bare = (await send({ message: { text: '/start', from: { id: 7, first_name: 'yangi' }, chat: { id: 7, type: 'private' } } }))[0]; if (await who(key(bare)) !== 'yangi') return 'oddiy /start tugmasi';
+    if ((await tap({ id: 6, first_name: 'v' })).find(x => x.method === 'editMessageText').reply_markup) return 'begonaga tugma';
+    const t = (await w.call('POST', '/auth/check', { body: { poll: k } })).json.token; await w.call('POST', '/auth/logout-all', { token: t });
+    if ((await w.call('POST', '/auth/check', { body: { poll: k } })).status !== 410) return 'hamma joydan chiqqach ham kirdi';
+    w.db.prepare('UPDATE logins SET expires = 1').run(); if ((await w.call('POST', '/auth/check', { body: { poll: key(bare) } })).status !== 410) return 'muddati o‘tgan';
   },
   /* ---------- 6. Gemini ovozi ---------- */
   /* ---------- Umumiy kalit ---------- */
@@ -431,7 +454,7 @@ const tests = {
     net.sent = []; await add(w, b, 'priv', epub(1)); await add(w, b, 'pub', epub(2)); await add(w, a, 'mine', epub(3)); await Promise.all(w.waits);
     if (net.sent.length !== 2 || net.sent.some(m => m.chat_id !== '1') || !/^Yangi kitob yuklandi: priv — u2/.test(net.sent[0].text)) return 'xabar ' + JSON.stringify(net.sent);
     await w.call('PUT', '/books/priv/cover', { token: b, raw: new Uint8Array([1, 2, 3]), headers: { 'content-type': 'image/png' } });
-    await w.call('PUT', '/library/pub', { token: b, body: { shared: true } }); await w.call('POST', '/library/pub', { token: c });
+    w.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run('pub'); await w.call('POST', '/library/pub', { token: c });
     const l = (await w.call('GET', '/admin/books', { token: a })).json;
     if (l.total !== 3 || l.books.length !== 3 || l.more) return 'ro‘yxat ' + JSON.stringify(l);
     const by = Object.fromEntries(l.books.map(x => [x.id, x]));
@@ -445,9 +468,28 @@ const tests = {
     for (const t of [c, a]) { await w.call('PUT', '/books/priv', { token: t, body: { title: 'x' } }); if ((await w.call('GET', '/books/priv/file', { token: t })).status === 200) return '/books orqali berildi' }
     if ((await w.call('POST', '/library/priv', { token: c })).status !== 404) return 'yopiq kitob olindi';
   },
+  async 'umumiy kutubxona faqat egaga: kim yuklagan, kim qancha o‘qigan; hammaga faqat ega ochadi'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3);
+    await add(w, a, 'mine', epub(1)); await add(w, b, 'theirs', epub(2)); await add(w, b, 'gutenberg:5', epub(3));
+    if ((await w.call('PUT', '/library/theirs', { token: b, body: { shared: true } })).status !== 403) return 'oddiy odam ochdi';
+    if ((await w.call('GET', '/library', { token: c })).json.books.length) return 'yopiq kitob ko‘rindi';
+    if ((await w.call('PUT', '/library/mine', { token: a, body: { shared: true } })).status !== 200) return 'ega ocholmadi';
+    const l = (await w.call('GET', '/library', { token: c })).json; if (l.books.length !== 1 || l.books[0].id !== 'mine' || /readers|u1/.test(JSON.stringify(l))) return 'ochilgani ' + JSON.stringify(l);
+    await w.call('POST', '/library/mine', { token: c }); await w.call('PUT', '/books/mine/pos', { token: c, body: { n: 1, pct: 40, last: Date.now() + 9 } });
+    await w.call('PUT', '/books/mine/marks', { token: c, body: [{ id: 'm', ts: 1, c: 'o', t: 'maxfiy-belgi' }] });
+    const r = await w.call('GET', '/admin/books', { token: a }), m = r.json.books.find(x => x.id === 'mine');
+    if (m.shelves !== 2 || m.readers.length !== 2 || m.readers[0].name !== 'u3' || m.readers[0].pct !== 40 || !m.readers[0].last) return 'o‘quvchilar ' + JSON.stringify(m);
+    if (/maxfiy-belgi/.test(JSON.stringify(r.json))) return 'belgi chiqdi';
+    const ids = async k => (await w.call('GET', '/admin/books?kind=' + k, { token: a })).json.books.map(x => x.id).sort().join();
+    if (await ids('up') !== 'mine,theirs' || await ids('cat') !== 'gutenberg:5') return 'filtr ' + await ids('up') + ' ' + await ids('cat');
+    const u = (await w.call('POST', '/admin/users', { token: a, body: {} })).json.users.find(x => x.name === 'u3'); if (u.list.length !== 1 || u.list[0].title !== 'mine' || u.list[0].pct !== 40) return 'odam ro‘yxati ' + JSON.stringify(u);
+    w.db.prepare('UPDATE users SET kat = 0 WHERE id = ?').run('3');
+    if ((await w.call('GET', '/library', { token: c })).json.books.length || (await w.call('POST', '/library/mine', { token: c })).status !== 403) return 'yopilgan odamga ochiq';
+    if ((await w.call('GET', '/books/mine/file', { token: c })).status !== 200) return 'javonidagi o‘qilmay qoldi';
+  },
   async 'ro‘yxatdan olib tashlash va qaytarish: yopiq kitob hammaga ochilib qolmaydi'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), state = async id => (await w.call('GET', '/admin/books', { token: a })).json.books.find(x => x.id === id)?.state;
-    await add(w, b, 'priv', epub(1)); await add(w, b, 'pub', epub(2)); await w.call('PUT', '/library/pub', { token: b, body: { shared: true } });
+    await add(w, b, 'priv', epub(1)); await add(w, b, 'pub', epub(2)); w.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run('pub');
     for (const [id, was] of [['priv', 'private'], ['pub', 'shared']]) {
       await w.call('PUT', '/library/' + id, { token: a, body: { shared: false } }); if (await state(id) !== 'down') return id + ' olinmadi';
       if ((await w.call('PUT', '/library/' + id, { token: b, body: { shared: true } })).status !== 403) return 'yuklagan qayta ulashdi';
@@ -462,7 +504,7 @@ const tests = {
     const put = w.db.prepare('INSERT INTO library (id, title, size, hash, user, created, hidden) VALUES (?, ?, ?, ?, ?, ?, ?)');
     for (let i = 0; i < 45; i++) put.run('k' + i, 'k' + i, 10, 'h' + i, '', i, 1);
     put.run('down:abc', '', 0, 'z', '', 99, 2);
-    w.log.length = 0; const p0 = (await w.call('GET', '/admin/books', { token: a })).json, q = w.log.filter(s => /FROM books WHERE deleted = 0 AND id IN/.test(s)).length;
+    w.log.length = 0; const p0 = (await w.call('GET', '/admin/books', { token: a })).json, q = w.log.filter(s => /AS n FROM books WHERE deleted = 0 AND id IN/.test(s)).length;
     const p1 = (await w.call('GET', '/admin/books?page=1', { token: a })).json;
     if (p0.total !== 45 || p0.books.length !== 40 || !p0.more || p1.books.length !== 5 || p1.more || p0.books[0].id !== 'k44' || p0.books[0].name !== '') return 'sahifa';
     if (q !== 1) return 'javonlar soni ' + q + ' so‘rovda';
@@ -488,7 +530,7 @@ const tests = {
     if (p0.json.users.length !== 30 || !p0.json.more || p1.json.users.length !== 12 || p1.json.more || !p0.json.tracked) return 'sahifa ' + p0.json.users.length + ' ' + p1.json.users.length;
     const u = p0.json.users.find(x => x.name === 'u2');
     if (!u || u.books !== 1 || u.marks !== 1 || u.uploads !== 1 || u.size !== 500 || u.key !== true || u.used.t !== 7 || u.used.e !== 0) return 'maydonlar ' + JSON.stringify(u);
-    const text = new TextDecoder().decode(p0.buf); if (text.includes(OWN) || /maxfiy-belgi|sirli-kitob|"id"/.test(text)) return 'maxfiy narsa chiqdi';
+    const text = new TextDecoder().decode(p0.buf); if (text.includes(OWN) || /maxfiy-belgi|"id"/.test(text)) return 'maxfiy narsa chiqdi';
     if ((await get({ sort: 'active' })).json.users[0].name !== 'Odam 0') return 'faollik bo‘yicha';
     if ((await get({ q: '@odam7' })).json.users.length !== 1 || (await get({ q: 'u2' })).json.users.length !== 1 || (await get({ q: '%' })).json.users.length !== 0) return 'qidiruv';
   },
@@ -535,7 +577,7 @@ const tests = {
     if ((await w.call('DELETE', '/account', { token: a })).status !== 403) return 'ega o‘chdi';
     if ((await w.call('DELETE', '/account', {})).status !== 401) return 'kirmagan';
     await w.call('PUT', '/key', { token: b, body: { key: 'B'.repeat(39) } });
-    for (const [i, id] of ['priv', 'used', 'lonely', 'down'].entries()) { await add(w, b, id, epub(i)); await w.call('PUT', `/books/${id}/cover`, { token: b, raw: new Uint8Array(9) }); if (id !== 'priv') await w.call('PUT', '/library/' + id, { token: b, body: { shared: true } }) }
+    for (const [i, id] of ['priv', 'used', 'lonely', 'down'].entries()) { await add(w, b, id, epub(i)); await w.call('PUT', `/books/${id}/cover`, { token: b, raw: new Uint8Array(9) }); if (id !== 'priv') w.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run(id) }
     await w.call('POST', '/library/used', { token: c }); await w.call('PUT', '/library/down', { token: a, body: { shared: false } });
     await w.call('PUT', '/books/priv/marks', { token: b, body: [{ id: 'm', ts: 1, c: 'o' }] });
     await w.call('POST', '/log', { token: b, body: { why: 'x' } }); await w.call('POST', '/speak', { token: b, body: { text: 'hello' } });
@@ -705,6 +747,16 @@ const tests = {
     net.gemini = [{ i: 0, t: 'o‘zimniki' }]; [t, c] = await tr('priv', 'hello'); if (t !== 'o‘zimniki' || c.length !== 1) return 'yopiq kitob keshdan o‘qidi';
     await w.call('PUT', '/library/pub', { token: a, body: { shared: false } }); [t, c] = await tr('pub', 'hello'); if (c.length !== 1) return 'yopilgan kitob';
   },
+  async 'har til o‘z ko‘rsatmasi va o‘z keshi bilan; noma’lum til inglizcha; ro‘yxat saytdagi bilan bir xil'() {
+    const w = await world({ GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1); await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+    const ask = async (path, body, answer) => { net.calls = []; net.gemini = answer; const r = await w.call('POST', path, { token: a, body }); const c = net.calls.filter(x => x.url.includes(':generateContent')); return r.status === 200 ? c[0]?.body || 'kesh' : 'status ' + r.status };
+    const tr = lang => ask('/translate', { id: 'pub', list: ['bir xil matn'], lang }, [{ i: 0, t: 'x' }]), ex = lang => ask('/explain', { title: 'k', passage: 'parcha', lang }, { meaning: 'm', link: '', words: [] });
+    for (const [lang, t, e] of [[undefined, 'Ingliz tilidagi', 'inglizcha kitob'], ['ru', 'Rus tilidagi', 'rus tilidagi kitobni'], ['tr', 'Turk tilidagi', 'turk tilidagi kitobni'], ['ar', 'mumtoz arab', 'mumtoz arab']]) {
+      if (!(await tr(lang)).includes(t)) return 'tarjima ' + lang; if (!(await ex(lang)).includes(e)) return 'tushuntirish ' + lang; if (lang !== 'ar' && await tr(lang) !== 'kesh' || await ex(lang) !== 'kesh') return 'kesh ' + lang }
+    if (!(await ex('uz')).includes("o'zbekcha kitob o'qiyotgan")) return 'o‘zbekcha';
+    for (const x of ['constructor', 'xx']) if (await tr(x) !== 'kesh') return 'noma’lum til: ' + x;
+    const til = f => readFileSync(join(here, f), 'utf8').match(/^const TIL=.*$/m)[0]; if (til('worker.js') !== til('../src/index.html')) return 'TIL ro‘yxati farq qiladi';
+  },
   async 'arabcha: har so‘zga tahlil ulanadi; chala saqlangan tahlil qayta so‘raladi, to‘liqrog‘i qoladi, ikki urinishdan keyin to‘xtaydi'() {
     const cut = f => { const s = readFileSync(join(here, f), 'utf8'), a = s.indexOf('/*ARFIT*/'), b = s.indexOf('/*ARFIT-END*/'); return a < 0 || b < 0 ? '' : s.slice(a, b) };
     const blk = cut('worker.js'); if (!blk || blk !== cut('../src/index.html')) return 'ARFIT bo‘lagi ikki faylda har xil';
@@ -733,10 +785,86 @@ const tests = {
     [j, c] = await tr(); if (c.length || j.list[0] !== 'to‘liq') return 'to‘liq tahlil yana so‘raldi';
     const w2 = await world(), b = await w2.user(1); // model har safar chala bersa: birinchi + ikki qayta urinish, keyin bori qaytadi
     await w2.call('PUT', '/key', { token: b, body: { key: 'O'.repeat(39) } });
-    await add(w2, b, 'pub', epub(1)); await w2.call('PUT', '/library/pub', { token: b, body: { shared: true } });
+    await add(w2, b, 'pub', epub(1)); w2.db.prepare('UPDATE library SET hidden = 0 WHERE id = ?').run('pub');
     net.gemini = [{ i: 0, t: 'chala', p: [], w: MERGED }]; let n = 0;
     for (let k = 0; k < 5; k++) { net.calls = []; const r = await w2.call('POST', '/translate', { token: b, body: { id: 'pub', lang: 'ar', list: [T] } }); if (r.json.list?.[0] !== 'chala') return 'chala javob berilmadi'; n += net.calls.filter(x => x.url.includes(':generateContent')).length }
     if (n !== 3) return 'qayta urinishlar soni ' + n;
+  },
+  async 'zaxira modellar: Gemini tugasa navbat bilan ulanadi, belgilanadi, keyin Gemini javobi bilan almashadi; o‘z chegarasi tugaganga berilmaydi'() {
+    const OWN = 'O'.repeat(39), now = Date.now, reset = () => { net.alt = null; net.altCalls = []; net.cf = null; delete net.fail[OWN]; Date.now = now };
+    let skew = 0; Date.now = () => now() + skew; const later = () => { skew += 2 * 36e5 }; // band deb belgilangan modellar vaqt o'tib bo'shaydi
+    try {
+      const w = await world({ GROQ_KEY: 'gk', MISTRAL_KEY: 'mk', OPENROUTER_KEY: 'ok' }), a = await w.user(1), b = await w.user(2);
+      await w.call('PUT', '/key', { token: a, body: { key: OWN } });
+      await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+      const tr = async (t, text) => { net.calls = []; net.altCalls = []; const r = await w.call('POST', '/translate', { token: t, body: { id: 'pub', list: [text] } }); return r };
+      const gem = () => net.calls.filter(x => x.url.includes(':generateContent')).length, chat = () => net.altCalls.filter(x => x.url.endsWith('/chat/completions'));
+      net.fail[OWN] = 429; // Gemini limiti tugagan
+      net.alt = { 'api.groq.com': { models: ['whisper-large', 'openai/gpt-oss-120b'], reply: () => 429 },
+        'api.mistral.ai': { models: ['mistral-small-latest', 'mistral-large-latest'], reply: q => '```json\n{"r":[{"i":0,"t":"zaxira","p":[]}]}\n```' },
+        'openrouter.ai': { models: ['paid/model', 'qwen/qwen3:free'], reply: () => '{"r":[{"i":0,"t":"uchinchi"}]}' } };
+      let r = await tr(b, 'hello'), c = chat();
+      if (r.status !== 200 || r.json.list?.[0] !== 'zaxira' || r.json.alt?.[0] !== true) return 'zaxira javob ' + r.status + JSON.stringify(r.json);
+      if (c.length !== 2 || !c[0].url.includes('groq') || JSON.parse(c[0].body).model !== 'openai/gpt-oss-120b' || c[0].auth !== 'Bearer gk' || JSON.parse(c[1].body).model !== 'mistral-large-latest') return 'navbat ' + c.map(x => x.url + ' ' + JSON.parse(x.body).model);
+      if (!/"r"/.test(JSON.parse(c[1].body).messages[0].content) || JSON.parse(c[1].body).response_format?.type !== 'json_object') return 'JSON ko‘rsatmasi yo‘q';
+      r = await tr(b, 'hello'); if (r.json.list[0] !== 'zaxira' || r.json.alt[0] !== true || chat().length) return 'saqlangan zaxira javob qayta so‘raldi';
+      delete net.fail[OWN]; net.gemini = [{ i: 0, t: 'asl' }]; later();
+      r = await tr(a, 'hello'); // Gemini bo'shadi (ega so'radi): zaxira javob almashadi
+      if (r.json.list[0] !== 'asl' || r.json.alt[0] !== false || chat().length) return 'Gemini javobi bilan almashmadi ' + JSON.stringify(r.json);
+      r = await tr(b, 'hello'); if (r.json.list[0] !== 'asl' || gem()) return 'almashgan javob yana so‘raldi';
+      net.fail[OWN] = 429; later(); net.alt['api.mistral.ai'].reply = () => 503; // groq va mistral yiqilgan: openrouter, faqat bepul modeli
+      r = await tr(b, 'world'); c = chat();
+      if (r.json.list?.[0] !== 'uchinchi' || JSON.parse(c.at(-1).body).model !== 'qwen/qwen3:free') return 'openrouter ' + JSON.stringify(r.json) + c.map(x => JSON.parse(x.body).model);
+      w.db.prepare('INSERT OR REPLACE INTO usage (user, day, n) VALUES (?, ?, ?)').run('2#t', Math.floor(Date.now() / 86400e3), 150);
+      r = await tr(b, 'again'); if (r.status !== 429 || r.json.code !== 'cap' || chat().length) return 'chegarasi tugaganga zaxira berildi ' + r.status;
+      net.alt['openrouter.ai'].reply = () => 429; net.cf = (m, q) => /JSON/.test(q.messages[0].content) ? 'Mana javob: [{"i":0,"t":"cf"}]' : '';
+      r = await tr(a, 'last'); if (r.json?.list?.[0] !== 'cf' || r.json.alt[0] !== true) return 'Workers AI ' + r.status + JSON.stringify(r.json);
+      net.gemini = { meaning: 'x' }; net.cf = () => '{"r":{"meaning":"zaxira izoh","link":"","words":[]}}';
+      const ex = t => w.call('POST', '/explain', { token: t, body: { passage: 'p' } });
+      r = await ex(a); if (r.json?.meaning !== 'zaxira izoh' || r.json.alt !== 1) return 'zaxira izoh ' + r.status + JSON.stringify(r.json);
+      delete net.fail[OWN]; later(); net.gemini = { meaning: 'asl izoh', link: '', words: [] };
+      r = await ex(a); if (r.json?.meaning !== 'asl izoh' || r.json.alt) return 'izoh almashmadi';
+      const w3 = await world(), d = await w3.user(1); await w3.call('PUT', '/key', { token: d, body: { key: OWN } }); // zaxira sozlanmagan, Workers AI ham javob bermasa: eskidek xato
+      net.fail[OWN] = 429; net.alt = null; net.cf = null;
+      r = await w3.call('POST', '/translate', { token: d, body: { list: ['x'] } }); if (r.status !== 429) return 'zaxirasiz holat ' + r.status;
+    } finally { reset() }
+  },
+  async 'bosilgan bo‘lak (fast): Gemini 1,5 soniyada javob bermasa zaxira yonma-yon so‘raladi; Gemini’ning kechikkan javobi keshga yoziladi'() {
+    const OWN = 'O'.repeat(39);
+    try {
+      const w = await world({ GROQ_KEY: 'gk' }), a = await w.user(1);
+      await w.call('PUT', '/key', { token: a, body: { key: OWN } });
+      await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+      const tr = (text, fast) => { net.altCalls = []; return w.call('POST', '/translate', { token: a, body: { id: 'pub', list: [text], ...(fast ? { fast: 1 } : {}) } }) };
+      net.alt = { 'api.groq.com': { models: ['openai/gpt-oss-120b'], reply: () => '{"r":[{"i":0,"t":"tez"}]}' } };
+      net.gemini = [{ i: 0, t: 'asl' }];
+      let r = await tr('quick', true); if (r.json.list?.[0] !== 'asl' || net.altCalls.length) return 'Gemini tez javob berganda zaxira chaqirildi';
+      net.slow = 2600; let t0 = Date.now(); r = await tr('slow one', true); const ms = Date.now() - t0;
+      if (r.json.list?.[0] !== 'tez' || r.json.alt?.[0] !== true || ms > 2300) return 'zaxira yutmadi: ' + JSON.stringify(r.json) + ' ' + ms + ' ms';
+      await Promise.all(w.waits); net.slow = 0; net.calls = [];
+      r = await tr('slow one'); if (r.json.list[0] !== 'asl' || r.json.alt[0] !== false || net.calls.some(x => x.url.includes(':generateContent'))) return 'kechikkan Gemini javobi saqlanmadi ' + JSON.stringify(r.json);
+      net.slow = 2600; t0 = Date.now(); r = await tr('no hurry'); if (r.json.list[0] !== 'asl' || Date.now() - t0 < 2500 || net.altCalls.length) return 'fast so‘ralmaganda ham zaxira yonma-yon ketdi';
+    } finally { net.slow = 0; net.alt = null; net.altCalls = [] }
+  },
+  async 'izoh oqim bilan: bo‘laklar ketma-ket keladi, oxirida to‘liq javob saqlanadi; uzilgan model qayta boshlanadi; xato oqimda qaytadi'() {
+    const OWN = 'O'.repeat(39), w = await world(), a = await w.user(1), b = await w.user(2);
+    await w.call('PUT', '/key', { token: a, body: { key: OWN } });
+    const ex = async (t, passage) => { net.calls = []; const r = await w.call('POST', '/explain', { token: t, body: { passage, stream: 1 } }); await Promise.all(w.waits);
+      const ev = new TextDecoder().decode(r.buf).split('\n\n').filter(Boolean).map(x => JSON.parse(x.replace(/^data: /, ''))); return { r, ev, type: r.headers.get('content-type') || '' } };
+    try {
+      net.gemini = { meaning: 'Bu gap bilan muallif "sabr" haqida aytmoqchi.', link: 'oldingi', words: [{ en: 'a', uz: 'b' }] };
+      let x = await ex(a, 'birinchi'), d = x.ev.filter(e => e.d).map(e => e.d).join(''), done = x.ev.at(-1).done;
+      if (!/event-stream/.test(x.type) || x.ev.filter(e => e.d).length !== 3 || d !== JSON.stringify(net.gemini) || done?.meaning !== net.gemini.meaning) return 'oqim ' + x.type + ' ' + JSON.stringify(x.ev).slice(0, 300);
+      if (!x.r.headers.get('x-content-type-options')) return 'sarlavhalar yo‘q';
+      x = await ex(a, 'birinchi'); if (!/json/.test(x.type) || x.r.json?.meaning !== net.gemini.meaning || net.calls.length) return 'saqlangan izoh yana so‘raldi';
+      net.streamBad = 1; x = await ex(a, 'ikkinchi'); // model yarim yo'lda uzildi: reset; model band, zaxira ham yo'q: xato oqimda keladi
+      if (!x.ev.some(e => e.reset) || !x.ev.at(-1).err || x.ev.at(-1).status !== 429) return 'uzilgan oqim ' + JSON.stringify(x.ev).slice(0, 300);
+      net.streamEmpty = 1; const w5 = await world(), c5 = await w5.user(1); await w5.call('PUT', '/key', { token: c5, body: { key: OWN } }); // oqim bo'sh keldi (protokol mos emas): oddiy so'rov javob beradi
+      const r5 = await w5.call('POST', '/explain', { token: c5, body: { passage: 'x', stream: 1 } }); await Promise.all(w5.waits); net.streamEmpty = 0;
+      if (!new TextDecoder().decode(r5.buf).includes('"done"')) return 'bo‘sh oqimdan keyin oddiy so‘rov ishlamadi ' + new TextDecoder().decode(r5.buf).slice(0, 200);
+      w.db.prepare('INSERT OR REPLACE INTO usage (user, day, n) VALUES (?, ?, ?)').run('2#e', Math.floor(Date.now() / 86400e3), 30);
+      x = await ex(b, 'uchinchi'); if (x.ev.at(-1).code !== 'cap') return 'chegara xatosi oqimda kelmadi ' + JSON.stringify(x.ev);
+    } finally { net.streamBad = 0; net.streamEmpty = 0 }
   },
 };
 
