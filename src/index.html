@@ -209,6 +209,9 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
 .open .nm{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin-top:12px;font:600 16px/1.3 "Literata Variable",Georgia,serif;color:var(--ink)}.open .nm~span{margin-top:3px;font-size:14px}
 .prog{height:3px;border-radius:2px;background:var(--line);margin:10px 0 0;overflow:hidden}.prog i{display:block;height:100%;background:var(--green)}[data-theme=tun] .prog i{background:#ffdc55}.open .prog+span{margin-top:6px}
 .open .has{display:inline-block;color:var(--ink);font-weight:600}
+.pubw{position:absolute;inset:0 0 auto;aspect-ratio:2/3;z-index:2;pointer-events:none;display:flex;align-items:flex-end;padding:8px;transition:transform .18s}.open:hover~.pubw{transform:translateY(-4px)}
+.book:has(.ktag) .pubw{padding-bottom:31px}
+.pub{pointer-events:auto;flex:1;min-width:0;height:36px;border-radius:18px;background:#000000b8;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;font-size:14px;font-weight:600;display:flex;align-items:center;justify-content:center;gap:6px;white-space:nowrap;box-shadow:0 2px 8px #0005;transition:background .15s}.pub svg{width:16px;height:16px;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round}.pub:hover{background:var(--green)}.pub:disabled{opacity:.75;cursor:default}.touch .pub{height:40px;border-radius:20px}
 .more{position:absolute;top:6px;right:6px;z-index:2;width:36px;height:36px;border-radius:50%;background:#0009;display:grid;place-items:center}.more svg{width:20px;height:20px;fill:#fff}.more:hover{background:#000c}.touch .more{width:40px;height:40px}
 @media(hover:hover){.more{opacity:0}.book:hover .more,.more:focus-visible{opacity:1}}
 .menu{position:fixed;z-index:70;width:270px;max-height:calc(100vh - 20px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:6px;box-shadow:0 0 0 1px #00000014,0 14px 40px #0004}.menu button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:9px}.menu button:hover{background:var(--hover)}.menu p{margin:8px 14px 8px;font-size:15px;line-height:1.45}.menu .ok{font-weight:600}.menu .bad{color:#b3261e}[data-theme=tun] .menu .bad{color:#ff9a8d}
@@ -951,11 +954,14 @@ function popup(x,items){
   return x;
 }
 addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target)&&!menuEl.by.contains(e.target))menuOff()});addEventListener('scroll',menuOff,{passive:true});addEventListener('keydown',e=>{if(e.key==='Escape'&&menuEl){const b=menuEl.by;menuOff();b.focus()}});
+async function shareRun(b,on){ // hammaga ochadi (on=false) yoki yashiradi; bitta bosishda, tasdiqsiz: "Boshqalardan yashirish" bilan qaytariladi
+  menuOff();try{await call('PUT',libPath(b.id),{shared:!on});const o=await get('books',b.id);if(o){o.shared=!on;delete o.want;await put('books',o)}adm.books=null;say(on?'Kitob yashirildi: boshqa o‘quvchilarga ko‘rinmaydi.':'Kitob Kutubxonada hammaga ochildi. Yashirish: ⋯ → “Boshqalardan yashirish”.');libList=null;home()}catch(e){say(e.status?e.message:'Bajarilmadi. Internetni tekshiring.')}}
 function shareItem(b,on){ // sayt egasi o'z kitobini hammaga ochadi yoki faqat o'zida qoldiradi
-  const x=el('button','',on?'Boshqalardan yashirish':'Hammaga ochish');
-  const run=async()=>{menuOff();try{await call('PUT',libPath(b.id),{shared:!on});const o=await get('books',b.id);if(o){o.shared=!on;delete o.want;await put('books',o)}adm.books=null;say(on?'Kitob yashirildi: boshqa o‘quvchilarga ko‘rinmaydi.':'Kitob Kutubxonada hammaga ko‘rinadi.');libList=null;home()}catch(e){say(e.status?e.message:'Bajarilmadi. Internetni tekshiring.')}};
-  x.onclick=()=>{if(on)return run();const y=el('button','ok','Ha, tarqatish mumkin'),n=el('button','','Bekor qilish');y.onclick=run;n.onclick=menuOff;menuEl.replaceChildren(el('p','','Kitob Kutubxonada hammaga ko‘rinadi. Faqat mualliflik huquqi muddati tugagan yoki tarqatishga ruxsatingiz bor kitobni oching.'),el('p','','Davom etsangiz, uni tarqatishga haqqingiz borligini tasdiqlaysiz.'),y,n);y.focus()};
-  return x;
+  const x=el('button','',on?'Boshqalardan yashirish':'Hammaga ochish');x.onclick=()=>shareRun(b,on);return x;
+}
+function pubBtn(b){ // muqova pastidagi tugma: yopiq kitobni bitta bosishda hammaga ochadi
+  const w=el('div','pubw'),x=el('button','pub');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.7 3 2.7 15 0 18M12 3c-2.7 3-2.7 15 0 18"/></svg>';x.append('Hammaga ochish');x.setAttribute('aria-label',b.title+': hammaga ochish');
+  x.onclick=async e=>{e.stopPropagation();if(x.disabled)return;x.disabled=true;x.lastChild.textContent='Ochilmoqda…';await shareRun(b,false);if(x.isConnected){x.disabled=false;x.lastChild.textContent='Hammaga ochish'}};w.append(x);return w;
 }
 function wipeItem(b){const x=el('button','bad','Javonimdan o‘chirish');let sure=0;
   x.onclick=async()=>{if(!sure){sure=1; // nima bo‘lishi oldindan aytiladi
@@ -1190,7 +1196,7 @@ async function home(){
     const box=el('div','book'),o=el('button','open'),l=el('div','prog'),i=el('i');o.setAttribute('aria-label',b.title);i.style.width=(b.pct||0)+'%';l.append(i);
     o.append(coverOf(b),auto(el('b','nm',b.title)),auto(el('span','',b.author||'')),l,el('span','',b.pct?b.pct+'% o‘qildi':'Hali boshlanmagan'));o.onclick=()=>read(b.id);
     const why=cloud.token&&no[b.id];if(why)o.append(el('span','off','Faqat shu qurilmada'));
-    box.append(o,more(b.title,()=>[...(cloud.token&&cloud.user?.owner&&b.can&&!CAT_ID.test(b.id)?[shareItem(b,b.shared)]:[]),...(why?retryItem(b,why):[]),wipeItem(b)]));bahoMark(o,b.title,b.author);return box}));
+    const mine=cloud.token&&cloud.user?.owner&&b.can&&!CAT_ID.test(b.id);box.append(o,...(mine&&!b.shared&&!why?[pubBtn(b)]:[]),more(b.title,()=>[...(mine?[shareItem(b,b.shared)]:[]),...(why?retryItem(b,why):[]),wipeItem(b)]));bahoMark(o,b.title,b.author);return box}));
 }
 function askShare(title){ // sayt egasi: yangi kitob Kutubxonada hammaga ko'rinsinmi. Oyna shunchaki yopilsa, ko'rinmaydi
   return new Promise(done=>{const d=el('dialog');d.id='acc';d.setAttribute('aria-labelledby','shq');let v=0;
