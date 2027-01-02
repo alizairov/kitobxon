@@ -1174,10 +1174,24 @@ function offer(id,r){ // boshqa qurilmadagi joyga o'tishni so'raydi
   x.onclick=()=>{$('#msg').hidden=true;if(rec.id!==id||$('#reader').hidden)return;panel();if(rd.on)rdPause(true);show(r.n,{at:r.at})};
   say((d?d[0].toUpperCase()+d.slice(1):'Boshqa qurilmada')+' '+(r.where?iso(r.where)+', ':'')+r.pct+'% da to‘xtagansiz.',x);
 }
-function wire(i){i.onchange=()=>{addFile(i.files[0]);i.value=''}}
+// Bir nechta fayl birdan: hammasi javonga qo'shiladi, hech biri ochilmaydi va hammaga ko'rsatilmaydi (keyin bittalab ochish mumkin)
+async function addMany(fs){
+  fs=[...fs];if(fs.length<2)return addFile(fs[0]);
+  if(cloud.on&&!cloud.token)return;
+  const ok=fs.filter(f=>/\.epub$/i.test(f.name)||f.type==='application/epub+zip'),bad=[];let n=0,had=0;
+  if(!ok.length)return say('Bu EPUB emas. Nomi .epub bilan tugaydigan fayllarni tanlang.');
+  for(const[i,f]of ok.entries()){
+    say('Kitoblar qo‘shilmoqda: '+(i+1)+' / '+ok.length,null,3e5);
+    try{const id=f.name+'|'+f.size;if(await get('books',id)){had++;continue}
+      const b=await openEpub(f);hold(id);refused.delete(id);await keepBook(await newRec(id,b),f);n++}catch{bad.push(f.name)}
+  }
+  home();if(cloud.token)sync();
+  say(n+' ta kitob javonga qo‘shildi'+(had?', '+had+' tasi avvaldan bor edi':'')+(ok.length<fs.length?', '+(fs.length-ok.length)+' ta fayl EPUB emas':'')+(bad.length?'. Ochilmadi: '+bad.slice(0,5).join(', ')+(bad.length>5?' va yana '+(bad.length-5)+' ta':''):'')+'.',null,bad.length?3e4:12000);
+}
+function wire(i){i.multiple=true;i.onchange=()=>{addMany(i.files);i.value=''}}
 let dragT;
 addEventListener('dragover',e=>{if(![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();document.body.classList.add('drag');clearTimeout(dragT);dragT=setTimeout(()=>document.body.classList.remove('drag'),200)});
-addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();addFile(e.dataTransfer.files[0])});
+addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();addMany(e.dataTransfer.files)});
 
 /* ---------- O'zbekcha katalog: Vikimanba (wikisource.org) dagi o'zbekcha matnlar. Kitob id: "vikimanba:<nom>".
    Ro'yxat ham, kitob ham brauzerning o'zida yig'iladi: muallif sahifalaridan ro'yxat, tugma bosilganda matnlardan EPUB.
