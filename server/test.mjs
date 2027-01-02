@@ -558,6 +558,33 @@ const tests = {
     if (worst > 50) return 'bitta so‘rovda ' + worst + ' murojaat';
     if (w.db.prepare('SELECT COUNT(*) n FROM library').get().n || w.kv.size) return 'qoldi';
   },
+  /* ---------- Katalog: Project Gutenberg ---------- */
+  async 'gutenberg: egasi oladi; yo‘q bo‘lsa keyingi turi, katta bo‘lsa rasmsizi; xatolar'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), real = globalThis.fetch;
+    let seen = [], plan = {};
+    globalThis.fetch = async (url, o) => { url = String(url); const mirror = url.startsWith('https://gutenberg.pglaf.org/'); if (!mirror && !url.startsWith('https://www.gutenberg.org/')) return real(url, o);
+      const kind = url.replace(/^.*\/pg\d+/, ''); seen.push(kind); if (o.headers['user-agent'] !== 'Sarvaraq/1.0 (+https://sarvaraq.uz)') throw Error('ua');
+      const p = (mirror ? plan.mirror ?? 503 : plan[kind]) ?? 404; if (p === 'timeout') throw new DOMException('t', 'TimeoutError');
+      return typeof p === 'number' ? new Response('x', { status: p }) : new Response(p.body ?? p, { headers: p.length ? { 'content-length': String(p.length) } : {} }) };
+    const get = async (p, token = a, id = '11') => { plan = p; seen = []; return w.call('GET', '/admin/gutenberg/' + id, { token }) };
+    const big = 24 * 1024 * 1024 + 1;
+    try {
+      let r = await get({ '-images-3.epub': epub(1) });
+      if (r.status !== 200 || r.headers.get('content-type') !== 'application/epub+zip' || r.headers.get('cache-control') !== 'private, no-store' || r.buf.length !== 100 || seen.length !== 1) return 'ega ' + r.status;
+      r = await get({ '.epub': epub(2) }); if (r.status !== 200 || seen.join() !== '-images-3.epub,-images.epub,.epub') return 'zaxira ' + seen;
+      r = await get({ '-images-3.epub': { body: epub(1), length: big }, '.epub': epub(3) }); if (r.status !== 200 || r.buf[10] !== 3 || seen.join() !== '-images-3.epub,.epub') return 'katta (sarlavha) ' + seen;
+      r = await get({ '-images-3.epub': { body: epub(1, big) }, '.epub': epub(3) }); if (r.status !== 200 || r.buf[10] !== 3) return 'katta (hajm) ' + r.status;
+      r = await get({ '-images-3.epub': epub(1, big), '.epub': epub(1, big) }); if (r.status !== 413) return 'ikkalasi katta ' + r.status;
+      r = await get({}); if (r.status !== 404 || r.json.error !== 'Bu kitobning EPUB fayli yo‘q') return '404: ' + r.status;
+      for (const p of [403, 429, 503, 'timeout', new TextEncoder().encode('<html>')]) { r = await get({ '-images-3.epub': p }); if (r.status !== 502 || !r.json.error.startsWith('Project Gutenberg')) return '502: ' + p + ' ' + r.status }
+      r = await get({ '-images-3.epub': 403, mirror: epub(7) }); if (r.status !== 200 || r.buf[10] !== 7) return 'nusxa server ' + r.status;
+      r = await get({ '-images-3.epub': epub(1, 9 * 1024 * 1024), '.epub': epub(3) }); if (r.status !== 200 || r.buf[10] !== 3) return 'og‘ir rasmli';
+      if ((await get({}, b)).status !== 403 || seen.length) return '403';
+      if ((await get({}, '')).status !== 401 || seen.length) return '401';
+      for (const id of ['0', '012', 'abc', '12345678', '1.5']) if ((await get({}, a, id)).status !== 400 || seen.length) return '400: ' + id;
+      let last; for (let i = 0; i < 31; i++) last = await get({ '-images-3.epub': epub(1) }); if (last.status !== 429) return 'chegara ' + last.status;
+    } finally { globalThis.fetch = real }
+  },
   /* ---------- 8. Tarjima keshi ---------- */
   async 'tarjima keshi faqat umumiy kutubxonadagi kitob uchun'() {
     const w = await world({ GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1); await add(w, a, 'pub', epub(1)); await add(w, a, 'priv', epub(2));

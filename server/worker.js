@@ -632,8 +632,40 @@ async function adminStats(req, env) {
     rows: Object.fromEntries(Object.entries(last.results[0]).map(([k, v]) => [k, v || 0])), db: last.meta?.size_after || null, voice: { n: voice.n, size: voice.size, max: VOICE_SIZE } };
   statsMemo.set(env.DB, x); return x;
 }
+/* Katalog: Project Gutenberg'dan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat egasi bosganda, oldindan hech narsa yuklanmaydi */
+async function capped(r, max) { // javob tanasi chegara bilan o'qiladi; katta bo'lsa null
+  if (Number(r.headers.get('content-length')) > max) { r.body?.cancel().catch(() => {}); return null }
+  const rd = r.body.getReader(), parts = []; let n = 0;
+  for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.byteLength; if (n > max) { rd.cancel().catch(() => {}); return null } parts.push(value) }
+  return new Blob(parts).arrayBuffer();
+}
+async function gutenberg(me, id) {
+  if (!/^[1-9]\d{0,6}$/.test(id || '')) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
+  if (many('gutenberg:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
+  const down = () => new Bad(502, 'Project Gutenberg hozir javob bermadi. Birozdan keyin urinib ko‘ring');
+  const kinds = [['-images-3.epub', 8 * MB], ['-images.epub', 8 * MB], ['.epub', MAX_FILE]]; // rasmli nashr og'ir bo'lsa (ba'zan 25 MB), yengil, rasmsizi olinadi
+  for (const host of ['https://www.gutenberg.org', 'https://gutenberg.pglaf.org']) { // ikkinchisi: loyihaning dasturlar uchun ochiq nusxasi, asosiysi javob bermasa
+    let big = false, broken = false;
+    for (let i = 0; i < kinds.length; i++) {
+      let r, body;
+      try {
+        r = await fetch(`${host}/cache/epub/${id}/pg${id}${kinds[i][0]}`, { headers: { 'user-agent': 'Sarvaraq/1.0 (+https://sarvaraq.uz)' }, signal: AbortSignal.timeout(30000), cf: { cacheTtlByStatus: { '200-299': 604800, '300-599': 0 }, cacheEverything: true } });
+        if (r.ok) body = await capped(r, kinds[i][1]); else r.body?.cancel().catch(() => {});
+      } catch (e) { console.log('gutenberg', host, String(e).slice(0, 100)); broken = true; break }
+      if (r.status === 404) continue;
+      if (!r.ok) { console.log('gutenberg', host, r.status); broken = true; break }
+      if (!body) { big = true; if (i === 0) i = 1; continue } // keyingi rasmlisi ham og'ir: rasmsiziga o'tiladi
+      const h = new Uint8Array(body, 0, Math.min(4, body.byteLength));
+      if (h[0] !== 0x50 || h[1] !== 0x4b || h[2] !== 3 || h[3] !== 4) { broken = true; break }
+      return new Response(body, { headers: { 'content-type': 'application/epub+zip', 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
+    }
+    if (!broken) throw big ? new Bad(413, 'Kitob juda katta') : new Bad(404, 'Bu kitobning EPUB fayli yo‘q');
+  }
+  throw down();
+}
 async function admin(req, env, me, what, id, part) {
   if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
+  if (what === 'gutenberg' && req.method === 'GET' && !part) return gutenberg(me, id);
   if (what === 'books') return adminBooks(req, env, me, id, part);
   if (what === 'users' && !id) return adminUsers(req, env);
   if (what === 'stats' && !id) return adminStats(req, env);
