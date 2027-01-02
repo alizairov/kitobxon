@@ -32,7 +32,7 @@ globalThis.fetch = async (url, opt = {}) => {
 async function world(extra = {}) {
   const worker = (await import(tmp + '?' + Math.random())).default; // har sinovga toza xotira
   const db = new DatabaseSync(':memory:'); db.exec(schema);
-  const log = [], kv = new Map(), kvPuts = [], hooks = {};
+  const log = [], kv = new Map(), kvPuts = [], hooks = {}, r2 = new Map(), r2obj = o => o && { size: o.v.byteLength, customMetadata: o.m || {}, body: new Response(o.v).body, arrayBuffer: async () => o.v.slice(0) };
   const stmt = (sql, args = []) => ({
     sql, bind: (...a) => stmt(sql, a),
     async first() { log.push(sql); await hooks.before?.(sql); return db.prepare(sql).get(...args) ?? null },
@@ -48,7 +48,13 @@ async function world(extra = {}) {
       getWithMetadata: async (k, type) => ({ value: await read(kv.get(k)?.v, type), metadata: kv.get(k)?.m ?? null }),
       put: async (k, v, o) => { if (hooks.kvFail) throw Error('KV put() limit exceeded for the day'); kvPuts.push(k); kv.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v).buffer : v.slice(0), m: o?.metadata }) },
       delete: async k => void kv.delete(k),
+      list: async () => ({ keys: [...kv.keys()].sort().map(name => ({ name })), list_complete: true }),
     },
+    ...(extra.BUCKET ? { BUCKET: { // R2 ning soxta nusxasi
+      get: async k => r2obj(r2.get(k)) || null, head: async k => { const o = r2obj(r2.get(k)); o?.body.cancel(); return o || null },
+      put: async (k, v, o) => { if (hooks.r2Fail) throw Error('r2'); const x = { v: v.buffer ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : v.slice(0), m: o?.customMetadata }; r2.set(k, x); return { size: x.v.byteLength } },
+      delete: async k => void r2.delete(k),
+    } } : {}),
     AI: { run: async () => ({ audio: Buffer.alloc(400).toString('base64') }) },
   };
   const waits = [], ctx = { waitUntil: p => waits.push(p) };
@@ -72,7 +78,7 @@ async function world(extra = {}) {
     db.prepare('UPDATE users SET created = ? WHERE id = ?').run(t++, String(id));
     return c.json.token;
   };
-  return { env, db, kv, kvPuts, log, hooks, call, user, waits };
+  return { env, db, kv, r2, kvPuts, log, hooks, call, user, waits, cron: () => worker.scheduled({}, env, ctx) };
 }
 import { createHash as hashOf } from 'node:crypto';
 const hook = w => ({ 'x-telegram-bot-api-secret-token': hashOf('sha256').update('kitobxon-hook:' + w.env.BOT_TOKEN).digest('hex') });
@@ -641,6 +647,48 @@ const tests = {
       await set(a, false); if ((await get(b)).status !== 403 || (await me(b)).cat) return 'yopilmadi';
     } finally { globalThis.fetch = real }
   },
+  /* ---------- R2 ombori ---------- */
+  async 'R2 ulangan: fayl va muqova R2 ga yoziladi, o‘qiladi, o‘chadi; chegara kattaroq'() {
+    const w = await world({ BUCKET: true, GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1), b = await w.user(2), id = 'r.epub|100';
+    if ((await add(w, b, id, epub(4))).status !== 200) return 'yuklanmadi';
+    if ((await w.call('PUT', `/books/${P(id)}/cover`, { token: b, raw: new Uint8Array(50), headers: { 'content-type': 'image/png' } })).status !== 200) return 'muqova';
+    const old = () => [...w.kv.keys()].filter(k => k !== 'r2:moved').length; // KV da faqat ko‘chirish belgisi
+    if (w.r2.size !== 2 || old()) return 'joyi: r2 ' + w.r2.size + ', kv ' + w.kv.size;
+    const f = await w.call('GET', `/books/${P(id)}/file`, { token: b }), c = await w.call('GET', `/books/${P(id)}/cover`, { token: b });
+    if (f.status !== 200 || f.buf[10] !== 4 || f.buf.length !== 100) return 'fayl o‘qilmadi';
+    if (c.status !== 200 || c.headers.get('content-type') !== 'image/png' || c.buf.length !== 50) return 'muqova turi: ' + c.headers.get('content-type');
+    if ((await w.call('GET', '/admin/stats', { token: a })).json.library.max !== 8.5 * 1024 ** 3) return 'chegara';
+    if ((await w.call('POST', '/voice', { token: a, body: { text: 'brand new' } })).status !== 200) return 'ovoz'; await Promise.all(w.waits);
+    if (![...w.r2.keys()].some(k => k.startsWith('gv:')) || old()) return 'ovoz R2 da emas';
+    if ((await w.call('DELETE', '/books/' + P(id), { token: b })).status !== 200) return 'o‘chmadi'; await Promise.all(w.waits);
+    if ([...w.r2.keys()].some(k => !k.startsWith('gv:'))) return 'R2 da qoldi: ' + [...w.r2.keys()];
+  },
+  async 'KV dagi eski fayllar: o‘qiladi, cron R2 ga ko‘chiradi, tts keshi joyida, keyin KV so‘ralmaydi'() {
+    const w = await world({ BUCKET: true, NO_AUTO_MOVE: 1 }), a = await w.user(1), ids = [...Array(10)].map((_, i) => 'k' + i);
+    for (const [i, id] of ids.entries()) await add(w, a, id, epub(i));
+    await w.call('PUT', '/books/k0/cover', { token: a, raw: new Uint8Array(50), headers: { 'content-type': 'image/jpeg' } });
+    for (const [k, v] of w.r2) w.kv.set(k, v); w.r2.clear(); w.kv.set('tts:x', { v: new ArrayBuffer(5) }); // ko‘chirishdan oldingi holat
+    let r = await w.call('GET', '/books/k3/file', { token: a }); if (r.status !== 200 || r.buf[10] !== 3) return 'eski fayl o‘qilmadi';
+    if (w.r2.size !== 1) return 'o‘qilganda ko‘chmadi';
+    w.hooks.r2Fail = true; await w.cron(); w.hooks.r2Fail = false; if (w.kv.size !== 12 || w.kv.has('r2:moved')) return 'R2 yozmasa ham KV dan o‘chdi';
+    await w.cron(); if (w.kv.size !== 12 - 8 || w.kv.has('r2:moved')) return 'birinchi bo‘lak: ' + w.kv.size;
+    await w.cron(); if (w.kv.size !== 2 || !w.kv.has('tts:x') || !w.kv.has('r2:moved') || w.r2.size !== 11) return 'tugamadi: kv ' + [...w.kv.keys()] + ', r2 ' + w.r2.size;
+    for (const [i, id] of ids.entries()) { r = await w.call('GET', `/books/${id}/file`, { token: a }); if (r.status !== 200 || r.buf[10] !== i) return 'ko‘chgandan keyin ' + id }
+    r = await w.call('GET', '/books/k0/cover', { token: a }); if (r.headers.get('content-type') !== 'image/jpeg') return 'muqova turi yo‘qoldi';
+    const get = w.env.FILES.getWithMetadata; let asked = 0; w.env.FILES.getWithMetadata = (...x) => { asked++; return get(...x) };
+    w.r2.delete([...w.r2.keys()][0]); for (const id of ids) await w.call('GET', `/books/${id}/file`, { token: a }); if (asked) return 'ko‘chgandan keyin ham KV so‘raldi';
+    if (await w.cron(), w.kv.size !== 2) return 'qayta ishga tushganda o‘zgardi';
+  },
+  async 'ko‘chirishni oddiy so‘rovlar ham suradi; holat bosh manzilda ko‘rinadi'() {
+    const w = await world({ BUCKET: true, NO_AUTO_MOVE: 1 }), a = await w.user(1);
+    for (let i = 0; i < 4; i++) await add(w, a, 'm' + i, epub(i));
+    for (const [k, v] of w.r2) w.kv.set(k, v); w.r2.clear(); delete w.env.NO_AUTO_MOVE;
+    let r = await w.call('GET', '/'); await Promise.all(w.waits); if (r.json.files !== 'r2+kv' || w.r2.size !== 3 || w.kv.size !== 1) return 'birinchi so‘rov: ' + w.r2.size;
+    await w.call('GET', '/'); await Promise.all(w.waits); if (w.r2.size !== 3) return 'tez-tez ishga tushdi';
+    w.env.NO_AUTO_MOVE = 1; await w.cron(); r = await w.call('GET', '/'); if (r.json.files !== 'r2' || w.r2.size !== 4 || !w.kv.has('r2:moved')) return 'tugamadi';
+    if (w.db.prepare("SELECT COUNT(*) n FROM keylog WHERE user = 'r2'").get().n !== 2) return 'hisobot yozilmadi';
+    if ((await (await world()).call('GET', '/')).json.files !== 'kv') return 'R2 siz holat';
+  },
   /* ---------- 8. Tarjima keshi ---------- */
   async 'tarjima keshi faqat umumiy kutubxonadagi kitob uchun'() {
     const w = await world({ GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1); await add(w, a, 'pub', epub(1)); await add(w, a, 'priv', epub(2));
@@ -662,10 +710,43 @@ const tests = {
     const ask = async (path, body, answer) => { net.calls = []; net.gemini = answer; const r = await w.call('POST', path, { token: a, body }); const c = net.calls.filter(x => x.url.includes(':generateContent')); return r.status === 200 ? c[0]?.body || 'kesh' : 'status ' + r.status };
     const tr = lang => ask('/translate', { id: 'pub', list: ['bir xil matn'], lang }, [{ i: 0, t: 'x' }]), ex = lang => ask('/explain', { title: 'k', passage: 'parcha', lang }, { meaning: 'm', link: '', words: [] });
     for (const [lang, t, e] of [[undefined, 'Ingliz tilidagi', 'inglizcha kitob'], ['ru', 'Rus tilidagi', 'rus tilidagi kitobni'], ['tr', 'Turk tilidagi', 'turk tilidagi kitobni'], ['ar', 'mumtoz arab', 'mumtoz arab']]) {
-      if (!(await tr(lang)).includes(t)) return 'tarjima ' + lang; if (!(await ex(lang)).includes(e)) return 'tushuntirish ' + lang; if (await tr(lang) !== 'kesh' || await ex(lang) !== 'kesh') return 'kesh ' + lang }
+      if (!(await tr(lang)).includes(t)) return 'tarjima ' + lang; if (!(await ex(lang)).includes(e)) return 'tushuntirish ' + lang; if (lang !== 'ar' && await tr(lang) !== 'kesh' || await ex(lang) !== 'kesh') return 'kesh ' + lang }
     if (!(await ex('uz')).includes("o'zbekcha kitob o'qiyotgan")) return 'o‘zbekcha';
     for (const x of ['constructor', 'xx']) if (await tr(x) !== 'kesh') return 'noma’lum til: ' + x;
     const til = f => readFileSync(join(here, f), 'utf8').match(/^const TIL=.*$/m)[0]; if (til('worker.js') !== til('../src/index.html')) return 'TIL ro‘yxati farq qiladi';
+  },
+  async 'arabcha: har so‘zga tahlil ulanadi; chala saqlangan tahlil qayta so‘raladi, to‘liqrog‘i qoladi, ikki urinishdan keyin to‘xtaydi'() {
+    const cut = f => { const s = readFileSync(join(here, f), 'utf8'), a = s.indexOf('/*ARFIT*/'), b = s.indexOf('/*ARFIT-END*/'); return a < 0 || b < 0 ? '' : s.slice(a, b) };
+    const blk = cut('worker.js'); if (!blk || blk !== cut('../src/index.html')) return 'ARFIT bo‘lagi ikki faylda har xil';
+    const { arFit, arFull, arWords } = new Function(blk + ';return {arFit,arFull,arWords}')();
+    const T = 'بل ينبغي أن يدلَّ بتلك الأسماء الكثيرة على جوهر واحد ووجود واحد غير منقسم أصلًا.';
+    const one = v => ({ v, u: 'ma’no', g: 'e’rob' }), V = ['بَلْ', 'يَنْبَغِي', 'أَنْ', 'يُدَلَّ', 'بِتِلْكَ', 'الْأَسْمَاءِ', 'الْكَثِيرَةِ', 'عَلَى', 'جَوْهَرٍ', 'وَاحِدٍ', 'وَوُجُودٍ', 'وَاحِدٍ', 'غَيْرِ', 'مُنْقَسِمٍ', 'أَصْلًا'];
+    const FULL = V.map(one), MERGED = [...V.slice(0, 2).map(one), one('أَنْ يُدَلَّ'), ...V.slice(4).map(one)], POOR = V.slice(0, 5).map(one);
+    if (arWords(T).length !== 15) return 'so‘zlar soni ' + arWords(T).length;
+    if (!arFull(T, FULL) || arFit(arWords(T), FULL)[3]?.v !== 'يُدَلَّ') return 'to‘liq tahlil ulanmadi';
+    const m = arFit(arWords(T), MERGED); // birlashtirilgan element: ikkala so'z harakatini oladi, ma'no oxirgisida; bo'lak chala sanaladi
+    if (m[2]?.v !== 'أَنْ' || m[3]?.v !== 'يُدَلَّ' || !m[3].u || m[2].u || arFull(T, MERGED) || m.some(x => !x)) return 'birlashtirilgan element ' + JSON.stringify(m.slice(2, 4));
+    if (arFit(['الى', 'مدينة'], [one('إِلَى'), one('مَدِينَةٍ')]).some(x => !x?.u)) return 'hamza farqi tahlilni yo‘qotdi';
+    if (arFull(T, undefined) || arFit(arWords(T), [{ v: 5 }, null, one('غَيْرِ')]).filter(Boolean).length !== 1) return 'buzuq ro‘yxat';
+    const w = await world(), a = await w.user(1);
+    await w.call('PUT', '/key', { token: a, body: { key: 'O'.repeat(39) } });
+    await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+    const tr = async () => { net.calls = []; const r = await w.call('POST', '/translate', { token: a, body: { id: 'pub', lang: 'ar', list: [T] } }); return [r.json, net.calls.filter(x => x.url.includes(':generateContent'))] };
+    net.gemini = [{ i: 0, t: 'birinchi', p: [], w: MERGED }]; let [j, c] = await tr();
+    if (c.length !== 1 || j.words?.[0]?.length !== 14) return 'birinchi so‘rov';
+    const sent = JSON.parse(JSON.parse(c[0].body).contents[0].parts[0].text.split('\n').slice(1).join('\n'));
+    if (sent[0].s?.length !== 15 || sent[0].s[3] !== 'يدلَّ') return 'modelga so‘zlar ro‘yxati yuborilmadi';
+    net.gemini = [{ i: 0, t: 'yomonroq', p: [], w: POOR }]; [j, c] = await tr(); // qayta so'raldi, lekin yomonroq keldi: eskisi qoladi
+    if (c.length !== 1 || j.list[0] !== 'birinchi' || j.words[0].length !== 14) return 'yomonroq javob eskisini bosib ketdi';
+    net.gemini = [{ i: 0, t: 'to‘liq', p: [], w: FULL }]; [j, c] = await tr();
+    if (c.length !== 1 || j.list[0] !== 'to‘liq' || !arFull(T, j.words[0])) return 'to‘liq javob saqlanmadi';
+    [j, c] = await tr(); if (c.length || j.list[0] !== 'to‘liq') return 'to‘liq tahlil yana so‘raldi';
+    const w2 = await world(), b = await w2.user(1); // model har safar chala bersa: birinchi + ikki qayta urinish, keyin bori qaytadi
+    await w2.call('PUT', '/key', { token: b, body: { key: 'O'.repeat(39) } });
+    await add(w2, b, 'pub', epub(1)); await w2.call('PUT', '/library/pub', { token: b, body: { shared: true } });
+    net.gemini = [{ i: 0, t: 'chala', p: [], w: MERGED }]; let n = 0;
+    for (let k = 0; k < 5; k++) { net.calls = []; const r = await w2.call('POST', '/translate', { token: b, body: { id: 'pub', lang: 'ar', list: [T] } }); if (r.json.list?.[0] !== 'chala') return 'chala javob berilmadi'; n += net.calls.filter(x => x.url.includes(':generateContent')).length }
+    if (n !== 3) return 'qayta urinishlar soni ' + n;
   },
 };
 

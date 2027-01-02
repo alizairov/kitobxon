@@ -32,4 +32,5 @@ npm run build
 
 - `BOT_TOKEN` (Secret): BotFather dagi bot tokeni, faqat Cloudflare panelida turadi. `wrangler.jsonc` dagi `BOT_ID` shu bot raqamiga mos bo‘lishi kerak.
 - `GEMINI_KEY` (ixtiyoriy Secret): egasi saytda kalit kiritmagan bo‘lsa ishlatiladigan zaxira kalit (egasi va o‘z kaliti yo‘q o‘quvchilar uchun).
+- Fayllar ombori: kitob, muqova va Gemini ovozi Cloudflare R2 da (`kitobxon` ombori, `BUCKET`; bepul 10 GB, sayt 9 GB dan oshirmaydi). Avvalgi KV dagi fayllar har 5 daqiqada ishlaydigan ko‘chirish bilan R2 ga o‘tadi, tugagach KV da faqat vaqtinchalik ovoz keshi qoladi. `BUCKET` bo‘lmasa, eskidek KV ishlaydi (chegara 520 MB).
 - Jadvallar: `server/schema.sql`.

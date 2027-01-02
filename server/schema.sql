@@ -15,3 +15,5 @@ CREATE TABLE IF NOT EXISTS daily (day INTEGER NOT NULL, user TEXT NOT NULL, PRIM
 -- mavjud bazada avval: ALTER TABLE users ADD COLUMN seen INTEGER; ALTER TABLE users ADD COLUMN kat INTEGER; (kat: 0 bo'lsa katalog shu odamga yopiq, qolganida ochiq)
 CREATE INDEX IF NOT EXISTS users_seen ON users (seen);
 -- mavjud baza uchun: ALTER TABLE books ADD COLUMN dev TEXT DEFAULT '';
+-- kichik holat yozuvlari (masalan, KV dan R2 ga ko'chirish qayergacha kelgani)
+CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
