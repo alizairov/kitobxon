@@ -10,10 +10,12 @@ WD, WP = 'https://www.wikidata.org/w/api.php', 'https://%s.wikipedia.org/w/api.p
 COMMONS, MUL = 'https://commons.wikimedia.org/w/api.php', 'https://wikisource.org/w/api.php'
 UP, SIZE, CHUNK = 'https://upload.wikimedia.org/wikipedia/', 330, 200
 F = os.path.join(ROOT, 'catalog', 'muallif.json')
-BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|grave|могил|tomb|مقبرة|ضريح|قبر|توقيع|stamp|марка', re.I)
+BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|grave|могил|tomb|مقبرة|ضريح|قبر|توقيع', re.I)
 # yozuvchi, shoir, romannavis, dramaturg, faylasuf, tarixchi, jurnalist, tarjimon, bolalar yozuvchisi, esseist, ssenariynavis, olim, ilohiyotshunos, ulamo, faqih, muhaddis, mutafakkir, tanqidchi
 JOBS = {'Q36180','Q49757','Q6625963','Q214917','Q4964182','Q201788','Q1930187','Q333634','Q4853732','Q11774202','Q28389','Q901','Q1234713','Q125482','Q2478141','Q1999841','Q15980158','Q4263842'}
 WORDS = re.compile(r'писател|поэт|драматург|философ|историк|учён|учен|критик|публицист|переводчик|сказочник|романист|богослов|прозаик|writer|poet|author|historian|philosopher|scholar|theologian|jurist|شاعر|كاتب|أديب|مؤرخ|فيلسوف|عالم|فقيه|محدث|مفسر|إمام|yozuvchi|shoir|adib|olim', re.I)
+def upload(u):  # kichik rasmlar endi thumb.wikimedia.org dan ham beriladi; o'sha yo'l upload.wikimedia.org da ham ochiladi (sayt CSP'si shuni biladi)
+    return u.split('?')[0].replace('https://thumb.wikimedia.org/', 'https://upload.wikimedia.org/')
 def call(api, params):
     time.sleep(1)
     return V.get(api, urllib.parse.urlencode({**params, 'format': 'json', 'formatversion': 2}).encode())
@@ -65,7 +67,7 @@ def thumbs(files):
         except Exception as e: print('XATO commons', part[0], str(e)[:120], flush=True); continue
         back = {x['to']: x['from'] for x in q.get('normalized', [])}
         for p in q.get('pages', []):
-            u = (p.get('imageinfo') or [{}])[0].get('thumburl', '').split('?')[0]
+            u = upload((p.get('imageinfo') or [{}])[0].get('thumburl', ''))
             if u.startswith(UP): out[back.get(p['title'], p['title'])[5:]] = u[len(UP):]
     return out
 def resolve(names, wikis, lang, years, known=None):
