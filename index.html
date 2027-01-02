@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-Hj0hoBWaNLeqktsErCl8X/9xiAFUOxoxH3PRCE6KBlM='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-/U+AympWIpZPoK0DW8x60OKfcWdljPiGuK5eZVfazQ4='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -1180,7 +1180,7 @@ async function syncRun(){
     if(l&&r.cover&&(r.cover>1?l.cv!==r.cover:!l.cover))try{ // muqova almashtirilgan yoki keyin kelgan
       const c=await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).then(pack);on();const o=rec?.id===r.id?rec:await get('books',r.id);if(o){Object.assign(o,{cover:c,art:!!r.art,cv:r.cover});await put('books',o);changed=true}}catch{on()}
     if(l?.want!=null&&r.file){ // yuklash paytidagi tanlov (askShare): fayl serverga yetgach bajariladi, uzilsa keyingi safar qayta uriniladi
-      let ok=true;adm.books=null;changed=true;if(r.can&&!!r.shared!==!!l.want)try{await call('PUT',libPath(r.id),{shared:!!l.want});r.shared=l.want;libList=null;if(l.want)say('Kitob Kutubxonada hammaga ko‘rinadi.')}catch(e){ok=!!e.status&&e.status<500&&e.status!==429&&e.status!==401;if(ok)say(e.message)}
+      let ok=true;adm.books=null;changed=true;if(r.can&&!!r.shared!==!!l.want)try{await call('PUT',libPath(r.id),{shared:!!l.want,lang:r.lang});r.shared=l.want;libList=null;if(l.want)say('Kitob Kutubxonada hammaga ko‘rinadi.')}catch(e){ok=!!e.status&&e.status<500&&e.status!==429&&e.status!==401;if(ok)say(e.message)}
       on();if(ok){const o=rec?.id===r.id?rec:await get('books',r.id);on();if(o){delete o.want;await put('books',o)}}}
     if(l&&(!!l.can!==!!r.can||!!l.shared!==!!r.shared)){const o=rec?.id===r.id?rec:await get('books',r.id);on();if(o){o.can=!!r.can;o.shared=!!r.shared;await put('books',o);changed=true}}
     if(l&&l.last>r.last){on();await call('PUT',bookPath(r.id,'/pos'),posOf(l)).catch(()=>{})}
@@ -1229,7 +1229,7 @@ function popup(x,items){
 }
 addEventListener('pointerdown',e=>{if(menuEl&&!menuEl.contains(e.target)&&!menuEl.by.contains(e.target))menuOff()});addEventListener('scroll',menuOff,{passive:true});addEventListener('keydown',e=>{if(e.key==='Escape'&&menuEl){const b=menuEl.by;menuOff();b.focus()}});
 async function shareRun(b,on){ // hammaga ochadi (on=false) yoki yashiradi; bitta bosishda, tasdiqsiz: "Boshqalardan yashirish" bilan qaytariladi
-  menuOff();try{await call('PUT',libPath(b.id),{shared:!on});const o=await get('books',b.id);if(o){o.shared=!on;delete o.want;await put('books',o)}adm.books=null;say(on?'Kitob yashirildi: boshqa o‘quvchilarga ko‘rinmaydi.':'Kitob Kutubxonada hammaga ochildi. Yashirish: ⋯ → “Boshqalardan yashirish”.');libList=null;home()}catch(e){say(e.status?e.message:'Bajarilmadi. Internetni tekshiring.')}}
+  menuOff();try{await call('PUT',libPath(b.id),{shared:!on,lang:b.lang});const o=await get('books',b.id);if(o){o.shared=!on;delete o.want;await put('books',o)}adm.books=null;say(on?'Kitob yashirildi: boshqa o‘quvchilarga ko‘rinmaydi.':'Kitob Kutubxonada hammaga ochildi. Yashirish: ⋯ → “Boshqalardan yashirish”.');libList=null;home()}catch(e){say(e.status?e.message:'Bajarilmadi. Internetni tekshiring.')}}
 function shareItem(b,on){ // sayt egasi o'z kitobini hammaga ochadi yoki faqat o'zida qoldiradi
   const x=el('button','',on?'Boshqalardan yashirish':'Hammaga ochish');x.onclick=()=>shareRun(b,on);return x;
 }
@@ -1328,7 +1328,7 @@ async function ownSet(b,on){
 function showSwitch(b){ // o'z kitobi boshqalarga Kutubxonada ko'rinadimi
   const x=el('button','sw'),on=b.state==='shared';x.setAttribute('role','switch');x.setAttribute('aria-checked',on);x.setAttribute('aria-label',(b.title||'nomsiz')+': hammaga ochiq');x.title='Hammaga ochiq';x.append(el('i'));
   x.onclick=async()=>{x.disabled=true;x.setAttribute('aria-checked',!on);
-    try{await call('PUT',libPath(b.id),{shared:!on});const o=rec?.id===b.id?rec:await get('books',b.id).catch(()=>null);if(o){o.shared=!on;delete o.want;await put('books',o).catch(()=>{})}
+    try{await call('PUT',libPath(b.id),{shared:!on,lang:b.lang||(rec?.id===b.id?rec.lang:undefined)});const o=rec?.id===b.id?rec:await get('books',b.id).catch(()=>null);if(o){o.shared=!on;delete o.want;await put('books',o).catch(()=>{})}
       libList=null;say(on?'Kitob endi boshqalarga ko‘rinmaydi.':'Kitob Kutubxonada hammaga ko‘rinadi.');await ownLoad()}
     catch(e){x.disabled=false;x.setAttribute('aria-checked',on);say(e.uz?e.message:'Bajarilmadi. Internetni tekshiring.')}};
   return x;
@@ -1976,7 +1976,7 @@ function titleLang(t){
   const w=t.toLowerCase().match(/\p{L}+/gu)||[];if(w.some(x=>/^(the|and|of|to|in|is|for|with|his|her|my)$/.test(x)))return'en';
   return w.some(x=>/^(va|bir|bilan|uchun|haqida|qissasi|hikoyalar|hikoyalari|ertaklar|ertaklari|kitobi|dunyoning|ikki|yulduzli|kecha|kunduz)$|^\p{L}{3,}(lari|dagi|larning)$/u.test(x))?'uz':'en';
 }
-const libLang=b=>{const l=kat.tl?.get(b.id);return l?l==='ar'||l==='uz'||l==='ru'?l:'en':titleLang(b.title)}, libHere=()=>(libList||[]).filter(b=>libLang(b)===kat.lang);
+const libLang=b=>{const l=b.lang||kat.tl?.get(b.id);return l?l==='ar'||l==='uz'||l==='ru'?l:'en':titleLang(b.title)}, libHere=()=>(libList||[]).filter(b=>libLang(b)===kat.lang);
 const libAu=b=>!b.author||NOAU.has(b.author)?[]:libLang(b)==='ar'?[b.author]:b.author.split(', ');
 // Saytga qo'shilgan kitoblar qidiruvda va muallif tanlanganda chiqadi; daraja, hajm, manba, davr va janr ularda yo'q
 const libFind=()=>{const w=kat.q?kat.q.split(' ').map(x=>' '+x):[],{au}=kat;return (kat.q||au)&&!(kat.lv||kat.sz||kat.src||kat.era)&&!(kat.g>=0&&kat.g!=null)?libHere().filter(b=>{const a=' '+katNorm(b.title)+' '+katNorm(b.author||'');return (!au||libAu(b).includes(au))&&w.every(x=>a.includes(x))}):[]};
