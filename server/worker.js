@@ -871,16 +871,16 @@ async function addTime(req, env, me) {
 /* ---------- Faqat sayt egasiga: barcha yuklangan kitoblar (u joylanganiga javobgar). Alohida yo'l: /books dagi tekshiruv hamma uchun o'zgarmaydi ---------- */
 async function adminBooks(req, env, me, id, part) {
   if (id && part === 'file' && req.method === 'PUT') { // kitob faylini tozalangan nusxaga almashtirish: birinchi asl nusxa zaxirada qoladi, hash ham aslniki (o'sha faylni qayta yuklash ishlayversin)
-    const row = await env.DB.prepare('SELECT book_file, cover FROM library WHERE id = ?').bind(id).first();
-    if (!row || row.book_file) throw new Bad(404, 'Kitob topilmadi'); // saytning o'z books/ papkasidagisi repoda o'zgartiriladi
+    const row = await env.DB.prepare('SELECT book_file FROM library WHERE id = ?').bind(id).first(); // books/ papkasidagi kitob ham shundan keyin ombordan beriladi
+    if (!row) throw new Bad(404, 'Kitob topilmadi');
     const body = await bytes(req, MAX_FILE, 'Kitob 24 MB dan katta'), h = new Uint8Array(body, 0, Math.min(4, body.byteLength));
     if (h[0] !== 0x50 || h[1] !== 0x4b || h[2] !== 3 || h[3] !== 4) throw new Bad(400, 'Bu EPUB emas');
-    const key = await libKey(id, 'file'), old = await store(env).get(key, 'arrayBuffer');
+    const key = await libKey(id, 'file'), old = row.book_file ? await (await sendFile(env, id, 'file')).arrayBuffer() : await store(env).get(key, 'arrayBuffer');
     if (!old) throw new Bad(404, 'Fayl topilmadi');
     const kept = await store(env).get(key + '.asl', 'stream'); // zaxira: lib/<sha>/file.asl, kitob o'chsa birga o'chadi
     if (kept) await kept.cancel?.(); else await store(env).put(key + '.asl', old);
     await store(env).put(key, body);
-    await env.DB.prepare('UPDATE library SET size = MAX(0, size + ?2) WHERE id = ?1').bind(id, body.byteLength - old.byteLength).run();
+    await env.DB.prepare(`UPDATE library SET size = MAX(0, size + ?2)${row.book_file ? ', book_file = NULL' : ''} WHERE id = ?1`).bind(id, body.byteLength - old.byteLength).run();
     return { ok: 1, was: old.byteLength, size: body.byteLength };
   }
   if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
