@@ -102,10 +102,26 @@ def notes(pw,base,name,touch):
     return bad
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
+RU_ROOT='Отцы и дети (Тургенев)'
+def vikiteka(r): # soxta Vikiteka: mundarija sahifasi va uchta bob; parse so'rovida har "svp" bo'lagi abzaslarga aylanadi
+    d=urllib.parse.parse_qs(r.request.post_data or '');h={'access-control-allow-origin':'*'};g=lambda k:d.get(k,[''])[0]
+    head='{{Отексте\n| АВТОР = Иван Сергеевич Тургенев\n| НАЗВАНИЕ = Отцы и дети\n| ДРУГОЕ = {{Вложенный|шаблон}}\n| КАЧЕСТВО = 75%\n}}\n'
+    pages={RU_ROOT:head+''.join('* [[%s/Глава %d|Глава %s]]\n'%(RU_ROOT,i,'I'*i) for i in(1,2,3))+'* [[/ДО|Дореформенная орфография]]\n\n== См. также ==\n* [[Базаров (Писарев)]]\n[[Категория:Романы]]\n[[en:Fathers and Sons]]'}
+    for i in(1,2,3):pages['%s/Глава %d'%(RU_ROOT,i)]='<noinclude>\n'+head+'</noinclude>\n\n'+'\n\n'.join(T['ru']*12)+'\n\n[[Категория:Отцы и дети (Тургенев)| 0%d]]'%i
+    if g('action')=='query':return r.fulfill(headers=h,json={'batchcomplete':True,'query':{'pages':[{'title':t,'revisions':[{'slots':{'main':{'content':pages[t]}}}]} for t in g('titles').split('|') if t in pages]}})
+    if g('action')=='parse':
+        parts=re.findall(r'<div class="svp">\n(.*?)\n</div>',g('text'),re.S)
+        if any('Отексте' in x or 'Категория' in x or 'См. также' in x for x in parts):return r.fulfill(status=500,headers=h,body='sarlavha tozalanmagan')
+        return r.fulfill(headers=h,json={'parse':{'text':''.join('<div class="svp">'+''.join('<p>%s</p>'%x for x in q.split('\n\n') if x.strip())+'</div>' for q in parts)}})
+    return r.fulfill(status=400,headers=h,body='?')
+def dbg(r):
+    try:vikiteka(r)
+    except Exception as e:
+        import traceback;traceback.print_exc()
 def run(pw,base,name,data,want,touch=False,catalog=None):
-    err=[];seen={'sl':set(),'explain':[],'translate':[],'voice':[],'marks':[],'file':0}
+    err=[];con=[];seen={'sl':set(),'explain':[],'translate':[],'voice':[],'marks':[],'file':0}
     b=pw.chromium.launch(channel='chrome',args=['--autoplay-policy=no-user-gesture-required']);o=dict(viewport={'width':390,'height':780},has_touch=True,is_mobile=True) if touch else dict(viewport={'width':1280,'height':800})
-    c=b.new_context(service_workers='block',**o);p=c.new_page();p.on('pageerror',lambda e:err.append('JS: '+str(e)[:200]))
+    c=b.new_context(service_workers='block',**o);p=c.new_page();p.on('pageerror',lambda e:err.append('JS: '+str(e)[:200]));p.on('console',lambda m:m.type=='error' and 'accounts.google' not in (m.location or {}).get('url','') and con.append(m.text[:300]))
     shelf=[]
     def server(r):
         q=r.request;path=urllib.parse.unquote(urllib.parse.urlparse(q.url).path);h={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
@@ -129,19 +145,21 @@ def run(pw,base,name,data,want,touch=False,catalog=None):
         u=urllib.parse.urlparse(r.request.url);q=urllib.parse.parse_qs(u.query);seen['sl'].add(q['sl'][0]);h={'access-control-allow-origin':'*'}
         if u.path.endswith('/t'):l=urllib.parse.parse_qs(r.request.post_data)['q'];return r.fulfill(headers=h,json=['T:'+x[:200] for x in l])
         return r.fulfill(headers=h,json={'sentences':[{'trans':'T:'+q['q'][0]}]})
-    p.route('https://kitobxon.alizairov23.workers.dev/**',server);p.route('https://translate.googleapis.com/**',google);p.route('https://api.mymemory.translated.net/**',lambda r:r.abort());p.route('https://www.gutenberg.org/**',lambda r:r.abort())
+    p.route('https://kitobxon.alizairov23.workers.dev/**',server);p.route('https://translate.googleapis.com/**',google);p.route('https://api.mymemory.translated.net/**',lambda r:r.abort());p.route('https://www.gutenberg.org/**',lambda r:r.abort());p.route('https://ru.wikisource.org/**',lambda r:dbg(r))
     c.add_init_script("if(!localStorage.kitobxonMe)localStorage.kitobxonMe=JSON.stringify({token:'t',user:{name:'A',uid:'u1',cat:true},literary:true})")
     bad=[]
     def need(ok,what):
         if not ok:bad.append(what)
     try:
         if catalog:
-            p.goto(base+'#katalog');p.wait_for_selector('#kbody .kc',timeout=20000);p.fill('#kq',catalog);p.wait_for_timeout(1500);p.locator('#kbody .kc').first.click();p.click('#kd .ok')
+            p.goto(base+'#katalog');p.wait_for_selector('#kbody .kc',timeout=20000)
+            if want=='ru':p.click('#klang [data-l=ru]');p.wait_for_timeout(800);p.wait_for_selector('#kbody .kc',timeout=20000)
+            p.fill('#kq',catalog);p.wait_for_timeout(1500);p.locator('#kbody .kc').first.click();p.click('#kd .ok')
         else:
             p.goto(base);p.wait_for_selector('input[type=file]',state='attached',timeout=15000)
             p.locator('input[type=file]').first.set_input_files({'name':'kitob.epub','mimeType':'application/epub+zip','buffer':data})
         try:p.wait_for_selector('#reader:not([hidden]) #book p, #reader:not([hidden]) #book div, #reader:not([hidden]) #book span, #reader:not([hidden]) #book br',state='attached',timeout=30000)
-        except Exception:return ['ochilmadi: '+(p.inner_text('#msg') or 'xabar yo‘q')]
+        except Exception:return ['ochilmadi: '+(p.inner_text('#msg') or (p.inner_text('#kd') if p.locator('#kd').count() else '') or 'xabar yo‘q')[:300].replace('\n',' | ')]+err+con[:3]
         p.wait_for_timeout(2500)
         lang=p.get_attribute('#book','lang');need(lang==want,f'til {lang}, kutilgan {want}');need(p.get_attribute('#book','dir')==('rtl' if want in('ar','fa') else 'ltr'),'yo‘nalish')
         txt=p.inner_text('#book');need('\ufffd' not in txt and not re.search('[ÐÑ]{2}',txt),'matn buzuq harflarda')
@@ -180,6 +198,7 @@ if __name__=='__main__':
     base=f'http://localhost:{s.server_port}/index.html';only=sys.argv[1] if len(sys.argv)>1 else '';n=k=0
     jobs=[(a+(' [telefon]' if t else ''),d,w,t,None) for a,(d,w) in BOOKS.items() for t in((False,True) if a in('inglizcha','o‘zbekcha','arabcha','ruscha','forscha') else (False,))]
     jobs.append(('katalogdan inglizcha',BOOKS['inglizcha'][0],'en',False,'Pride and Prejudice'))
+    jobs.append(('katalogdan ruscha (Vikiteka)',b'','ru',False,'Отцы и дети'));jobs.append(('katalogdan ruscha (Vikiteka) [telefon]',b'','ru',True,'Отцы и дети'))
     with sync_playwright() as pw:
         for name,d,w,t,cat in jobs:
             if only not in name:continue
