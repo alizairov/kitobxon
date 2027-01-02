@@ -1,12 +1,13 @@
 // Sarvaraq server: Telegram orqali kirish, umumiy kutubxona, har kimning o'z javoni va belgilari, adabiy tarjima (Gemini).
 const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024,
-  LIB_KV = 520 * 1024 * 1024, LIB_R2 = 8.5 * 1024 * 1024 * 1024, VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_SHELF = 1000, USER_MARKS = 10e6, // bepul xotira: KV da 1 GB, R2 ulangan bo'lsa 10 GB (9 GB dan oshirilmaydi); egasidan boshqalar uchun kunlik/umumiy chegara
+  LIB_KV = 520 * 1024 * 1024, LIB_R2 = 100 * 1024 * 1024 * 1024, USER_FILES = 20, // R2: 10 GB bepul, ortig'i pullik, 100 GB dan oshirilmaydi; USER_FILES: bir odam kuniga nechta kitob faylini ola oladi (egasidan boshqalar)
+  VOICE_SIZE = 380 * 1024 * 1024, USER_BOOKS = 40, USER_VOICE = 250, USER_SHELF = 1000, USER_MARKS = 10e6, // bepul xotira: KV da 1 GB, R2 ulangan bo'lsa 10 GB (9 GB dan oshirilmaydi); egasidan boshqalar uchun kunlik/umumiy chegara
   USER_SIZE = 100 * 1024 * 1024, USER_MAIL = 5, WIPE = 5; // bir hisobning yuklamalari; botga kunlik xabar; hisob o'chirishda bir so'rovdagi kitoblar
 /* ---------- Fayllar ombori ----------
    R2 (BUCKET) ulangan bo'lsa kitob, muqova va Gemini ovozi o'sha yerda turadi (bepul 10 GB). Eski KV dagi fayllar: o'qilganda ham, har 5 daqiqada ishlaydigan
    ko'chirish (move) bilan ham R2 ga o'tadi; hammasi o'tgach KV ga "r2:moved" belgisi qo'yiladi va KV ga boshqa murojaat qilinmaydi. "tts:" keshi KV da qoladi. */
 const libSize = env => env.BUCKET ? LIB_R2 : LIB_KV;
-const GB = 1024 * 1024 * 1024, R2_FREE = 10 * GB, KV_FREE = GB, DB_FREE = 500 * 1024 * 1024; // Cloudflare bepul tarifining chegaralari (band joy ko'rsatkichi uchun)
+const GB = 1024 * 1024 * 1024, R2_FREE = LIB_R2, KV_FREE = GB, DB_FREE = 500 * 1024 * 1024; // Cloudflare bepul tarifining chegaralari (band joy ko'rsatkichi uchun)
 const meta = m => m ? { customMetadata: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, String(v)])) } : undefined;
 let moved = false; // har server nusxasi belgini bir marta o'qiydi
 const isMoved = async env => moved ||= !!(await env.FILES.get('r2:moved'));
@@ -1447,6 +1448,10 @@ async function books(req, env, me, id, part, ctx) {
       // javondagi yozuvni istalgan nom bilan o'zi yarata oladi: fayli tasdiqlanmagan (file = 0) odamga yopiq kitob berilmaydi
       if (!mine.file && (!l || (l.hidden && l.user !== me.id))) throw new Bad(404, 'Fayl topilmadi');
       if (l?.hidden >= 2 && l.user !== me.id) throw new Bad(404, DOWN); // olib tashlangani faqat yuklagan odamning javonida o'qiladi
+      if (part === 'file' && !me.owner) { // kutubxonani ommaviy ko'chirib olishdan himoya: kuniga cheklangan miqdorda kitob fayli (Toshkent kuni bo'yicha)
+        const max = +env.USER_FILES || USER_FILES, u = await env.DB.prepare('INSERT INTO usage (user, day, n) VALUES (?1, ?2, 1) ON CONFLICT (user, day) DO UPDATE SET n = n + 1 RETURNING n').bind(me.id + '#f', dayOf(Date.now())).first();
+        if (u.n > max) throw new Bad(429, `Bugun ${max} ta kitob ochdingiz. Yangi kitobni ertaga ochishingiz mumkin, ochib bo‘lganlaringizni o‘qiyvering.`);
+      }
       return sendFile(env, id, part);
     }
   }

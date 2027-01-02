@@ -1175,7 +1175,7 @@ function joyPaint(x){
   const b=x.querySelector('.jb');b.setAttribute('aria-valuenow',Math.round(pct));b.setAttribute('aria-valuetext',hajm(d.used)+' band, jami '+hajm(d.max));
   for(const p of parts){const q='[data-k="'+p.k+'"]',txt=p.t+': '+hajm(p.size)+', band joyning '+foiz(p.size/d.used*100);b.querySelector(q).style.width=p.size/d.max*100+'%';const g=x.querySelector('.js '+q);g.style.flexGrow=p.size;g.setAttribute('aria-label',txt);
     x.querySelector('li'+q+' b').textContent=hajm(p.size)+' · '+foiz(p.size/d.used*100)}
-  x.querySelector('small').textContent='Bo‘sh joy: '+hajm(Math.max(0,d.max-d.used))+' · yangilandi '+soat(d.at)+(d.r2?' · Cloudflare R2, bepul 10 GB':'')+(d.db.size?' · baza alohida: '+hajm(d.db.size)+' / '+hajm(d.db.max):'');
+  x.querySelector('small').textContent='Bo‘sh joy: '+hajm(Math.max(0,d.max-d.used))+' · yangilandi '+soat(d.at)+(d.r2?' · Cloudflare R2: 10 GB bepul, ortig‘i pullik':'')+(d.db.size?' · baza alohida: '+hajm(d.db.size)+' / '+hajm(d.db.max):'');
   if(x._on)joyTip(x,x._on,x._at);
 }
 async function joyTick(){
