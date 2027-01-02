@@ -1038,9 +1038,9 @@ async function library(req, env, me, id, part) {
   if (!id && m === 'GET') {
     if (!catOk(me)) return { books: [] }; // Kutubxona yopilgan odam
     await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
-    const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY COALESCE(opened, created) DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
+    const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, lang, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY COALESCE(opened, created) DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
     // sayt egasi o'zi yuklagan yopiq kitoblarini ham Kutubxonada ko'radi (priv: faqat o'ziga; boshqalarga bu qatorlar umuman yuborilmaydi)
-    const own = !me.owner ? [] : (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, 1 AS can, 1 AS mine, 1 AS priv FROM library l
+    const own = !me.owner ? [] : (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, l.lang, 1 AS can, 1 AS mine, 1 AS priv FROM library l
       JOIN books b ON b.id = l.id AND b.user = l.user AND b.deleted = 0 WHERE l.user = ? AND l.hidden = 1 ORDER BY l.created DESC LIMIT 1000`).bind(me.id).all()).results;
     return { books: [...r.results, ...own] };
   }
@@ -1056,7 +1056,7 @@ async function library(req, env, me, id, part) {
     return { book: shelfBook(await env.DB.prepare(`SELECT ${SHELF} FROM books WHERE user = ? AND id = ?`).bind(me.id, id).first()) };
   }
   if (!part && m === 'PUT') { // hammaga ochish: faqat sayt egasi, o'zi yuklaganini; yopish: yuklagan odam; sayt egasi istalganini yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
-    const on = !!(await data(req, 4096)).shared, mine = b.user === me.id;
+    const q = await data(req, 4096), on = !!q.shared, mine = b.user === me.id;
     if (!mine && !(me.owner && (!on || b.hidden >= 2))) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
     // Hindawi shartlari: kitoblari faqat shaxsiy o'qish uchun, boshqalarga tarqatib bo'lmaydi
     if (on && id.startsWith('hindawi:')) throw new Bad(403, 'Hindawi kitobi faqat shaxsiy o‘qish uchun: umumiy kutubxonaga qo‘shib bo‘lmaydi');
@@ -1069,6 +1069,8 @@ async function library(req, env, me, id, part) {
     if (on) await env.DB.prepare('UPDATE library SET opened = CASE WHEN hidden = 3 AND ?3 = 0 THEN opened ELSE ?4 END, hidden = CASE WHEN hidden = 3 AND ?3 = 0 THEN 1 ELSE 0 END WHERE id = ?1 AND (hidden < 2 OR ?2 = 1)').bind(id, me.owner ? 1 : 0, mine ? 1 : 0, Date.now()).run();
     else if (!mine) await takeDown(env, id);
     else await env.DB.prepare('UPDATE library SET hidden = MAX(hidden, 1) WHERE id = ?').bind(id).run();
+    // kitob tili (ochgan odamning qurilmasi matndan aniqlagan): Kutubxona kitobni to'g'ri til bo'limida ko'rsatadi, nomdan taxmin qilmaydi
+    if (on && typeof q.lang === 'string' && /^[a-z]{2,3}$/.test(q.lang)) await env.DB.prepare('UPDATE library SET lang = ?2 WHERE id = ?1').bind(id, q.lang).run();
     return { ok: 1 };
   }
   if (!part && m === 'DELETE') {
