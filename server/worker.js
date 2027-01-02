@@ -265,7 +265,7 @@ async function geminiModels(g) {
 const note = (env, me, why) => env.DB.batch([
   env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), me.id, why),
   env.DB.prepare('DELETE FROM keylog WHERE rowid <= (SELECT MAX(rowid) FROM keylog) - 2000')]).catch(() => {});
-async function gemini(key, pay, me, env, lite, system, text, schema, ok, hedge = 0, deep = false) { // deep: sifatli model javobdan oldin o'ylaydi (arabcha)
+async function gemini(key, pay, me, env, lite, system, text, schema, ok, hedge = 0, deep = false, ms = 0) { // ms: bitta modelga beriladigan vaqt // deep: sifatli model javobdan oldin o'ylaydi (arabcha)
   // modellarni navbat bilan sinaydi, limiti tugagani o'tkazib yuboriladi
   const g = { base: env.GEMINI_URL || API, key, id: await sha(key) }, hide = s => String(s).split(key).join('***'); // kalit kundalikka tushmaydi
   if (blocks.size > 200) blocks.clear(); if (!blocks.has(g.id)) blocks.set(g.id, {});
@@ -273,7 +273,7 @@ async function gemini(key, pay, me, env, lite, system, text, schema, ok, hedge =
   const one = async m => {
     const think = () => m.plain ? {} : { thinkingConfig: m.v >= 3 ? { thinkingLevel: m.lite ? 'minimal' : 'low' } : { thinkingBudget: deep && !m.lite ? 1024 : 0 } };
     const ask = () => fetch(`${g.base}/${m.id}:generateContent`, {
-      method: 'POST', headers: { 'x-goog-api-key': g.key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(hedge ? 40000 : 90000),
+      method: 'POST', headers: { 'x-goog-api-key': g.key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(ms || (hedge ? 40000 : 90000)),
       body: JSON.stringify({ systemInstruction: { parts: [{ text: system }] }, contents: [{ role: 'user', parts: [{ text }] }],
         generationConfig: { responseMimeType: 'application/json', responseSchema: schema, ...think() } }) });
     try {
@@ -419,9 +419,10 @@ async function translate(req, env, me) {
   const str = { type: 'STRING' }, obj = (properties, required) => ({ type: 'OBJECT', properties, required });
   const item = obj({ i: { type: 'INTEGER' }, t: str, p: { type: 'ARRAY', items: obj({ e: str, u: str }, ['e', 'u']) } }, ['i', 't']);
   if (detail) { item.properties.w = { type: 'ARRAY', items: obj({ v: str, u: str, g: str }, ['v', 'u', 'g']) }; item.required = ['i', 't', 'w']; item.propertyOrdering = ['i', 't', 'p', 'w'] }
-  // arabchada har doim avval sifatli model (lite faqat zaxira)
+  // arabchada har doim avval sifatli model (lite faqat zaxira). Model 35 soniyada javob bermasa, keyingisi yonma-yon so'raladi:
+  // ilgari birinchi model 90 soniya kutilardi, o'quvchi brauzeri esa 100 soniyada uzardi va tahlil umuman kelmasdi
   let got = null;
-  try { got = await withKey(me, env, 't', (key, pay) => gemini(key, pay, me, env, ar ? false : q.lite, ar ? RULES_AR : RULES, head + JSON.stringify(need), { type: 'ARRAY', items: item }, a => Array.isArray(a) && a.some(good), 0, ar)) }
+  try { got = await withKey(me, env, 't', (key, pay) => gemini(key, pay, me, env, ar ? false : q.lite, ar ? RULES_AR : RULES, head + JSON.stringify(need), { type: 'ARRAY', items: item }, a => Array.isArray(a) && a.some(good), ar ? 35000 : 0, ar, ar ? 60000 : 0)) }
   catch (e) { if (!out.some(Boolean)) throw e } // chegara tugasa ham, saqlangan tarjima beriladi
   if (got) {
     const save = got.filter(good).map(x => { const t = String(x.t).trim(), p = (Array.isArray(x.p) ? x.p : []).filter(y => y && y.e && y.u).slice(0, ar ? 16 : 12).map(y => ({ e: String(y.e).slice(0, ar ? 120 : 80), u: String(y.u).slice(0, 80) }));

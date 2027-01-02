@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-wSPO+3oWgoCHr3K04NY/fInpeKb6LUW6y8jhURK0s7E='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-WzMG/J2lGwyWNQyd3MXGUBVY7IH4S46H+/YJRXPgBXA='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -610,7 +610,7 @@ const LANGS={
     vk:'voice',michael:true,pack:'michael',voice:/^en/i,best:[/^en.US/i,/^en.GB/i],places:{US:', Amerika',GB:', Britaniya',AU:', Avstraliya',IE:', Irlandiya',ZA:', Janubiy Afrika',IN:', Hindiston'},
     cps:14, pause:/[,;:.!?—]/, test:'Hello! I will read this book to you.', testLang:'en-US',
     noVoice:'Brauzeringizda inglizcha ovoz topilmadi.', help:' Ilovani Chrome, Safari yoki Edge’da oching.'},
-  ar:{code:'ar',k:'ar:',a:'a3:',batch:[200,350],api:{lang:'ar'},rtl:true,font:'Noto Naskh Arabic Variable',sample:'ا',
+  ar:{code:'ar',k:'ar:',a:'a3:',batch:[80,90],api:{lang:'ar'},rtl:true,font:'Noto Naskh Arabic Variable',sample:'ا',
     bare:t=>t.replace(AR_MARKS,''), word:/[\p{L}\p{M}\p{N}\u00AD\u200C\u200D]+(?:['’\-‑][\p{L}\p{M}\p{N}\u00AD]+)*/gu, wc:/[\p{L}\p{M}\p{N}]/u, // so'z harakatlari bilan birga
     sentences(s){const o=[];let a=0;for(const m of s.matchAll(/[.!?؟…۔]+[»”’"')\]\uFD3E\uFD3F]*\s+|\n/g)){const z=m.index+m[0].length;o.push([a,z]);a=z}if(a<s.length)o.push([a,s.length]);return o},
     cuts:[/[؛;:!?؟.…][»”"')]*\s+|—|\)\s+/g,/[،,][»”"']*\s+/g], after:/[.!?؟…»’”"]/, before:/[«‘“"]/, verseEnd:/[.!?؟…»’”"')*\]\uFD3E\uFD3F]\s*$/, quote:['«','»',/^[«“"‘]+|[»”"’]+$/g],
@@ -2499,8 +2499,15 @@ function webUnit(b,i,max=170){
     if(!x||/[.!?؟…۔]/.test(t)||x!==after(m)||rd.end&&globalOf(b,x.i)>=rd.end)break;
     if(!head){if(/[،,؛;:—]/.test(t))cut=n;if(x.e-l[k].i>max){if(cut>=k)n=cut;break}}}
   const list=l.slice(k,n+1),z=end(l[n]),t=tail(l[n]);
-  return{b,z,list,text:f.s.slice(list[0].i,z).replace(/\s+/g,' ').trim(),marks:list.map(m=>[L.bare(m.w).length,/[.!?؟،,؛;:—…]/.test(tail(m))]),
+  return{b,z,list,text:(L.rtl?voiced(b,f,list,z,!l[n+1]||/[.!?؟…۔]/.test(t)):f.s.slice(list[0].i,z)).replace(/\s+/g,' ').trim(),marks:list.map(m=>[L.bare(m.w).length,/[.!?؟،,؛;:—…]/.test(tail(m))]),
     pause:head?1.1:!l[n+1]?.8:/[.!?؟…]/.test(t)?.6:/[،,؛;:]/.test(t)?.3:.2}; // pauzalar tayyor ovozdagidek
+}
+/* Arabcha ovoz matni: so'z tahlili kelgan bo'lakda har so'z harakatli shaklda beriladi, shunda ovoz e'robni o'zi taxmin qilmaydi.
+   Tahlili yo'q so'z bosilganidek qoladi. Gap oxirida vaqf: oxirgi so'zning so'nggi harakati aytilmaydi (tanvinli alif cho'ziq «o» bo'lib qoladi) */
+const waqf=w=>w.replace(/\u064B(?=\u0627$)/,'').replace(/(?<=\u0627)\u064B$/,'').replace(/[\u064B-\u0652]+$/,c=>c.includes('\u0651')?'\u0651':''); // tashdid qoladi
+function voiced(b,f,list,z,stop){
+  const by=new Map(),v=m=>{let r=by.get(m.u);if(r===undefined)by.set(m.u,r=analyses({key:b,pos:m.i,text:m.u.text}));const k=r?r.own.indexOf(m):-1;return k>=0&&r.at[k]?.v||f.s.slice(m.i,m.e)};
+  return list.map((m,k)=>{const last=k===list.length-1;return(last&&stop?waqf(v(m)):v(m))+f.s.slice(m.e,last?z:list[k+1].i)}).join('');
 }
 function webNext(u){
   const n=wordsOf(u.b).find(m=>m.i>=u.z);if(n)return webUnit(u.b,n.i);
