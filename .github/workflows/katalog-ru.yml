@@ -1,0 +1,35 @@
+name: Ruscha katalog (Vikiteka)
+# ru.wikisource'dan ruscha asarlar ro'yxati (tools/ru/vikiteka.py); natija shu tarmoqqa commit qilinadi. Faqat qo'lda ishga tushiriladi: 3,5 soatcha ishlaydi
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: 'Tez tekshiruv: har turkumdan shuncha a’zo (bo‘sh: hammasi)'
+        required: false
+permissions:
+  contents: write
+concurrency: {group: 'katalog-ru-${{ github.ref }}'}
+jobs:
+  yigish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: python tools/ru/sinov.py
+      - env:
+          RU_LIMIT: ${{ github.event.inputs.limit }}
+        run: |
+          python -u tools/ru/vikiteka.py
+          if [ -f tools/katalog_ru.py ]; then python tools/katalog_ru.py; fi
+      - name: Saqlash
+        run: |
+          git config user.name "Claude" && git config user.email "noreply@anthropic.com"
+          git add tools/ru
+          if [ -f catalog/ru.json ]; then git add catalog/ru.json; fi
+          git diff --cached --quiet && exit 0
+          git commit -qm "Ruscha katalog: Vikitekadan ro‘yxat yig‘ildi"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; [ $i = 5 ] && exit 1; sleep $((i*7)); done
