@@ -15,7 +15,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        engine: [vosk]
+        engine: [supertonic, piper, vosk]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
