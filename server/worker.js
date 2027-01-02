@@ -1188,6 +1188,11 @@ async function roomFor(env, size) {
 }
 async function bulk(req, env, me, id) {
   if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
+  if (!id && req.method === 'GET') { // saytda bori: har satrda hash boshi (16 belgi) + id, 5000 tadan. Matnni baza yig'adi: serverda hisob vaqti sarflanmaydi
+    const r = await env.DB.prepare(`SELECT group_concat(substr(hash, 1, 16) || id, char(10)) AS t, MAX(rowid) AS m, COUNT(*) AS n FROM (SELECT rowid, id, hash FROM library WHERE rowid > ?1 AND (user = ?2 OR hidden = 0) ORDER BY rowid LIMIT 5000)`)
+      .bind(num(new URL(req.url).searchParams.get('after')), me.id).first();
+    return { t: r.t || '', ...(r.n === 5000 ? { next: r.m } : {}) };
+  }
   if (!id && req.method === 'POST') {
     const q = await data(req, 256 * 1024);
     if (q.done) { await log(env, me.id, 'up', { title: num(q.done) + ' ta kitob birdan' }); return { ok: 1 } }
@@ -1209,12 +1214,12 @@ async function bulk(req, env, me, id) {
   if (await env.DB.prepare('SELECT 1 FROM library WHERE id = ?').bind(id).first()) return { ok: 1, dup: 1 };
   await roomFor(env, size + c);
   // avval fayllar, keyin qator: yarmida uzilsa bazada faylsiz kitob qolmaydi, qayta yuborilganda fayl ustidan yoziladi
-  await store(env).put(await libKey(id, 'file'), new Uint8Array(all, at)); // nusxa olinmaydi: xotira 128 MB
-  if (c) await store(env).put(await libKey(id, 'cover'), new Uint8Array(all, 4 + n, c), { metadata: { type: String(x.type || '').slice(0, 60) } });
+  await Promise.all([store(env).put(await libKey(id, 'file'), new Uint8Array(all, at)), // nusxa olinmaydi: xotira 128 MB
+    c ? store(env).put(await libKey(id, 'cover'), new Uint8Array(all, 4 + n, c), { metadata: { type: String(x.type || '').slice(0, 60) } }) : 0]);
   // hash: asl faylniki (rasmlari yengillashtirilgan bo'lsa ham), o'sha fayl qayta tanlansa taniladi
-  await env.DB.prepare('INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created, hidden, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
-    .bind(id, String(x.title || '').slice(0, 300), String(x.author || '').slice(0, 300), x.art ? 1 : 0, size + c, x.hash, c ? 1 : 0, me.id, Date.now(), langCode(x.lang) || null).run();
-  await env.DB.prepare('UPDATE books SET deleted = 0, file = 1 WHERE user = ? AND id = ? AND deleted = 1').bind(me.id, id).run(); // oldin javondan o'chirilgan bo'lsa qaytadi
+  await env.DB.batch([env.DB.prepare('INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created, hidden, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
+    .bind(id, String(x.title || '').slice(0, 300), String(x.author || '').slice(0, 300), x.art ? 1 : 0, size + c, x.hash, c ? 1 : 0, me.id, Date.now(), langCode(x.lang) || null),
+    env.DB.prepare('UPDATE books SET deleted = 0, file = 1 WHERE user = ? AND id = ? AND deleted = 1').bind(me.id, id)]); // oldin javondan o'chirilgan bo'lsa qaytadi
   return { ok: 1 };
 }
 async function library(req, env, me, id, part) {

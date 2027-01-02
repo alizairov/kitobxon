@@ -27,6 +27,7 @@ class Server:
         if path=='/books':return J({'books':[]})
         if path=='/library':return J({'books':[{'id':k,'title':v['title'],'author':v['author'],'lang':v['lang'],'cover':0,'size':1,'can':1,'mine':1,'priv':1} for k,v in s.lib.items()]})
         if path=='/bulk':
+            if q.method=='GET':return J({'t':'\n'.join(v['hash'][:16]+k for k,v in s.lib.items())})
             d=q.post_data_json
             if 'done' in d:s.done.append(d['done']);return J({'ok':1})
             return J({'have':[i for i,x in enumerate(d['list']) if x['id'] in s.lib or x['hash'] in s.hash]})
@@ -65,9 +66,13 @@ def main(pw,base):
     p.goto(base);p.reload();p.wait_for_selector('input[type=file]',state='attached');put(p,fs[:N]);end(p);need('0 ta yangi' in p.inner_text('#bulk p') and '150 tasi saytda bor edi' in p.inner_text('#bulk p'),'qayta tanlashda o‘tkazib yuborildi')
     dr=tempfile.mkdtemp();os.mkdir(dr+'/ichki')
     for i in range(210):open(dr+('/ichki' if i%2 else '')+f'/p{i}.epub','wb').write(epub(K('en',1,1),title=f'Papka {i}'))
-    open(dr+'/rasm.txt','w').write('x');s=Server();p=page(s);p.locator('.dirb input').set_input_files(dr);end(p);need(len(s.lib)==210 and any('tugadi: 210 dan yangi 210' in x for x in s.log),f'papka tanlash {len(s.lib)} {s.log}')
+    open(dr+'/rasm.txt','w').write('x');s=Server();p=page(s);p.locator('.dirb input').set_input_files(dr);end(p);need(len(s.lib)==210 and any('tugadi: 210 dan yangi 210' in x for x in s.log) and any('1/1-mingta: yangi 210' in x for x in s.log),f'papka tanlash {len(s.lib)} {s.log}')
     p.evaluate("sessionStorage.kitobxonRun='[5,9]'");p.reload();need(until(p,lambda:'5 / 9 da uzilib' in p.inner_text('#msg')) and any('uzildi' in x for x in s.log),'qayta ochilganda aytildi')
-    s=Server();p=page(s);p.evaluate("void(Blob.prototype.arrayBuffer=()=>Promise.reject(Error('NotReadable')))");put(p,fs[:N]);need(until(p,lambda:'Papka yuklash' in p.inner_text('#bulk p')) and not s.lib,'o‘qib bo‘lmasa to‘xtaydi: '+p.inner_text('#bulk p')[:160])
+    s=Server();p=page(s);p.evaluate("void(window.Worker=class{postMessage(){setTimeout(()=>this.onmessage({data:{read:1}}))}terminate(){}})");put(p,fs[:N]);need(until(p,lambda:'Papka yuklash' in p.inner_text('#bulk p')) and not s.lib,'o‘qib bo‘lmasa to‘xtaydi: '+p.inner_text('#bulk p')[:160])
+    ming=tempfile.mkdtemp()
+    for i in range(2100):open(ming+f'/m{i}.epub','wb').write(epub(K('en',1,1),title=f'Ming {i}'))
+    s=Server();p=page(s);p.locator('.dirb input').set_input_files(ming);need(until(p,lambda:'2-mingta' in p.inner_text('#bulk p'),200000),'mingtalab: '+p.inner_text('#bulk p'));end(p)
+    need(len(s.lib)==2100 and [x.split(':')[0]+x.split(',')[0].split(':')[1] for x in s.log if 'mingta' in x]==['yuklash 1/3-mingta yangi 1000','yuklash 2/3-mingta yangi 1000','yuklash 3/3-mingta yangi 100'],str(s.log))
     s=Server();s.full=30;p=page(s);put(p,fs[:N]);end(p);t=p.inner_text('#bulk p');need(t.startswith('Saytdagi joy to‘ldi') and 'qoldi' in t,'joy tugadi: '+t)
     # eski usulda qurilmada qolib ketganlari: sahifa ochilganda o'zi ketadi
     s=Server();p=page(s);p.evaluate("""n=>new Promise(ok=>{const r=indexedDB.open('kitobxon',1);r.onsuccess=()=>{const t=r.result.transaction(['books','files'],'readwrite');
