@@ -125,7 +125,6 @@ async function ownerId(env) {
 const EXTRA = '(SELECT k.key FROM keys k WHERE k.user = u.id) AS key, ' +
   // key_from: shu odamga kalitini ulashgan hisob (egasi ruxsati bilan bazada qo'yiladi)
   '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from, u.kat';
-const CAT_ID = /^(gutenberg|vikimanba):/; // katalogdan olingan kitoblar: inglizcha (Gutenberg) va o'zbekcha (Vikimanba, brauzerda yig'iladi)
 const catOk = u => !!(u.owner || u.kat); // Katalog: sayt egasi va u ruxsat bergan odamlar (users.kat)
 const uidOf = async id => (await sha('uid:' + id)).slice(0, 24);
 const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: await uidOf(u.id), owner: !!u.owner, cat: catOk(u), bot: env.BOT_NAME }, literary: !!(u.key || u.lent || await ownerKey(env)), own: !!u.key });
@@ -471,7 +470,7 @@ async function share(env, me, id, body) { // yangi kitob avval faqat o'zida tura
       throw new Bad(507, `Bir kishi ${max} tagacha kitob yuklay oladi`);
     }
   }
-  if (had.hash !== hash && !CAT_ID.test(id)) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
+  if (had.hash !== hash && !isCat(id)) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
   const old = await env.FILES.get(key, 'stream'); // oldingi yuklash yarmida uzilgan bo'lsa, fayl qayta yoziladi
   if (old) await old.cancel?.(); else await env.FILES.put(key, body);
 }
@@ -641,28 +640,50 @@ async function adminStats(req, env) {
     rows: Object.fromEntries(Object.entries(last.results[0]).map(([k, v]) => [k, v || 0])), db: last.meta?.size_after || null, voice: { n: voice.n, size: voice.size, max: VOICE_SIZE } };
   statsMemo.set(env.DB, x); return x;
 }
-/* Katalog: Project Gutenberg'dan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat egasi bosganda, oldindan hech narsa yuklanmaydi */
+/* Katalog: bepul kitob manbalaridan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat egasi yoki u ruxsat bergan odam bosganda, oldindan hech narsa yuklanmaydi.
+   Id: "gutenberg:<raqam>", "hindawi:<raqam>", "wikisource:<arabcha Vikimanbadagi sahifa nomi>". Har manbaga faqat o'z domenlaridan so'rov ketadi (yo'naltirishda ham). */
+const CATALOG = /^(gutenberg|hindawi|wikisource):(.+)$/, isCat = id => CATALOG.test(id) || id.startsWith('vikimanba:'); // vikimanba: o'zbekcha kitob, brauzerning o'zida yig'iladi (serverdan olinmaydi)
+const SOURCES = {
+  gutenberg: { name: 'Project Gutenberg', hosts: ['gutenberg.org', 'gutenberg.pglaf.org'], id: /^[1-9]\d{0,6}$/,
+    // ikkinchisi: loyihaning dasturlar uchun ochiq nusxasi, asosiysi javob bermasa. Rasmli nashr og'ir bo'lsa (ba'zan 25 MB), yengil, rasmsizi olinadi
+    mirrors: n => ['https://www.gutenberg.org', 'https://gutenberg.pglaf.org'].map(h => [['-images-3.epub', 8 * MB], ['-images.epub', 8 * MB], ['.epub', MAX_FILE]].map(([k, max]) => [`${h}/cache/epub/${n}/pg${n}${k}`, max])) },
+  hindawi: { name: 'Hindawi', hosts: ['hindawi.org', 'safahat.org'], id: /^[1-9]\d{0,11}$/, // Hindawi Foundation kitoblari safahat.org da, fayllari downloads.hindawi.org da
+    mirrors: n => [[[`https://downloads.hindawi.org/books/${n}.epub`, MAX_FILE]]] },
+  wikisource: { name: 'Vikimanba', hosts: ['ws-export.wmcloud.org'], id: /^[^\x00-\x1f#<>[\]{}|]{1,200}$/, ms: 90000, // katta asarni yig'ish uzoq davom etadi
+    mirrors: t => [[[`https://ws-export.wmcloud.org/?lang=ar&format=epub&page=${encodeURIComponent(t)}`, MAX_FILE]]] },
+};
 async function capped(r, max) { // javob tanasi chegara bilan o'qiladi; katta bo'lsa null
   if (Number(r.headers.get('content-length')) > max) { r.body?.cancel().catch(() => {}); return null }
   const rd = r.body.getReader(), parts = []; let n = 0;
   for (;;) { const { done, value } = await rd.read(); if (done) break; n += value.byteLength; if (n > max) { rd.cancel().catch(() => {}); return null } parts.push(value) }
   return new Blob(parts).arrayBuffer();
 }
-async function gutenberg(me, id) {
-  if (!/^[1-9]\d{0,6}$/.test(id || '')) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
-  if (many('gutenberg:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
-  const down = () => new Bad(502, 'Kitobni hozir olib bo‘lmadi. Birozdan keyin urinib ko‘ring');
-  const kinds = [['-images-3.epub', 8 * MB], ['-images.epub', 8 * MB], ['.epub', MAX_FILE]]; // rasmli nashr og'ir bo'lsa (ba'zan 25 MB), yengil, rasmsizi olinadi
-  for (const host of ['https://www.gutenberg.org', 'https://gutenberg.pglaf.org']) { // ikkinchisi: loyihaning dasturlar uchun ochiq nusxasi, asosiysi javob bermasa
+async function allowed(url, hosts, opt) { // yo'naltirish ham faqat shu manbaning domenlari ichida
+  for (let i = 0; i < 4; i++) {
+    const u = new URL(url);
+    if (u.protocol !== 'https:' || !hosts.some(h => u.hostname === h || u.hostname.endsWith('.' + h))) throw Error('begona manzil ' + u.hostname);
+    const r = await fetch(url, { ...opt, redirect: 'manual' }), to = r.status >= 300 && r.status < 400 && r.headers.get('location');
+    if (!to) return r;
+    r.body?.cancel().catch(() => {}); url = new URL(to, u).href;
+  }
+  throw Error('yo‘naltirish ko‘p');
+}
+async function catalog(me, full) {
+  const [, kind, id] = CATALOG.exec(/^\d+$/.test(full || '') ? 'gutenberg:' + full : full || '') || []; // faqat raqam: Gutenberg (eski sahifalar shunday so'raydi)
+  const src = SOURCES[kind];
+  if (!src || !src.id.test(id)) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
+  if (kind !== 'gutenberg' && !me.owner) throw new Bad(403, 'Arabcha katalog hozircha faqat sayt egasi uchun'); // boshlanishida faqat egaga; ochish uchun shu qatorni olib tashlang
+  if (many('catalog:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
+  for (const kinds of src.mirrors(id)) {
     let big = false, broken = false;
     for (let i = 0; i < kinds.length; i++) {
-      let r, body;
+      const [url, max] = kinds[i]; let r, body;
       try {
-        r = await fetch(`${host}/cache/epub/${id}/pg${id}${kinds[i][0]}`, { headers: { 'user-agent': 'Sarvaraq/1.0 (+https://sarvaraq.uz)' }, signal: AbortSignal.timeout(30000), cf: { cacheTtlByStatus: { '200-299': 604800, '300-599': 0 }, cacheEverything: true } });
-        if (r.ok) body = await capped(r, kinds[i][1]); else r.body?.cancel().catch(() => {});
-      } catch (e) { console.log('gutenberg', host, String(e).slice(0, 100)); broken = true; break }
+        r = await allowed(url, src.hosts, { headers: { 'user-agent': 'Sarvaraq/1.0 (+https://sarvaraq.uz)' }, signal: AbortSignal.timeout(src.ms || 30000), cf: { cacheTtlByStatus: { '200-299': 604800, '300-599': 0 }, cacheEverything: true } });
+        if (r.ok) body = await capped(r, max); else r.body?.cancel().catch(() => {});
+      } catch (e) { console.log(kind, url, String(e).slice(0, 100)); broken = true; break }
       if (r.status === 404) continue;
-      if (!r.ok) { console.log('gutenberg', host, r.status); broken = true; break }
+      if (!r.ok) { console.log(kind, url, r.status); broken = true; break }
       if (!body) { big = true; if (i === 0) i = 1; continue } // keyingi rasmlisi ham og'ir: rasmsiziga o'tiladi
       const h = new Uint8Array(body, 0, Math.min(4, body.byteLength));
       if (h[0] !== 0x50 || h[1] !== 0x4b || h[2] !== 3 || h[3] !== 4) { broken = true; break }
@@ -670,7 +691,7 @@ async function gutenberg(me, id) {
     }
     if (!broken) throw big ? new Bad(413, 'Kitob juda katta') : new Bad(404, 'Bu kitobning EPUB fayli yo‘q');
   }
-  throw down();
+  throw new Bad(502, 'Kitobni hozir olib bo‘lmadi. Birozdan keyin urinib ko‘ring');
 }
 async function admin(req, env, me, what, id, part) {
   if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
@@ -704,6 +725,8 @@ async function library(req, env, me, id, part) {
   if (!part && m === 'PUT') { // hammaga ochish yoki yopish: yuklagan odam; sayt egasi yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
     const on = !!(await data(req, 4096)).shared, mine = b.user === me.id;
     if (!mine && !(me.owner && (!on || b.hidden >= 2))) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
+    // Hindawi shartlari: kitoblari faqat shaxsiy o'qish uchun, boshqalarga tarqatib bo'lmaydi
+    if (on && id.startsWith('hindawi:')) throw new Bad(403, 'Hindawi kitobi faqat shaxsiy o‘qish uchun: umumiy kutubxonaga qo‘shib bo‘lmaydi');
     // olib tashlangan kitobni (yoki aynan o'sha faylni boshqa nom bilan) faqat sayt egasi qayta ocha oladi
     if (on && !me.owner && (b.hidden >= 2 || await env.DB.prepare('SELECT 1 FROM library WHERE hash = ? AND hidden >= 2').bind(b.hash).first())) throw new Bad(403, DOWN);
     if (on && !b.user && !b.size) throw new Bad(404, 'Kitob topilmadi');
@@ -780,8 +803,8 @@ async function books(req, env, me, id, part, ctx) {
     throw new Bad(409, 'Belgilar boshqa qurilmadan o‘zgardi, qayta urinib ko‘ring');
   }
   if (part === 'file' || part === 'cover') {
-    const gut = CAT_ID.test(id); // bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
-    if (gut && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
+    const cat = isCat(id); // katalog kitobi: bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
+    if (cat && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
     const mine = await env.DB.prepare('SELECT file, cover FROM books WHERE user = ? AND id = ? AND deleted = 0').bind(me.id, id).first();
     if (!mine) throw new Bad(404, 'Kitob topilmadi');
     if (m === 'PUT') {
@@ -791,7 +814,7 @@ async function books(req, env, me, id, part, ctx) {
       if (part === 'file') {
         if (h[0] !== 0x50 || h[1] !== 0x4b) throw new Bad(400, 'Bu EPUB emas');
         const added = await share(env, me, id, body);
-        if (added && !me.owner && !gut) ctx.waitUntil(announce(env, me, added.title).catch(e => console.log('announce', String(e).slice(0, 100))));
+        if (added && !me.owner && !cat) ctx.waitUntil(announce(env, me, added.title).catch(e => console.log('announce', String(e).slice(0, 100))));
       } else { // muqovani faqat kitobni yuklagan odam, bir marta qo'yadi
         const l = await env.DB.prepare('SELECT user, cover FROM library WHERE id = ?').bind(id).first();
         if (l && l.user === me.id && !l.cover) { // muqova ham umumiy va shaxsiy joydan oladi: chegara shu yozuvning o'zida tekshiriladi
@@ -842,7 +865,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
   if ((p[0] === 'catalog' || p[0] === 'admin' && p[1] === 'gutenberg') && m === 'GET') { // ikkinchisi: eski ochiq sahifalar
     if (!catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
-    return gutenberg(me, p[0] === 'catalog' ? p[1] : p[2]);
+    return catalog(me, p[0] === 'catalog' ? p[1] : p[2]);
   }
   if (p[0] === 'admin') return admin(req, env, me, p[1], p[2], p[3]);
   throw new Bad(404, 'Topilmadi');

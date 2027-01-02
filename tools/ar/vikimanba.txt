@@ -1,0 +1,12 @@
+# ar.wikisource.org: sahifa nomi|muallif|janr|davr. Nomlar qidiruv natijalari va bosh sahifadan olingan (MediaWiki API bilan hali tekshirilmagan).
+مقدمة ابن خلدون|ابن خلدون|tr|k
+كليلة ودمنة|ابن المقفع|hk|k
+حي بن يقظان|ابن طفيل|fl|k
+مقامات الحريري|الحريري|ad|k
+مقامات بديع الزمان الهمذاني|بديع الزمان الهمذاني|ad|k
+العقد الفريد|ابن عبد ربه|ad|k
+رسالة التوابع والزوابع|ابن شهيد الأندلسي|ad|k
+ألفية ابن مالك|ابن مالك|til|k
+الأربعون النووية|النووي|hd|k
+أيها الولد|أبو حامد الغزالي|ts|k
+متن العقيدة الطحاوية|أبو جعفر الطحاوي|aq|k
