@@ -105,20 +105,30 @@ const add = async (w, token, id, data) => {
 const tests = {
   async 'tokenlar: har xizmat javobidagi son yoziladi; faqat ega ko‘radi; jadval bo‘lmasa ham hammasi ishlaydi'() {
     const w = await world({ GROQ_KEY: 'gk', GEMINI_KEY: 'G'.repeat(39) }), a = await w.user(1), b = await w.user(2);
-    net.usage = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 5 };
+    net.usage = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 5, cachedContentTokenCount: 30 };
     net.voice = '{"data":"' + 'A'.repeat(30000) + '","usage":{"total_input_tokens": 7,"total_output_tokens":900}}';
     try {
       const tr = (t, x) => w.call('POST', '/translate', { token: t, body: { list: [x] } });
       net.gemini = [{ i: 0, t: 'salom', p: [] }]; await tr(a, 'hello'); await tr(b, 'hello two');
       await w.call('PUT', '/key', { token: b, body: { key: 'B'.repeat(39) } }); await tr(b, 'hello three');
       net.gemini = { meaning: 'm', link: '', words: [] };
-      await w.call('POST', '/explain', { token: a, body: { passage: 'p', stream: 1 } }); await w.call('POST', '/voice', { token: a, body: { text: 'hello there' } });
+      await w.call('POST', '/explain', { token: a, body: { passage: 'p', title: 'Alisa', lang: 'ru', stream: 1 } }); await w.call('POST', '/voice', { token: a, body: { text: 'hello there', title: 'Alisa' } });
       net.fail['G'.repeat(39)] = 429; net.alt = { 'api.groq.com': { models: ['openai/gpt-oss-120b'], reply: () => '{"r":[{"i":0,"t":"x"}]}', usage: { prompt_tokens: 50, completion_tokens: 30, completion_tokens_details: { reasoning_tokens: 10 } } } };
       await tr(a, 'hello four'); await Promise.all(w.waits);
       if ((await w.call('GET', '/admin/tokens', { token: b })).status !== 403) return 'begona ko‘rdi';
       const s = (await w.call('GET', '/admin/tokens', { token: a })).json, f = (svc, kind, src) => { const r = s.rows.find(r => r.svc === svc && r.kind === kind && r.src === src); return r && [r.ago, r.n, r.bad, r.inp, r.out, r.think].join() };
       const got = [f('gemini', 't', 'site'), f('gemini', 't', 'own'), f('gemini', 'e', 'site'), f('gemini', 'g', 'site'), f('groq', 't', 'site')].join(' | ');
       if (got !== '0,3,1,200,40,10 | 0,1,0,100,20,5 | 0,1,0,100,20,5 | 0,1,0,7,900,0 | 0,1,0,50,20,10') return got;
+      for (const span of [1, 0]) {
+        const d = (dim, k) => s.by[span].filter(x => x.dim === dim).map(x => [x[k] , x.n, x.inp + x.out + x.think, x.cached].join()).join(' ');
+        if (d('u', 'name') !== 'u1,5,1237,60 u2,2,250,60') return 'odam ' + d('u', 'name');
+        if (d('b', 'id') !== 'Alisa,2,1032,30') return 'kitob ' + d('b', 'id');
+        if (d('l', 'id') !== 'en,6,1362,90 ru,1,125,30') return 'til ' + d('l', 'id');
+        if (s.by[span].filter(x => x.dim === 'h').reduce((n, x) => n + x.n, 0) !== 7) return 'soat';
+      }
+      if (s.by[1].some(x => x.dim === 'u' && x.id)) return 'hisob raqami chiqdi';
+      w.db.prepare('UPDATE tokens SET day = day - 50').run(); const old = (await w.call('GET', '/admin/tokens', { token: a })).json; if (!old.rows.length || old.rows.some(x => x.ago !== 30)) return 'eski davr';
+      await w.call('DELETE', '/account', { token: b }); if (w.db.prepare("SELECT 1 FROM tokens_by WHERE dim = 'u' AND id = '2'").get()) return 'hisob o‘chganda sarfi qoldi';
       if (!s.on.gemini || !s.on.groq || s.on.mistral || !s.since || s.days.length !== 30) return 'holat ' + JSON.stringify(s.on);
       w.db.exec('DROP TABLE tokens'); net.fail = {}; net.gemini = [{ i: 0, t: 'yana', p: [] }];
       const o = await world({ GEMINI_KEY: 'H'.repeat(39) }), x = await o.user(1); o.db.exec('DROP TABLE tokens');

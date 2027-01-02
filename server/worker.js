@@ -230,10 +230,10 @@ async function spend(env, me, kind) { // avval o'zining chegarasi: tugatgan odam
 }
 // run(key, pay, by): natija yoki null; by: token hisobi uchun { kind, src }; pay Google'ga so'rov ketishidan oldin chaqiriladi. Tartib: o'z kaliti → ulashilgan kalit → sayt egasining kaliti
 async function withKey(me, env, kind, run) {
-  const free = async () => {}, site = { kind, src: 'site' };
+  const free = async () => {}, site = { kind, src: 'site', me };
   if (me.owner) return run(await geminiKey(me, env), free, site);
   let why;
-  if (me.key) try { const x = await run(await geminiKey(me, env), free, { kind, src: 'own' }); if (x) return x } catch (e) { why = e } // o'zinikining limiti tugagan yoki ishlamay qolgan
+  if (me.key) try { const x = await run(await geminiKey(me, env), free, { kind, src: 'own', me }); if (x) return x } catch (e) { why = e } // o'zinikining limiti tugagan yoki ishlamay qolgan
   let key = '', paid = false; if (me.lent) try { key = await unseal(me.lent, me.key_from, env) } catch {}
   const lent = !!key && kind !== 'g'; // egasi kalitini ataylab ulashgan odamga matn chegarasi yo'q
   key ||= await ownerKey(env);
@@ -351,20 +351,25 @@ const note = (env, me, why) => env.DB.batch([
   env.DB.prepare('DELETE FROM keylog WHERE rowid <= (SELECT MAX(rowid) FROM keylog) - 2000')]).catch(() => {});
 /* ---------- Token hisobi (tokens jadvali): har kun, xizmat, model, ish turi va kalit egasi uchun bitta qator.
    Sonlar xizmatning o'z javobidan olinadi, taxmin qilinmaydi. Yozuv javobni kutdirmaydi; jadval bo'lmasa jim o'tkaziladi.
-   by: { kind: t tarjima, e tushuntirish, g ovoz; src: site (sayt kaliti) yoki own (o'quvchining o'z kaliti) } ---------- */
+   tokens_by: o'sha sonlar boshqa kesimda: dim u (odam), b (kitob nomi), l (kitob tili), h (Toshkent soati).
+   by.me.at: { book, lang } so'rovni qabul qilgan funksiya qo'yadi. by: { kind: t tarjima, e tushuntirish, g ovoz; src: site (sayt kaliti) yoki own (o'quvchining o'z kaliti) } ---------- */
 function burn(env, by, svc, model, u, bad) {
-  const c = x => Math.max(0, Math.round(+x || 0));
-  const p = env.DB.prepare(`INSERT INTO tokens (day, svc, model, kind, src, n, bad, inp, out, think) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?) ON CONFLICT (day, svc, model, kind, src)
-    DO UPDATE SET n = n + 1, bad = bad + excluded.bad, inp = inp + excluded.inp, out = out + excluded.out, think = think + excluded.think`)
-    .bind(dayOf(Date.now()), svc, String(model).slice(0, 80), by?.kind || '', by?.src || 'site', bad ? 1 : 0, c(u?.inp), c(u?.out), c(u?.think)).run().catch(() => {});
+  const c = x => Math.max(0, Math.round(+x || 0)), now = Date.now(), day = dayOf(now), me = by?.me, at = me?.at;
+  const nums = [bad ? 1 : 0, c(u?.inp), c(u?.out), c(u?.think), c(u?.cached)], add = ['bad', 'inp', 'out', 'think', 'cached'].map(k => `${k} = ${k} + excluded.${k}`).join(', ');
+  const dims = [['u', me?.id], ['b', String(at?.book || '').replace(/\s+/g, ' ').trim().slice(0, 120)], ['l', at?.lang], ['h', String(new Date(now + TZ).getUTCHours()).padStart(2, '0')]].filter(x => x[1]);
+  const p = env.DB.batch([
+    env.DB.prepare(`INSERT INTO tokens (day, svc, model, kind, src, n, bad, inp, out, think, cached) VALUES (?, ?, ?, ?, ?, 1, ?, ?, ?, ?, ?) ON CONFLICT (day, svc, model, kind, src) DO UPDATE SET n = n + 1, ${add}`)
+      .bind(day, svc, String(model).slice(0, 80), by?.kind || '', by?.src || 'site', ...nums),
+    ...dims.map(d => env.DB.prepare(`INSERT INTO tokens_by (day, dim, id, n, bad, inp, out, think, cached) VALUES (?, ?, ?, 1, ?, ?, ?, ?, ?) ON CONFLICT (day, dim, id) DO UPDATE SET n = n + 1, ${add}`).bind(day, ...d, ...nums)),
+  ]).catch(() => {});
   env.wait?.(p);
 }
-const useGem = u => u && { inp: u.promptTokenCount, out: u.candidatesTokenCount, think: u.thoughtsTokenCount };
-const useAlt = u => { if (!u) return null; const think = u.completion_tokens_details?.reasoning_tokens || 0; return { inp: u.prompt_tokens, out: (u.completion_tokens || 0) - think, think } }; // OpenAI shaklida o'ylash chiqish ichida sanaladi
+const useGem = u => u && { inp: u.promptTokenCount, out: u.candidatesTokenCount, think: u.thoughtsTokenCount, cached: u.cachedContentTokenCount };
+const useAlt = u => { if (!u) return null; const think = u.completion_tokens_details?.reasoning_tokens || 0; return { inp: u.prompt_tokens, out: (u.completion_tokens || 0) - think, think, cached: u.prompt_tokens_details?.cached_tokens } }; // OpenAI shaklida o'ylash chiqish ichida sanaladi
 function useVoice(b) { // ovoz javobi bir necha MB: butun JSON ochilmaydi, hisob boshidan yoki oxiridan topiladi
   const d = new TextDecoder(), t = d.decode(b.slice(0, 6000)) + '\n' + d.decode(b.slice(Math.max(6000, b.byteLength - 6000)));
   const n = k => +(new RegExp('"' + k + '"\\s*:\\s*(\\d+)').exec(t)?.[1] || 0);
-  return { inp: n('total_input_tokens'), out: n('total_output_tokens'), think: n('total_thought_tokens') };
+  return { inp: n('total_input_tokens'), out: n('total_output_tokens'), think: n('total_thought_tokens'), cached: n('total_cached_tokens') };
 }
 async function gemini(key, pay, me, env, lite, system, text, schema, ok, hedge = 0, deep = false, by) { // deep: sifatli model javobdan oldin o'ylaydi (arabcha)
   // modellarni navbat bilan sinaydi, limiti tugagani o'tkazib yuboriladi
@@ -542,7 +547,7 @@ async function spare(me, env, system, text, schema, ok, kind) { // zaxira zanjir
         const x = loose(out, list); if (!ok(x)) throw Error('javob to‘liq emas');
         bad = 0; altBlock.delete(id); return x;
       } catch (e) { await fail(e?.message || e, 60000) }
-      finally { burn(env, { kind, src: 'site' }, name, m, used, bad) }
+      finally { burn(env, { kind, src: 'site', me }, name, m, used, bad) }
     }
   }
   return null;
@@ -571,7 +576,7 @@ async function smart(me, env, kind, run, q, backup = true, hedge = 0, late) {
 }
 const VOICES = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'], mute = new Map(); // band model har bir kalit uchun alohida
 async function studio(req, env, me, ctx) {
-  const q = await data(req, 32 * 1024), text = String(q.text || '').trim().slice(0, 2500), ar = q.lang === 'ar';
+  const q = await data(req, 32 * 1024), text = String(q.text || '').trim().slice(0, 2500), ar = q.lang === 'ar'; me.at = { book: q.title, lang: langOf(q) };
   if (!/\p{L}/u.test(text)) throw new Bad(400, 'Matn yo‘q');
   const h = await sha('gv1' + other(q.lang) + ':' + text), send = (b, f) => new Response(b, { headers: { 'content-type': 'application/json; fmt=' + f, 'cache-control': 'private, max-age=2592000' } });
   const had = await store(env).getWithMetadata('gv:' + h, 'stream');
@@ -616,6 +621,7 @@ async function explain(req, env, me, ctx) {
   const q = await data(req, 128 * 1024), cut = (k, n) => String(q[k] || '').slice(0, n);
   const b = { title: cut('title', 200), author: cut('author', 200), chapter: cut('chapter', 200), before: cut('before', 6000), passage: cut('passage', 1500), after: cut('after', 600) };
   if (!b.passage.trim()) throw new Bad(400, 'Matn tanlanmagan');
+  me.at = { book: b.title, lang: langOf(q) };
   const text = exText(b), lang = langOf(q), ar = lang === 'ar', h = await sha((ar ? (q.simple ? 'ex4-ar' : 'ex3-ar') : (q.simple ? 'ex2' : 'ex1') + tag(lang)) + ':' + text), had = await env.DB.prepare('SELECT t FROM translations WHERE hash = ?').bind(h).first();
   const old = had ? JSON.parse(had.t) : null; if (old && !old.alt) return old; // zaxira model javobi saqlangan bo'lsa, Gemini bo'shaganda yangilanadi
   // arabchada avval sifatli model: unga o'ylash uchun ko'proq vaqt beriladi, keyingina boshqasi qo'shib so'raladi
@@ -652,6 +658,7 @@ async function translate(req, env, me, ctx) {
   const unpack = (i, v) => { try { const o = JSON.parse(v); if ((o.r || 0) < 2 && (o.alt || (ar && !arFull(list[i], o.w)))) old[i] = o; else use(i, o) } catch { out[i] = v } };
   // umumiy kesh faqat umumiy kutubxonadagi kitob uchun o'qiladi va yoziladi: yopiq kitob matni hammaga o'tmaydi, begona matn bilan to'ldirilmaydi
   const pub = q.id ? await env.DB.prepare('SELECT title, author FROM library WHERE id = ? AND hidden = 0').bind(String(q.id).slice(0, 300)).first() : null;
+  me.at = { book: (pub || q).title, lang };
   const had = !pub ? { results: [] } : await env.DB.prepare('SELECT hash, t FROM translations WHERE hash IN (SELECT value FROM json_each(?))').bind(JSON.stringify(hashes)).all();
   const map = new Map(had.results.map(r => [r.hash, r.t])); hashes.forEach((h, i) => { if (map.has(h)) unpack(i, map.get(h)) });
   const wc = l => l.reduce((n, x) => n + x.t.split(/\s+/).length, 0);
@@ -773,6 +780,7 @@ async function account(env, me) {
   }
   if (up.length === WIPE || old.length === WIPE) return { more: 1 };
   for (const t of ['daily', 'spent']) await env.DB.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(me.id).run().catch(() => {}); // jadval hali bo'lmasligi mumkin
+  await env.DB.prepare("DELETE FROM tokens_by WHERE dim = 'u' AND id = ?").bind(me.id).run().catch(() => {});
   await env.DB.batch([ // oxirida hammasi birga: sessiya va hisob
     'DELETE FROM keys WHERE user = ?1', 'UPDATE users SET key_from = NULL WHERE key_from = ?1', 'DELETE FROM books WHERE user = ?1',
     "DELETE FROM usage WHERE user IN (?1, ?1 || '#t', ?1 || '#e', ?1 || '#g', ?1 || '#m')", 'DELETE FROM keylog WHERE user = ?1', 'DELETE FROM logins WHERE user = ?1',
@@ -928,10 +936,16 @@ async function adminStats(req, env) {
 async function adminTokens(req, env) {
   if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
   const today = dayOf(Date.now()), start = d => d * DAY - TZ + DAY / 2;
-  const rows = await list(env.DB.prepare('SELECT ?1 - day AS ago, svc, model, kind, src, n, bad, inp, out, think FROM tokens WHERE day > ?1 - 30 ORDER BY day').bind(today)).catch(() => null);
+  const sums = ['n', 'bad', 'inp', 'out', 'think', 'cached'].map(k => `SUM(${k}) AS ${k}`).join(', ');
+  // 30 kundan eskisi bitta qatorga yig'iladi (ago = 30): "Hammasi" davri uchun
+  const rows = await list(env.DB.prepare(`SELECT MIN(?1 - day, 30) AS ago, svc, model, kind, src, ${sums} FROM tokens GROUP BY 1, 2, 3, 4, 5`).bind(today)).catch(() => null);
+  const by = {}; // har davr uchun kesimlar; odam va kitobda eng ko'p sarflagan 50 tasi, all: jami nechta
+  if (rows) for (const span of [1, 7, 30, 0]) by[span] = await list(env.DB.prepare(`SELECT x.*, u.name, u.username FROM (SELECT dim, id, ${sums}, COUNT(*) OVER (PARTITION BY dim) AS of,
+    ROW_NUMBER() OVER (PARTITION BY dim ORDER BY SUM(inp + out + think) DESC, SUM(n) DESC) AS k FROM tokens_by WHERE day > ? GROUP BY dim, id) x LEFT JOIN users u ON x.dim = 'u' AND u.id = x.id WHERE x.k <= 50 ORDER BY x.dim, x.k`)
+    .bind(span ? today - span : 0)).then(l => l.map(({ id, k, ...x }) => ({ ...x, ...(x.dim === 'u' ? {} : { id }) })), () => []);
   const first = rows && (await env.DB.prepare('SELECT MIN(day) AS d FROM tokens').first()).d;
   const on = { gemini: !!await ownerKey(env), ...Object.fromEntries(Object.entries(ALT).map(([k, p]) => [k, p.models ? !!env.AI : !!String(env[p.key] || '').trim()])) };
-  return { at: Date.now(), since: first ? start(first) : null, days: Array.from({ length: 30 }, (_, i) => start(today - 29 + i)), rows: rows || [], ready: !!rows, on };
+  return { at: Date.now(), since: first ? start(first) : null, days: Array.from({ length: 30 }, (_, i) => start(today - 29 + i)), rows: rows || [], by, ready: !!rows, on };
 }
 /* Katalog: bepul kitob manbalaridan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat kirgan odam (egasi katalogni yopmagan bo'lsa) bosganda, oldindan hech narsa yuklanmaydi.
    Id: "gutenberg:<raqam>", "hindawi:<raqam>", "wikisource:<arabcha Vikimanbadagi sahifa nomi>". Har manbaga faqat o'z domenlaridan so'rov ketadi (yo'naltirishda ham). */

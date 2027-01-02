@@ -156,6 +156,7 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
 #own details{margin-top:8px;font-size:14px}#own summary{display:inline-flex;align-items:center;min-height:36px;cursor:pointer;font-weight:600}#own summary::after{content:'▾';margin-left:6px;color:var(--soft)}#own details[open] summary::after{content:'▴'}#own .rd_ a{color:inherit;text-underline-offset:3px}#own .rd_{list-style:none;margin:2px 0 0;padding:0 0 0 12px;border-left:2px solid var(--line)}#own .rd_ li{border:0;padding:5px 0;display:flex;flex-direction:column}#own .rd_ small{font-size:13px;color:var(--soft)}
 #own .kv li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}#own .kv span{min-width:0;overflow-wrap:anywhere}#own .kv b{text-align:right;font-weight:600}
 #own .tm{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 4px;max-width:520px}#own .tm div{border:1px solid var(--line);border-radius:12px;padding:8px 12px;min-width:0}#own .tm dt{font-size:13px;color:var(--soft)}#own .tm dd{margin:0;font-weight:600;font-size:15px;line-height:1.3}
+@media(min-width:700px){#own .tiles:has(div:nth-child(8)){grid-template-columns:repeat(4,1fr)}}#own .by_ li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 16px}#own .by_ b{white-space:nowrap}#own .by_ small{grid-column:1/-1;font-size:13px;color:var(--soft)}#own .by_ a{color:inherit;text-underline-offset:3px}
 #own .tok .h{justify-content:space-between}#own .tok .bar{height:6px;max-width:none;margin:4px 0;border-radius:3px;background:var(--line);overflow:hidden}#own .tok .bar i{display:block;height:100%;border-radius:3px;background:var(--ink)}
 #own .chip.on{color:#1f7a49;border-color:currentColor}[data-theme=tun] #own .chip.on{color:#7fd3a3}#own details .meta{display:block;padding:3px 0}
 #own .acts_ button{min-height:40px;padding:6px 14px}@media(max-width:700px){#own .bk_{gap:12px}#own .acts_.wide{grid-column:2/-1;justify-content:flex-start}}
@@ -973,12 +974,12 @@ function ownUsers(body){
   body.replaceChildren(top,bar,...(r.tracked?[]:[el('p','none','Oxirgi faollik ma’lumoti yig‘ilmoqda.')]),tell,r.users.length?list:el('p','none','Hech kim topilmadi.'),...(r.page||r.more?[pager]:[]));
   if(had)find.focus({preventScroll:true});
 }
-function chart(days,key,title,fmt=String){ // oddiy SVG ustunlar, kutubxonasiz
+function chart(days,key,title,fmt=String,lab=day){ // oddiy SVG ustunlar, kutubxonasiz
   const NS='http://www.w3.org/2000/svg',max=Math.max(1,...days.map(d=>d[key]||0)),svg=document.createElementNS(NS,'svg');
-  svg.setAttribute('viewBox','0 0 300 80');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('role','img');svg.setAttribute('aria-label',title+': 30 kun, eng ko‘pi '+fmt(max));
-  days.forEach((d,i)=>{const v=d[key],r=document.createElementNS(NS,'rect'),h=v==null?0:v?Math.max(3,v/max*78):1;r.setAttribute('x',i*10+1);r.setAttribute('width',8);r.setAttribute('y',80-h);r.setAttribute('height',h);
-    const t=document.createElementNS(NS,'title');t.textContent=day(d.day)+': '+(v==null?'ma’lumot yo‘q':fmt(v));r.append(t);svg.append(r)});
-  const f=el('figure','chart'),ax=el('div','ax');ax.append(el('span','',day(days[0].day)),el('span','',day(days.at(-1).day)));f.append(el('figcaption','',title+' (eng ko‘pi '+fmt(max)+')'),svg,ax);return f;
+  svg.setAttribute('viewBox','0 0 300 80');svg.setAttribute('preserveAspectRatio','none');svg.setAttribute('role','img');svg.setAttribute('aria-label',title+': '+days.length+' ustun, eng ko‘pi '+fmt(max));
+  days.forEach((d,i)=>{const v=d[key],r=document.createElementNS(NS,'rect'),h=v==null?0:v?Math.max(3,v/max*78):1;const W=300/days.length;r.setAttribute('x',i*W+W*.1);r.setAttribute('width',W*.8);r.setAttribute('y',80-h);r.setAttribute('height',h);
+    const t=document.createElementNS(NS,'title');t.textContent=lab(d.day)+': '+(v==null?'ma’lumot yo‘q':fmt(v));r.append(t);svg.append(r)});
+  const f=el('figure','chart'),ax=el('div','ax');ax.append(el('span','',lab(days[0].day)),el('span','',lab(days.at(-1).day)));f.append(el('figcaption','',title+' (eng ko‘pi '+fmt(max)+')'),svg,ax);return f;
 }
 function ownStats(body){
   const s=adm.stats,L_=s.library,g=s.gemini,h=t=>el('h3','',t),row=(a,b)=>{const li=el('li');li.append(el('span','',a),el('b','',b));return li},table=(...r)=>{const u=el('ul','kv');u.append(...r);return u};
@@ -998,13 +999,13 @@ function ownStats(body){
 }
 /* Token sarfi: xizmat, model, ish turi va kalit bo'yicha. Sonlar xizmatlarning o'z javobidan */
 const SVC={gemini:'Gemini (Google)',groq:'Groq',mistral:'Mistral',openrouter:'OpenRouter',cf:'Cloudflare Workers AI'};
-const SPAN=[[1,'Bugun'],[7,'7 kun'],[30,'30 kun']];
+const SPAN=[[1,'Bugun'],[7,'7 kun'],[30,'30 kun'],[0,'Hammasi']];
 function ownTokens(body){
   const s=adm.tokens,h=t=>el('h3','',t),nn=n=>String(n).replace(/\B(?=(\d{3})+$)/g,'\u00a0'),tot=r=>r.inp+r.out+r.think;
-  const sum=l=>l.reduce((a,r)=>{for(const k of ['n','bad','inp','out','think'])a[k]+=r[k];return a},{n:0,bad:0,inp:0,out:0,think:0});
+  const sum=l=>l.reduce((a,r)=>{for(const k in a)a[k]+=r[k]||0;return a},{n:0,bad:0,inp:0,out:0,think:0,cached:0});
   const by=(l,k)=>[...Map.groupBy(l,r=>r[k])].map(([k,l])=>({k,l,...sum(l)})).sort((a,b)=>tot(b)-tot(a)||b.n-a.n);
-  const rows=s.rows.filter(r=>r.ago<adm.span),all=sum(rows),line=t=>el('span','meta',t);
-  const parts=x=>'kirish '+nn(x.inp)+' · chiqish '+nn(x.out)+(x.think?' · o‘ylash '+nn(x.think):''),reqs=x=>nn(x.n)+' so‘rov'+(x.bad?', '+nn(x.bad)+' tasi javobsiz':'');
+  const rows=s.rows.filter(r=>!adm.span||r.ago<adm.span),all=sum(rows),line=t=>el('span','meta',t);
+  const parts=x=>'kirish '+nn(x.inp)+' · chiqish '+nn(x.out)+(x.think?' · o‘ylash '+nn(x.think):'')+(x.cached?' · keshdan '+nn(x.cached):''),reqs=x=>nn(x.n)+' so‘rov'+(x.bad?', '+nn(x.bad)+' tasi javobsiz':'');
   const head=el('div','asof'),again=el('button','again','Yangilash');head.append(el('span','',when(s.at)+' holatiga'),again);again.onclick=()=>ownLoad(true);
   const span=el('div','tabs');span.setAttribute('role','group');span.setAttribute('aria-label','Davr');
   span.append(...SPAN.map(([n,t])=>{const b=el('button','',t);b.setAttribute('aria-pressed',n===adm.span);b.onclick=()=>{adm.span=n;ownTokens(body);body.querySelector('[aria-pressed=true]')?.focus({preventScroll:true})};return b}));
@@ -1015,12 +1016,20 @@ function ownTokens(body){
     i.style.width=(tot(all)?tot(x)/tot(all)*100:0)+'%';bar.append(i);li.append(bar,line(parts(x)),line(reqs(x)),
       readFold('Modellari: '+by(x.l,'model').length,by(x.l,'model').map(m=>[el('span','',m.k+': '+nn(tot(m))),parts(m)+' · '+reqs(m)])));return li}));
   const kv=(l,names)=>{const u=el('ul','kv');u.append(...l.map(x=>{const li=el('li');li.append(el('span','',names[x.k]||x.k),el('b','',nn(tot(x))+' token, '+nn(x.n)+' so‘rov'));return li}));return u};
+  const cut=d=>(s.by?.[adm.span]||[]).filter(x=>x.dim===d),item=(a,x)=>{const li=el('li');li.append(a,el('b','',nn(tot(x))+' token'),el('small','',parts(x)+' · '+reqs(x)));return li};
+  const top=(d,name)=>{const l=cut(d).map(x=>item(name(x),x)),u=el('ul','kv by_'),out=[u];u.append(...l.slice(0,10));
+    if(l.length>10){const m=el('button','again','Yana '+(l.length-10)+' ta');m.onclick=()=>{u.append(...l.slice(10));m.remove()};out.push(m)}
+    const of=cut(d)[0]?.of||0;if(of>50)out.push(el('p','quiet','Jami '+nn(of)+' ta, eng ko‘p sarflagan 50 tasi ko‘rsatiladi.'));return out};
+  const hrs=new Map(cut('h').map(x=>[+x.id,x])),hours=Array.from({length:24},(_,i)=>({day:i,tok:hrs.has(i)?tot(hrs.get(i)):0}));
+  const LN={en:'Inglizcha',ar:'Arabcha',uz:'O‘zbekcha'};
   const day0=s.since,perDay=s.days.map((d,i)=>({day:d,tok:day0&&d>=day0?tot(sum(s.rows.filter(r=>r.ago===29-i))):null}));
-  body.replaceChildren(head,span,tiles([['Jami token',nn(tot(all))],['Kirish',nn(all.inp)],['Chiqish',nn(all.out+all.think)],['So‘rovlar',nn(all.n)]]),
+  body.replaceChildren(head,span,tiles([['Jami token',nn(tot(all))],['Kirish',nn(all.inp)],['Chiqish',nn(all.out)],['O‘ylash',nn(all.think)],['Xizmat keshidan',nn(all.cached)],['So‘rovlar',nn(all.n)],['Javobsiz',nn(all.bad)],['1 javobga o‘rtacha',nn(all.n>all.bad?Math.round(tot(all)/(all.n-all.bad)):0)]]),
     el('p','quiet',!s.ready?'Token hisobi hali yoqilmagan (bazaga o‘zgarish kiritilmagan).':day0?'Hisob '+day(day0)+' dan beri yuritiladi, undan oldingi sarf yozilmagan.':'Hisob endi boshlandi: birinchi so‘rovdan keyin sonlar shu yerda chiqadi.'),
-    h('Xizmatlar'),list,...(rows.length?[h('Nimaga sarflangan'),kv(by(rows,'kind'),{t:'Tarjima',e:'Tushuntirish',g:'Ovoz'}),h('Kimning kalitidan'),kv(by(rows,'src'),{site:'Sayt kaliti',own:'O‘quvchilarning o‘z kaliti'})]:[]),
+    h('Xizmatlar'),list,...(rows.length?[h('Nimaga sarflangan'),kv(by(rows,'kind'),{t:'Tarjima',e:'Tushuntirish',g:'Ovoz'}),h('Kimning kalitidan'),kv(by(rows,'src'),{site:'Sayt kaliti',own:'O‘quvchilarning o‘z kaliti'}),
+      h('Kim sarflagan'),...top('u',who),h('Qaysi kitobda'),...top('b',x=>auto(el('span','',x.id))),h('Kitob tili'),...top('l',x=>el('span','',LN[x.id]||TIL[x.id]||x.id)),
+      chart(hours,'tok','Kun soatlari bo‘yicha',nn,i=>String(i).padStart(2,'0')+':00')]:[]),
     ...(s.rows.length?[chart(perDay,'tok','Kunlik tokenlar',nn)]:[]),
-    el('p','quiet','Kirish: xizmatga yuborilgan matn va ko‘rsatma. Chiqish: xizmat yozgan javob, modelning o‘ylashi bilan. “Javobsiz”: limit tugagan, band bo‘lgan yoki javobi yaroqsiz so‘rovlar. Saqlangan tayyor tarjimalar, Google Translate va qurilmaning o‘zida o‘qiydigan ovozlar token sarflamaydi, shuning uchun bu yerda yo‘q.'));
+    el('p','quiet','Kirish: xizmatga yuborilgan matn va ko‘rsatma. Chiqish: xizmat yozgan javob. O‘ylash: modelning javobdan oldingi ichki ishi. Xizmat keshidan: kirishning takror o‘qilgan qismi, kirish ichida sanalgan. “Javobsiz”: limit tugagan, band bo‘lgan yoki javobi yaroqsiz so‘rovlar. Saqlangan tayyor tarjimalar, Google Translate va qurilmaning o‘zida o‘qiydigan ovozlar token sarflamaydi, shuning uchun bu yerda yo‘q.'));
 }
 const ART=`<svg class="art" viewBox="0 0 500 330" aria-hidden="true"><path d="M250 74C205 44 120 40 34 56v226c86-16 171-12 216 18 45-30 130-34 216-18V56C380 40 295 44 250 74z" fill="#d9d5c4"/><path d="M250 66C205 38 124 34 42 48v222c82-14 163-10 208 18z" fill="#fffefa"/><path d="M250 66c45-28 126-32 208-18v222c-82-14-163-10-208 18z" fill="#fffefa"/><path d="M250 66v222c-10-6-20-11-32-14V54c12 3 22 7 32 12z" fill="#1d2b25" opacity=".09"/><g stroke="#c9ccc2" stroke-width="7" stroke-linecap="round"><path d="M74 92h136M74 118h136M74 144h96M74 170h136M74 196h136M74 222h70M290 92h136M290 118h136M290 144h28M396 144h30M290 170h136M290 196h136M290 222h100"/></g><rect x="326" y="131" width="62" height="26" rx="4" fill="#ffdc55"/><text x="357" y="149" text-anchor="middle" font-family="Literata Variable,Georgia,serif" font-size="16" fill="#23282a">reader</text><g><rect x="305" y="74" width="104" height="42" rx="9" fill="#1d4036"/><path d="M349 114h16l-8 9z" fill="#1d4036"/><text x="357" y="101" text-anchor="middle" font-family="Figtree Variable,sans-serif" font-weight="600" font-size="18" fill="#fff">kitobxon</text></g></svg>`;
 async function home(){
@@ -2684,7 +2693,7 @@ function voGet(c){ // bo'lakni bir marta so'raydi
   if(c.ready||c.wait)return c.wait;if((vo.fail.get(c.text)||0)>Date.now())return null;
   c.wait=(async()=>{
     const old=vo.map.get(c.text);if(old){old.by.add(c);return c.ready=old}
-    const tok=cloud.token,r=await fetch(SERVER+'/voice',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({text:c.text,...L.api}),signal:AbortSignal.timeout(150000)});
+    const tok=cloud.token,r=await fetch(SERVER+'/voice',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({text:c.text,title:bk?.title||rec?.title,...L.api}),signal:AbortSignal.timeout(150000)});
     if(!r.ok){if(r.status===501)vo.nokey=1;const j=await r.json().catch(()=>({}));if(j.code){if(!voRest())vo.told=false;vo.rest=restUntil(j);vo.why=j.error}throw Object.assign(Error('ovoz '+r.status),{status:r.status})}
     const d=voDecode(await r.json(),/fmt=(\w+)/.exec(r.headers.get('content-type')||'')?.[1]);d.t=voAlign(d.pcm,d.rate,c.s);d.pcm=null;
     d.by=new Set([c]);vo.map.set(c.text,d); // 5 tadan oshsa eng eskisi o'chadi, chalinayotgan va navbatdagilar qoladi
