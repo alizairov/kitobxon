@@ -102,3 +102,134 @@ openiti:1242IbnMuhammadIbnCabdWahhabNajdi.
 openiti:1420MuhammadNasirDinAlbani.
 # harakatsiz, tekshirilmagan Qur’on matni (mushaf o‘rniga o‘tmaydi)
 openiti:0001Quran.
+# --- 2027-01-02: Moturidiy aqidasi va to‘rt mazhabga zid deb chiqarilganlar (egasi topshirig‘i; Claude tanlovi, ko‘rib chiqing) ---
+# mualliflar (hamma kitobi): Najd maktabi va zamonaviy salafiy, mazhabsiz (San’oniy, Shavkoniy maktabi, Ahli hadis), islohotchi-modernist, ibodiy/zaydiy/shia, asariy aqida mualliflari, Ibn Arabiy
+openiti:1218IbnMuhammadIbnSacud. # الإمام عبد العزيز بن محمد بن سعود (1 ta)
+openiti:1225IbnGhannamMalikiNajdi. # حسين بن غنام (أو ابن أبي بكر بن غنام) ال (1 ta)
+openiti:1225IbnNasirNajdi. # حمد آل معمر (5 ta)
+openiti:1244IbnHamadAlMucammar. # عبد العزيز بن حمد بن ناصر بن عثمان آل مع (1 ta)
+openiti:1280MullaCimranFarisi. # الملا عمران بن رضوان الشافعي اللنجي الفا (1 ta)
+openiti:1282Ababutayn. # عبد الله بن عبد الرحمن بن عبد العزيز بن  (6 ta)
+openiti:1293CabdLatifAlShaykh. # عبد اللطيف آل الشيخ (1 ta)
+openiti:1300CabdHadiIbnMuhammadCujayli. # عبد الهادي [هادي] بن محمد بن عبد الهادي  (1 ta)
+openiti:1319IshaqAlShaykh. # إسحاق بن عبد الرحمن بن حسن آل الشيخ (1 ta)
+openiti:1326IbnMuhammadHindiSahsayani. # محمد بشير بن محمد بدر الدين السهسواني ال (1 ta)
+openiti:1327AhmadIbrahimCisa. # أحمد بن إبراهيم (2 ta)
+openiti:1349IbnSahmanKhathcami. # إبراهيم بن عبد اللطيف آل الشيخ و عبدالله (13 ta)
+openiti:1349SacdCatiqNajdi. # سعد بن حمد بن عتيق النجدي (1349 ه) (1 ta)
+openiti:1350SalihLahidan. # صالح بن محمد اللحيدان (1 ta)
+openiti:1376CabdRahmanSacdi. # عبد الرحمن بن ناصر بن السعدي (1 ta)
+openiti:1389MuhammadAlShaykh. # محمد بن إبراهيم بن عبد اللطيف آل الشيخ (1 ta)
+openiti:1393MuhammadAminShanqiti. # الشنقيطي (1 ta)
+openiti:1415CabdRazzaqCafifi. # عبد الرزاق عفيفي (1 ta)
+openiti:1420IbnBaz. # عبد العزيز بن عبد الله بن باز (2 ta)
+openiti:1422CabdCazizSalman. # عبد العزيز السلمان (2 ta)
+openiti:1422MuqbilWadici. # مقبل بن هادي بن مقبل بن قائدة الهمداني ا (2 ta)
+openiti:1425IbrahimIbnCubaydAlCabdMuhsin. # إبراهيم بن عبيد آل عبد المحسن «من علماء  (1 ta)
+openiti:1429BakrIbnCabdAllah. # بكر بن عبد الله أبو زيد بن محمد بن عبد ا (1 ta)
+openiti:1442CabdRahmanCabdKhaliq. # عبد الرحمن عبد الخالق (1 ta)
+openiti:1450AbuBakrJazairi. # أبو بكر الجزائري (1 ta)
+openiti:1450AhmadFarid. # أحمد فريد (1 ta)
+openiti:1450BashirJawadQaysi. # بشير جواد القيسي (1 ta)
+openiti:1450CabdKarimKhudayr. # أبو الفضل زين الدين عبد الرحيم العراقي (16 ta)
+openiti:1450CulamaNajd. # علماء نجد الأعلام (1 ta)
+openiti:1450HazimKhanfar. # أبو البهاء، حازم خنفر (1 ta)
+openiti:1450LajnaDaima. # اللجنة الدائمة للبحوث العلمية والإفتاء (1 ta)
+openiti:1450Maghrawi. # أبو سهل محمد بن عبد الرحمن المغراوي (1 ta)
+openiti:1450MarzuqZahrani. # مرزوق الزهراني (1 ta)
+openiti:1450MultipleAuthors. # مجموعة من المؤلفين (2 ta)
+openiti:1450MawqicIslam. # علماء وطلبة علم (1 ta)
+openiti:1450MuhammadIbnIbrahimHamad. # الواحدي (1 ta)
+openiti:1450MuhammadIsmacilMuqaddam. # محمد بن أحمد بن إسماعيل المقدم (1 ta)
+openiti:1450WalidHusayn. # وليد الحسين (1 ta)
+openiti:1450WalidUmawi. # وليد بن حسني بن بدوي بن محمد الأموي (1 ta)
+openiti:1450CaliIbnNayifShuhud. # علي بن نايف الشحود (2 ta)
+openiti:1396MuhammadBahjaBaytar. # محمد بهجة البيطار (1 ta)
+openiti:1255Shawkani. # الواحدي (1 ta)
+openiti:1276IbnAhmadRibaciSancani. # الحسن بن أحمد بن يوسف بن محمد بن أحمد ال (1 ta)
+openiti:1182IbnIsmacilSancani. # الأمير الصنعاني (17 ta)
+openiti:1307Qannawji. # صديق حسن خان (13 ta)
+openiti:0840IbnWazirYamani. # ابن الوزير (3 ta)
+openiti:1163MuhammadHayatSindi. # محمد حياة السندي (1 ta)
+openiti:1218SalihFulani. # الفلاني (2 ta)
+openiti:1246IbnCabdGhaniDihlawi. # الدهلوي (1 ta)
+openiti:1329MuhammadAshrafCazimabadi. # محمد شمس الحق العظيم آبادي (1 ta)
+openiti:1353IbnCabdRahimMubarakfuri. # المباركفوري (1 ta)
+openiti:1342MahmudShukriAlusi. # الآلوسي (8 ta)
+openiti:1317KhayrDinAlusi. # نعمان بن محمود بن عبد الله، أبو البركات  (5 ta)
+openiti:1332IbnMuhammadJamalDinQasimi. # محمد جمال الدين بن محمد سعيد بن قاسم الح (10 ta)
+openiti:1354RashidRida. # محمد رشيد بن علي رضا بن محمد شمس الدين ب (2 ta)
+openiti:1323MuhammadCabduh. # محمد عبده (1 ta)
+openiti:1332QutbAtfayyish. # اطفيش (1 ta)
+openiti:1450AhmadBinHamadKhalili. # الخليلي (1 ta)
+openiti:1414SalimIbadi. # سالم بن حمود بن شامس بن خميس السيابي الإ (1 ta)
+openiti:1350SultanCaliShahGanabadhi. # الجنابذي (1 ta)
+openiti:1450MutamarImamRida. # مؤتمر الامام رضى (1 ta)
+openiti:0745MuayyadYahyaIbnHamzaCalawi. # يحيى بن حمز العلوي، المؤيد بالله (2 ta)
+openiti:1100YahyaIbnHusaynZaydi. # يحيى المنصور بالله (1 ta)
+openiti:1100ZiyadahIbnYahyaRasi. # زيادة بن يحيى النصب الراسي (كان حيا: ق 1 (1 ta)
+openiti:0524IbnTumart. # ابن تومرت (1 ta)
+openiti:0638IbnCarabi. # ابن عربي الشيخ الأكبر (2 ta)
+openiti:0329Barbahari. # الحسن بن علي بن خلف البربهاري أبو محمد (1 ta)
+openiti:0280CuthmanIbnSacidDarimi. # عثمان بن سعيد الدارمي (3 ta)
+openiti:0387IbnBattaCukbari. # ابن بطة العكبري (4 ta)
+openiti:0444IbnSacidSijzi. # عبيد الله بن سعيد بن حاتم السجزي الوائلي (1 ta)
+openiti:0369IbnShaqilaHanbali. # ابن شاقلا الحنبلي (1 ta)
+openiti:0378IbnSalihQahtani. # عبد الله بن محمد الأندلسي أبو محمد (1 ta)
+openiti:0778BadrDinBacli. # بدر الدين أبو عبد الله محمد بن علي الحنب (5 ta)
+# alohida asarlar: kalomga qarshi asariy aqida matnlari, Ibn Taymiya haqidagi va undan qisqartirilgan asarlar, mu’taziliy tafsir
+openiti:0481AnsariHarawi.DhammKalam.JK001006-ara1 # أبو اسماعيل الهروي: ذم الكلام وأهله
+openiti:0395IbnMandaMuhammad.RaddCalaJahmiyya.JK000248-ara1 # ابن منده: الرد على الجهمية لابن منده
+openiti:0395IbnMandaMuhammad.Tawhid.Shamela0008210-ara1 # أبو عبد الله محمد بن إسحا: التوحيد ومعرفة أسماء الله عز وجل وصفاته على الاتفا
+openiti:0297IbnAbiShaybaAbuJacfar.Carsh.JK000315-ara1 # محمد بن عثمان ابن أبي شيب: العرش وما روي فيه
+openiti:0290IbnAhmadIbnHanbal.Sunna.JK006833-ara1 # أبو عبد الرحمان عبد الله : السنة
+openiti:0311AbuBakrKhallal.Sunna.JK000839-ara1 # الخلال: السنة
+openiti:0311IbnKhuzaymaNaysaburi.Tawhid.JK009159-ara1 # ابن خزيمة: كتاب التوحيد
+openiti:0458AbuYaclaIbnFarra.IbtalTawilat.Shamela0022921-ara1 # ابن الفراء: إبطال التأويلات لأخبار الصفات
+openiti:0748Dhahabi.Culuww.Shamela0006463-ara1 # الذهبي: العلو
+openiti:0748Dhahabi.Carsh.Shamela0007350-ara1 # الذهبي: العرش
+openiti:0748Dhahabi.MukhtasarCuluww.Shamela0007318-ara1 # الذهبي: مختصر العلو للعلي الغفار
+openiti:0748Dhahabi.MuntaqaMinMinhajIctidal.JK001173-ara1 # الذهبي: المنتقى من منهاج الاعتدال في نقض كلام أهل الرفض وا
+openiti:0748Dhahabi.Nubdha.LMN20201019-ara1 # الذهبي: نبذة من سيرة شيخ الاسلام تقي الدين ابن تيمية
+openiti:0748Dhahabi.TarjamatIbnTaymiyya.ShamAY0034384-ara1 # الذهبي: ترجمة ابن تيمية (من ذيل تأريخ الاسلام)
+openiti:0744IbnCabdHadi.CuqudDurriyya.JK000363-ara1 # ابن عبد الهادي: العقود الدرية من مناقب شيخ الإسلام أحمد بن تيمية
+openiti:0744IbnCabdHadi.Ikhtiyarat.Sham19Y0147673-ara1 # ابن عبد الهادي: اختيارات شيخ الإسلام ابن تيمية (طبع في مجلد يجمع 3
+openiti:0749IbnCaliSirajDinBazzar.AclamCaliyya.JK000369-ara1 # البزار: الأعلام العلية في مناقب ابن تيمية
+openiti:0842IbnNasirDinDimashqi.RaddWafir.JK000366-ara1 # ابن ناصر الدين: الرد الوافر على من زعم بأن من سمى ابن تيمية شيخ ال
+openiti:0774IbnKathir.TalkhisIstighatha.JK000383BK1-ara1 # ابن كثير: تلخيص كتاب الاستغاثة
+openiti:0620IbnQudamaMaqdisi.TahrimNazar.JK000941-ara1 # ابن قدامة المقدسي: تحريم النظر في كتب الكلام
+openiti:0620IbnQudamaMaqdisi.LumcatIctiqad.JK000352-ara1 # ابن قدامة المقدسي: لمعة الاعتقاد
+openiti:0620IbnQudamaMaqdisi.RisalaFiQuran.Shamela0011218-ara1 # ابن قدامة المقدسي: رسالة في القرآن وكلام الله
+openiti:0620IbnQudamaMaqdisi.DhammTawil.JK000335-ara1 # ابن قدامة المقدسي: ذم التأويل
+openiti:0620IbnQudamaMaqdisi.IthbatSifatCuluww.JK000337-ara1 # ابن قدامة المقدسي: إثبات صفة العلو
+openiti:0620IbnQudamaMaqdisi.HikayatMunazara.JK000328-ara1 # ابن قدامة المقدسي: حكاية المناظرة في القرآن مع بعض أهل البدعة
+openiti:0600CabdGhaniMaqdisi.Caqida.Shamela0011279-ara1 # عبد الغني المقدسي: عقيدة الحافظ تقي الدين عبد الغني بن عبد الواحد الم
+openiti:0600CabdGhaniMaqdisi.IqtisadFiIctiqad.Shamela0007546-ara1 # عبد الغني المقدسي: الاقتصاد في الاعتقاد
+openiti:0600CabdGhaniMaqdisi.TawhidLiLlah.JK001277-ara1 # عبد الغني المقدسي: كتاب التوحيد لله عز وجل
+openiti:0438IbnYusufJuwayni.RisalaFiIthbat.JK001045-ara1 # أبو محمد عبد الله بن يوسف: رسالة في إثبات الاستواء والفوقية ومسألة الحرف والص
+openiti:1071IbnFaqihFussaBacliDimashqi.CaynWaAthar.JK000923-ara1 # عبد الباقي المواهبي الحنب: العين والأثر في عقائد أهل الأثر
+openiti:0711IbnIbrahimCimadDinWasiti.NasihaFiSifatRabb.JK000325-ara1 # الواسطي، ابن شيخ الحزامية: النصيحة في صفات الرب جل وعلا
+openiti:0789IbnMuhibbSamit.SifatRabbCalamin.Sham19Y0132403-ara1 # شمس الدين ابن المحب الصام: صفات رب العالمين لابن المحب الصامت - ج 2
+openiti:0776JamalDinSurramarri.NahjRashad.Sham19Y0013637-ara1 # جمال الدين السرمري: نهج الرشاد في نظم الاعتقاد
+openiti:0526IbnAbiYacla.Ictiqad.Shamela0022852-ara1 # ابن أبي يعلى: الاعتقاد
+openiti:0428AbuCaliHashimi.Caqida.ShamAY0035744-ara1 # محمد بن أحمد بن أبي موسى : عقيدة الإمام أبي علي الهاشمي الحنبلي
+openiti:0510AbuKhattabKalwadhani.ManzumaDaliya.ShamAY0035409-ara1 # أبو الخطاب الكلوذاني: المنظومة الدالية في السنة
+openiti:0388AbuSulaymanKhattabi.GhunyaCanKalam.ShamAY0033606-ara1 # الخطابي: الغنية عن الكلام وأهله
+openiti:0676Nawawi.IctiqadSalafFiHuruf.Shamela0011137-ara1 # النووي: جزء فيه ذكر اعتقاد السلف في الحروف والأصوات
+openiti:0507IbnQaysarani.HujjaCalaTarikMahajja.ShamAY0033885-ara1 # أبو الفضل محمد بن طاهر بن: الحجة على تارك المحجة - ت السدحان
+openiti:0507IbnQaysarani.MasalatCuluwwWaNuzul.JK000853-ara1 # محمد بن طاهر المقدسي أبو : العلو والنزول
+openiti:0369AbuShaykhIsbahani.Tafkir.ShamAY0033877-ara1 # أبو الشيخ الحافظ الاصبهان: تكفير المعين والفرق بين قيام الحجة وفهم الحجة
+openiti:0371AhmadJurjani.IctiqadAimmatHadith.JK000356-ara1 # الإسماعيلي: اعتقاد أئمة الحديث
+openiti:0489IbnHasanBaqillaniBaghdadi.IctiqadQadiri.Shamela0026421-ara1 # أبو طاهر أحمد بن الحسن بن: الاعتقاد القادري
+openiti:0569IbnAhmadCattarHamadhani.Futya.JK001050-ara1 # أبو العلاء الحسن بن أحمد : فتيا وجوابها في ذكر الاعتقاد
+openiti:0724IbnCattar.IctiqadKhalis.Sham19Y0014088-ara1 # ابن العطار: الاعتقاد الخالص من الشك والانتقاد
+openiti:1188ShamsDinSaffarini.DurraMudiyya.JK001229-ara1 # محمد بن أحمد بن سالم بن س: العقيدة السفارينية (الدرة المضية في عقد أهل الفرقة
+openiti:1188ShamsDinSaffarini.LawamicAnwar.Shamela0008353-ara1 # شمس الدين، أبو العون محمد: لوامع الأنوار البهية وسواطع الأسرار الأثرية لشرح ا
+openiti:1188ShamsDinSaffarini.LawaihAnwar.Sham19Y0016618-ara1 # محمد بن أحمد بن سالم السف: لوائح الأنوار السنية ولواقح الأفكار السنية «شرح قص
+openiti:0215AkhfashAwsat.MacaniQuran.Shamela0022371-ara1 # أبو الحسن المجاشعي بالولا: معانى القرآن للأخفش [معتزلى]
+openiti:1450KhalidRibat.JamicIbnHanbalCaqida.Sham19Y0020879-ara1 # خالد الرباط، سيد عزت عيد،: الجامع لعلوم الإمام أحمد - العقيدة
+# Hindawi: aqidani qayta talqin qiluvchi yoki dinga tanqidiy zamonaviy mualliflar
+سيد القمني
+حسن حنفي
+hindawi:59290385 # Abu Shodiy: «Aqidatul uluha»
+hindawi:73920283 # M. Yusuf Muso: «Ibn Taymiya»
