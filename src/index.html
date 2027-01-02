@@ -1163,10 +1163,10 @@ async function uzBook(b,own,step){ // katalogdagi kitobni Vikimanbadan yig'ib, E
   const items=groups.flatMap(g=>g.items),raw=await uzText(items.map(i=>i[0]));step?.(.1);
   const keep=items.filter(i=>raw.has(i[0]));if(!keep.length)throw bad('Bu kitobning matni topilmadi.');
   const html=await uzParse(keep.map(i=>uzClean(raw.get(i[0]))),p=>step?.(.1+.85*p)),body=new Map(keep.map((i,k)=>[i,html[k]]));
-  const files=[['t.xhtml',b[1],'<h1>'+esc(b[1])+'</h1><p class="au">'+esc(b[2])+'</p><p class="src">Manba: Vikimanba (wikisource.org). Matn jamoat mulki; Vikimanba sahifalari CC BY-SA 4.0 litsenziyasi ostida.</p>']],nav=[];
+  const files=[['t.xhtml',b[1],'<h1>'+xesc(b[1])+'</h1><p class="au">'+xesc(b[2])+'</p><p class="src">Manba: Vikimanba (wikisource.org). Matn jamoat mulki; Vikimanba sahifalari CC BY-SA 4.0 litsenziyasi ostida.</p>']],nav=[];
   for(const g of groups){const l=g.items.filter(i=>body.has(i)&&body.get(i).trim());if(!l.length)continue;const kids=[];
     l.forEach((i,k)=>{const f='c'+files.length+'.xhtml',label=i[1]||b[1];
-      files.push([f,label,(g.h&&!k?'<p class="grp">'+esc(g.h)+'</p>':'')+(i[1]?'<h2>'+esc(i[1])+'</h2>':'')+body.get(i)]);kids.push([f,label])});
+      files.push([f,label,(g.h&&!k?'<p class="grp">'+xesc(g.h)+'</p>':'')+(i[1]?'<h2>'+xesc(i[1])+'</h2>':'')+body.get(i)]);kids.push([f,label])});
     if(g.h)nav.push([kids[0][0],g.h,kids]);else nav.push(...kids.map(k=>[k[0],k[1]]))}
   if(files.length<2)throw bad('Bu kitobning matni topilmadi.');
   step?.(1);return epubZip(b,{lang:'uz',source:'https://wikisource.org/',toc:'Mundarija',files,nav,
@@ -1406,7 +1406,7 @@ function katOpen(b){ // kitob haqida oyna
         const r=(await call('GET','/books')).books.find(r=>r.id===key&&!r.deleted&&r.file);if(gone())return;
         if(r){await shelve(r,null);have=1} // boshqa qurilmada olingan: o'qigan joyi saqlanadi
         else{
-          const pct=p=>{if(busy&&!gone())btn.textContent='Yuklanmoqda… '+Math.round(p*100)+'%'},fail=e=>{throw e.uz?e:bad('Kitobni hozir yig‘ib bo‘lmadi. Internetni tekshirib, qayta urinib ko‘ring.')};
+          const pct=p=>{if(busy&&!gone())btn.textContent='Yuklanmoqda… '+Math.round(p*100)+'%'},fail=e=>{if(e.uz)throw e;console.error(e);throw bad(navigator.onLine===false||e.name==='TimeoutError'||/failed to fetch|load failed|networkerror/i.test(e.message)?NET:'Kitobni hozir yig‘ib bo‘lmadi. Birozdan keyin qayta urinib ko‘ring.')}; // internet faqat aloqa uzilganda ayblanadi
           const f=uz&&!bloomB(b)?await uzBook(b,kat.uzOwn||new Set(),pct).catch(fail):oiB(b)?await oiBook(b,pct).catch(fail)
             :await call('GET','/catalog/'+encodeURIComponent(b[0]),undefined,{blob:true,ms:120000});if(gone())return;
           made=await openEpub(f);made.title=b[1];if(b[2])made.author=b[2];
