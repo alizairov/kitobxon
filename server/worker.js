@@ -1209,8 +1209,8 @@ async function bulk(req, env, me, id) {
   if (await env.DB.prepare('SELECT 1 FROM library WHERE id = ?').bind(id).first()) return { ok: 1, dup: 1 };
   await roomFor(env, size + c);
   // avval fayllar, keyin qator: yarmida uzilsa bazada faylsiz kitob qolmaydi, qayta yuborilganda fayl ustidan yoziladi
-  await store(env).put(await libKey(id, 'file'), all.slice(at));
-  if (c) await store(env).put(await libKey(id, 'cover'), all.slice(4 + n, at), { metadata: { type: String(x.type || '').slice(0, 60) } });
+  await store(env).put(await libKey(id, 'file'), new Uint8Array(all, at)); // nusxa olinmaydi: xotira 128 MB
+  if (c) await store(env).put(await libKey(id, 'cover'), new Uint8Array(all, 4 + n, c), { metadata: { type: String(x.type || '').slice(0, 60) } });
   // hash: asl faylniki (rasmlari yengillashtirilgan bo'lsa ham), o'sha fayl qayta tanlansa taniladi
   await env.DB.prepare('INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created, hidden, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
     .bind(id, String(x.title || '').slice(0, 300), String(x.author || '').slice(0, 300), x.art ? 1 : 0, size + c, x.hash, c ? 1 : 0, me.id, Date.now(), langCode(x.lang) || null).run();

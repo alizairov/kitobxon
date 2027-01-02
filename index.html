@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-wyDka6gxlsS4yvmot2GZ5hDYpq1bCjFiR8R2BXlWlUk='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-kmBxeHs4KrXxfWI0+MsI0QeXjd67M9lkVbPs6PuKBWI='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -109,6 +109,7 @@ input[type=file]{position:absolute;opacity:0;width:1px;height:1px}
 .cover b{max-width:100%;overflow-wrap:anywhere}.open .nm,.hero h1{overflow-wrap:anywhere}
 .tolib{display:none;margin:14px 0 0 18px;min-height:44px;color:inherit;text-decoration:underline;text-underline-offset:4px}.hero:has(~ #katin:not([hidden])) .tolib{display:inline-block}
 body.drag{outline:3px dashed var(--ink);outline-offset:-14px}
+.dirb{display:inline-flex;align-items:center;min-height:44px;padding:0 6px;font-weight:600;text-decoration:underline;text-underline-offset:3px;cursor:pointer}.dirb:focus-within{outline:2px solid currentColor;border-radius:8px}@media(max-width:700px){.dirb{display:none}}
 #bulk{position:fixed;left:50%;bottom:86px;transform:translateX(-50%);z-index:59;width:min(520px,calc(100vw - 24px));padding:16px 18px;border-radius:16px;background:var(--card);color:var(--ink);box-shadow:0 0 0 1px #00000014,0 14px 40px #0004}#bulk p{margin:0;font-size:15px;line-height:1.45;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}#bulk .bl{height:6px;margin:12px 0 6px;border-radius:3px;background:var(--line);overflow:hidden}#bulk .bl i{display:block;height:100%;background:var(--green)}#bulk .br{display:flex;flex-wrap:wrap;gap:4px 18px}#bulk button{min-height:40px;padding:0;text-decoration:underline;text-underline-offset:3px}
 #msg button{margin-left:14px;text-decoration:underline;text-underline-offset:3px;font:inherit;color:inherit}
 button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft button.pct{min-height:36px}
@@ -1857,7 +1858,7 @@ async function home(){
       o.append(coverOf(x),auto(el('b','nm',x.title)),el('span','',(x.where?iso(x.where)+' · ':'')+x.pct+'%'),el('span','',ago(x.last)));o.onclick=()=>read(x.id);box.append(o);return box}));
     $('#recent').replaceChildren(el('h2','','So‘nggi o‘qilganlar'),row);$('#recent').hidden=false}
   $('#shelf').hidden=!b;
-  const head=el('div','head'),ht=el('div');ht.append(el('h2','','Kitoblarim'));if(cloud.token)ht.append(el('p','',cloud.user?.owner?'Yangi kitob qo‘shganda u Kutubxonada boshqalarga ko‘rinish-ko‘rinmasligini o‘zingiz tanlaysiz.':'Yuklagan kitobingiz boshqa o‘quvchilarga ko‘rinmaydi. Sayt egasi yuklangan kitoblarni, kim qaysi kitobni ochib, qancha o‘qiganini, saytda qancha vaqt o‘tkazganini va kitob yoki hisob o‘chirilganini ko‘ra oladi; belgilaringiz matni unga ko‘rinmaydi.'));const own=!!(cloud.token&&cloud.user?.owner),acts=el('div','jacts');if(own)acts.append(jViewBtn());acts.append(picker('plus','Kitob qo‘shish',1));head.append(ht,acts);
+  const head=el('div','head'),ht=el('div');ht.append(el('h2','','Kitoblarim'));if(cloud.token)ht.append(el('p','',cloud.user?.owner?'Yangi kitob qo‘shganda u Kutubxonada boshqalarga ko‘rinish-ko‘rinmasligini o‘zingiz tanlaysiz.':'Yuklagan kitobingiz boshqa o‘quvchilarga ko‘rinmaydi. Sayt egasi yuklangan kitoblarni, kim qaysi kitobni ochib, qancha o‘qiganini, saytda qancha vaqt o‘tkazganini va kitob yoki hisob o‘chirilganini ko‘ra oladi; belgilaringiz matni unga ko‘rinmaydi.'));const own=!!(cloud.token&&cloud.user?.owner),acts=el('div','jacts');if(own)acts.append(jViewBtn(),dirBtn());acts.append(picker('plus','Kitob qo‘shish',1));head.append(ht,acts);
   const cards=books.map(b=>{
     const box=el('div','book'),o=el('button','open'),l=el('div','prog'),i=el('i');o.setAttribute('aria-label',b.title);i.style.width=(b.pct||0)+'%';l.append(i);
     const til=el('span','jtil'),c={b,box,o,til};til.hidden=true;
@@ -1917,7 +1918,7 @@ async function addMany(fs){
   if(cloud.on&&!cloud.token)return;
   const ok=fs.filter(f=>/\.epub$/i.test(f.name)||f.type==='application/epub+zip'),bad=[];let n=0,had=0;
   if(!ok.length)return say('Bu EPUB emas. Nomi .epub bilan tugaydigan fayllarni tanlang.');
-  if(cloud.token&&cloud.user?.owner&&ok.length>BULK)return bulkRun(ok.map(f=>({id:f.name.slice(0,280)+'|'+f.size,name:f.name,blob:async()=>f})));
+  if(cloud.token&&cloud.user?.owner&&ok.length>BULK)return bulkRun(ok.map(f=>({name:f.name,blob:async()=>f})));
   for(const[i,f]of ok.entries()){
     say('Kitoblar qo‘shilmoqda: '+(i+1)+' / '+ok.length,null,3e5);
     try{const id=f.name+'|'+f.size;if(await get('books',id)){had++;continue}
@@ -1950,7 +1951,7 @@ function bulkBar(){
 async function bulkRun(items){ // items: {id,name,blob(),done?()}
   if(mass.on)return say('Yuklash ketyapti, tugashini kuting.');
   mass.on=true;mass.off=false;const tok=cloud.token,all=items.length,bad=[],seen=new Set(),bar=bulkBar();let n=0,had=0,why='',halt=false;
-  const paint=()=>bar.set(n+had+bad.length,all,`Yuklanmoqda: ${num3(n+had+bad.length)} / ${num3(all)}`+(had?` · ${num3(had)} tasi saytda bor edi`:'')+(bad.length?` · ${bad.length} ta xato`:'')+'. Sahifani yopmang.');
+  const paint=()=>{try{sessionStorage.kitobxonRun=JSON.stringify([n+had+bad.length,all])}catch{}bar.set(n+had+bad.length,all,`Yuklanmoqda: ${num3(n+had+bad.length)} / ${num3(all)}`+(had?` · ${num3(had)} tasi saytda bor edi`:'')+(bad.length?` · ${bad.length} ta xato`:'')+'. Sahifani yopmang.')},RUN='kitobxonRun',tell=t=>call('POST','/log',{why:'yuklash '+t}).catch(()=>{});tell('boshlandi: '+all);
   const stop=el('button','','To‘xtatish');stop.onclick=()=>{halt=true;why='To‘xtatildi';stop.disabled=true};bar.acts(stop);paint();
   const warn=e=>{e.preventDefault();e.returnValue=''};addEventListener('beforeunload',warn);
   let lock;const wake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').then(x=>{if(mass.on)lock=x;else x.release()},()=>{})};wake();document.addEventListener('visibilitychange',wake);
@@ -1970,16 +1971,26 @@ async function bulkRun(items){ // items: {id,name,blob(),done?()}
       const body=new Blob([h.buffer,j,...(c?[c]:[]),o],{type:'application/octet-stream'}),r=await ask(()=>call('PUT','/bulk/'+encodeURIComponent(x.id),body,{ms:300000}));
       if(r.dup)had++;else n++;await x.done?.();paint();
     }catch(e){if(!halt)fail(x,e.uz?e.message.replace(/\.$/,''):'')}finally{b?.close()}};
-  for(let i=0;i<all&&!halt;i+=60)try{
+  let load=0;const take=async(x)=>{ // bitta kitob: o'qish, nusxasini tekshirish, yuborish. Katta fayllar bir vaqtda ochilmaydi (Safari xotirasi)
+    const w=x.size||0;while(load&&load+w>4e7)await new Promise(r=>setTimeout(r,100));if(halt)return;load+=w;
+    try{
+      try{x.hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await (await x.blob()).arrayBuffer()))].map(v=>v.toString(16).padStart(2,'0')).join('');miss=0}
+      catch{fail(x,'fayl o‘qilmadi');if(++miss>=15)quit('Brauzer fayllarni o‘qiy olmay qoldi: bir yo‘la juda ko‘p fayl tanlangan. Fayllarni emas, ular turgan papkani “Papka yuklash” bilan tanlang');return}
+      const twin=seen.has(x.hash);seen.add(x.hash);
+      if(twin||(await ask(()=>call('POST','/bulk',{list:[{id:x.id,hash:x.hash}]}))).have.length){had++;await x.done?.();paint();return}
+      await send(x);
+    }catch(e){quit(e.uz?e.message:'Kutilmagan xato')}finally{load-=w}};
+  let miss=0;
+  for(let i=0;i<all&&!halt;i+=200)try{ // avval nomi va hajmi bo'yicha: saytda bori umuman o'qilmaydi
     const part=[];
-    for(const x of items.slice(i,i+60)){if(halt)break;
-      try{const f=await x.blob();x.hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer()))].map(v=>v.toString(16).padStart(2,'0')).join('')}catch{fail(x,'fayl o‘qilmadi');continue}
-      if(seen.has(x.hash)){had++;await x.done?.();paint();continue}seen.add(x.hash);part.push(x)}
-    if(halt||!part.length)continue;
-    const have=new Set((await ask(()=>call('POST','/bulk',{list:part.map(x=>({id:x.id,hash:x.hash}))}))).have),todo=[];
+    for(const x of items.slice(i,i+200)){try{const f=await x.blob();x.size=f.size;x.id||=x.name.slice(0,280)+'|'+f.size;part.push(x)}catch{fail(x,'fayl o‘qilmadi')}}
+    if(!part.length)continue;
+    const have=new Set((await ask(()=>call('POST','/bulk',{list:part.map(x=>({id:x.id,hash:''}))}))).have),todo=[];
     for(const[k,x]of part.entries())if(have.has(k)){had++;await x.done?.()}else todo.push(x);
-    paint();let k=0;await Promise.all([0,1,2].map(async()=>{while(k<todo.length&&!halt)await send(todo[k++])}));
+    paint();let k=0;await Promise.all([0,1,2].map(async()=>{while(k<todo.length&&!halt)await take(todo[k++])}));
   }catch(e){quit(e.uz?e.message:'Kutilmagan xato')}
+  try{delete sessionStorage[RUN]}catch{}
+  tell(`tugadi: ${all} dan yangi ${n}, bor ${had}, xato ${bad.length}${halt?', sabab: '+why:''}${bad.length?' | '+bad.slice(0,3).join('; '):''}`);
   if(n&&cloud.token===tok)await call('POST','/bulk',{done:n}).catch(()=>{});
   mass.on=false;mass.off=halt;removeEventListener('beforeunload',warn);document.removeEventListener('visibilitychange',wake);lock?.release().catch(()=>{});
   const left=all-n-had-bad.length,x=el('button','','Yopish');x.onclick=()=>$('#bulk')?.remove();
@@ -1989,10 +2000,24 @@ async function bulkRun(items){ // items: {id,name,blob(),done?()}
   bar.acts(...(n||had?[go]:[]),...(bad.length>5?[list]:[]),x);
   if(cloud.token!==tok)return;libList=null;adm.books=null;if(!$('#home').hidden)home();sync();
 }
+// Papka: 8000 ta alohida fayl o'rniga brauzer bitta papkaga ruxsat oladi, fayllar navbati bilan ochiladi
+async function dropDirs(l){
+  say('Papka o‘qilmoqda…',null,3e5);const out=[];
+  const walk=async e=>{if(e.isFile){if(/\.epub$/i.test(e.name)&&!e.name.startsWith('._'))out.push({name:e.name,blob:()=>new Promise((ok,no)=>e.file(ok,no))});return}
+    const r=e.createReader();for(;;){const p=await new Promise((ok,no)=>r.readEntries(ok,no));if(!p.length)break;for(const x of p)await walk(x)}};
+  try{for(const e of l)await walk(e)}catch{return say('Papkani o‘qib bo‘lmadi. “Papka yuklash” tugmasi bilan tanlab ko‘ring.')}
+  $('#msg').hidden=true;if(!out.length)return say('Papkada EPUB kitob topilmadi.');
+  if(cloud.token&&cloud.user?.owner&&out.length>BULK)return bulkRun(out);
+  const fs=[];for(const x of out)try{fs.push(await x.blob())}catch{}addMany(fs);
+}
+function dirBtn(){ // faqat sayt egasiga
+  const l=el('label','dirb'),i=el('input','file');i.type='file';i.webkitdirectory=true;i.setAttribute('aria-label','Papka yuklash');i.onchange=()=>{const f=[...i.files].filter(f=>!f.name.startsWith('._'));i.value='';if(f.length)addMany(f)};l.append('Papka yuklash',i);return l}
+try{const r=JSON.parse(sessionStorage.kitobxonRun||'null');delete sessionStorage.kitobxonRun;if(r&&cloud.token)setTimeout(()=>{ // sahifa yuklash o'rtasida qayta ochilgan
+  call('POST','/log',{why:'yuklash uzildi: sahifa qayta ochildi, '+r.join(' / ')}).catch(()=>{});if(!mass.on)say(`Yuklash ${num3(r[0])} / ${num3(r[1])} da uzilib qolgan: sahifa qayta ochilgan. O‘sha papkani qayta tanlang, borlari o‘tkazib yuboriladi.`,null,6e4)},2500)}catch{}
 function wire(i){i.multiple=true;i.onchange=()=>{addMany(i.files);i.value=''}}
 let dragT;
 addEventListener('dragover',e=>{if(![...e.dataTransfer.types].includes('Files'))return;e.preventDefault();document.body.classList.add('drag');clearTimeout(dragT);dragT=setTimeout(()=>document.body.classList.remove('drag'),200)});
-addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();addMany(e.dataTransfer.files)});
+addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefault();const d=[...e.dataTransfer.items||[]].map(x=>x.webkitGetAsEntry?.()).filter(Boolean);if(d.some(x=>x.isDirectory)&&cloud.token)return dropDirs(d);addMany(e.dataTransfer.files)});
 
 /* ---------- O'zbekcha katalog: Vikimanba (wikisource.org) dagi o'zbekcha matnlar. Kitob id: "vikimanba:<nom>".
    Ro'yxat ham, kitob ham brauzerning o'zida yig'iladi: muallif sahifalaridan ro'yxat, tugma bosilganda matnlardan EPUB.

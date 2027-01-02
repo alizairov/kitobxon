@@ -16,12 +16,13 @@ def heavy():
     with zipfile.ZipFile(d,'a') as f:f.writestr('OEBPS/p.jpg',z.getvalue());f.writestr('OEBPS/f.ttf',random.Random(2).randbytes(300000))
     return d.getvalue()
 class Server:
-    def __init__(s):s.lib={};s.hash={};s.files={};s.fail=0;s.full=0;s.old=0;s.done=[]
+    def __init__(s):s.lib={};s.hash={};s.files={};s.fail=0;s.full=0;s.old=0;s.done=[];s.log=[]
     def __call__(s,r):
         q=r.request;path=urllib.parse.unquote(urllib.parse.urlparse(q.url).path);h={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'}
         J=lambda x,c=200:r.fulfill(headers=h,json=x,status=c)
         if q.method=='OPTIONS':return r.fulfill(status=204,headers=h)
         if path=='/me':return J({'user':{'name':'A','uid':'u1','owner':True,'cat':True},'literary':True,'own':False})
+        if path=='/log':s.log.append(q.post_data_json['why']);return J({'ok':1})
         if path.startswith('/admin'):return J({'error':'yo‘q'},404)
         if path=='/books':return J({'books':[]})
         if path=='/library':return J({'books':[{'id':k,'title':v['title'],'author':v['author'],'lang':v['lang'],'cover':0,'size':1,'can':1,'mine':1,'priv':1} for k,v in s.lib.items()]})
@@ -62,6 +63,11 @@ def main(pw,base):
     need(p.locator('#kbody .kgrid .kc').count()==N+1,'pastga tushganda hammasi '+str(p.locator('#kbody .kgrid .kc').count()))
     if os.environ.get('RASM'):p.evaluate('scrollTo(0,0)');p.wait_for_timeout(500);p.screenshot(path=os.environ['RASM']+'/kutubxona.png')
     p.goto(base);p.reload();p.wait_for_selector('input[type=file]',state='attached');put(p,fs[:N]);end(p);need('0 ta yangi' in p.inner_text('#bulk p') and '150 tasi saytda bor edi' in p.inner_text('#bulk p'),'qayta tanlashda o‘tkazib yuborildi')
+    dr=tempfile.mkdtemp();os.mkdir(dr+'/ichki')
+    for i in range(210):open(dr+('/ichki' if i%2 else '')+f'/p{i}.epub','wb').write(epub(K('en',1,1),title=f'Papka {i}'))
+    open(dr+'/rasm.txt','w').write('x');s=Server();p=page(s);p.locator('.dirb input').set_input_files(dr);end(p);need(len(s.lib)==210 and any('tugadi: 210 dan yangi 210' in x for x in s.log),f'papka tanlash {len(s.lib)} {s.log}')
+    p.evaluate("sessionStorage.kitobxonRun='[5,9]'");p.reload();need(until(p,lambda:'5 / 9 da uzilib' in p.inner_text('#msg')) and any('uzildi' in x for x in s.log),'qayta ochilganda aytildi')
+    s=Server();p=page(s);p.evaluate("void(Blob.prototype.arrayBuffer=()=>Promise.reject(Error('NotReadable')))");put(p,fs[:N]);need(until(p,lambda:'Papka yuklash' in p.inner_text('#bulk p')) and not s.lib,'o‘qib bo‘lmasa to‘xtaydi: '+p.inner_text('#bulk p')[:160])
     s=Server();s.full=30;p=page(s);put(p,fs[:N]);end(p);t=p.inner_text('#bulk p');need(t.startswith('Saytdagi joy to‘ldi') and 'qoldi' in t,'joy tugadi: '+t)
     # eski usulda qurilmada qolib ketganlari: sahifa ochilganda o'zi ketadi
     s=Server();p=page(s);p.evaluate("""n=>new Promise(ok=>{const r=indexedDB.open('kitobxon',1);r.onsuccess=()=>{const t=r.result.transaction(['books','files'],'readwrite');
