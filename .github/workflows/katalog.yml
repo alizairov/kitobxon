@@ -1,0 +1,19 @@
+name: Katalog ma'lumoti
+on:
+  push:
+    branches: ['katalog-malumot']
+    paths: ['.github/workflows/katalog.yml', 'yig.py']
+permissions:
+  contents: write
+jobs:
+  rdf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          curl -fsSL --retry 3 -A 'Sarvaraq/1.0 (+https://sarvaraq.uz)' -o /tmp/rdf.tar.bz2 https://www.gutenberg.org/cache/epub/feeds/rdf-files.tar.bz2
+          ls -l /tmp/rdf.tar.bz2
+          python3 yig.py /tmp/rdf.tar.bz2 rdf.tsv
+          git config user.name Claude; git config user.email noreply@anthropic.com
+          git add rdf.tsv; git commit -qm "Katalog ma'lumoti"; git push
