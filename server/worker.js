@@ -125,7 +125,7 @@ async function ownerId(env) {
 const EXTRA = '(SELECT k.key FROM keys k WHERE k.user = u.id) AS key, ' +
   // key_from: shu odamga kalitini ulashgan hisob (egasi ruxsati bilan bazada qo'yiladi)
   '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from, u.kat';
-const catOk = u => !!(u.owner || u.kat); // Katalog: sayt egasi va u ruxsat bergan odamlar (users.kat)
+const catOk = u => !!(u.owner || u.kat !== 0); // Katalog: kirgan hammaga ochiq (users.kat NULL yoki 1); egasi yopgan odamda 0
 const uidOf = async id => (await sha('uid:' + id)).slice(0, 24);
 const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: await uidOf(u.id), owner: !!u.owner, cat: catOk(u), bot: env.BOT_NAME }, literary: !!(u.key || u.lent || await ownerKey(env)), own: !!u.key });
 async function login(c, env) {
@@ -585,7 +585,7 @@ const list = async q => (await q.all()).results, ids = l => JSON.stringify(l.map
 async function adminAccess(req, env) { // katalogni odamga ochish yoki yopish
   if (req.method !== 'PUT') throw new Bad(404, 'Topilmadi');
   const q = await data(req, 1024), l = await list(env.DB.prepare('SELECT id FROM users'));
-  for (const u of l) if (await uidOf(u.id) === q.uid) { await env.DB.prepare('UPDATE users SET kat = ? WHERE id = ?').bind(q.cat ? 1 : null, u.id).run(); return { ok: 1 } }
+  for (const u of l) if (await uidOf(u.id) === q.uid) { await env.DB.prepare('UPDATE users SET kat = ? WHERE id = ?').bind(q.cat ? 1 : 0, u.id).run(); return { ok: 1 } }
   throw new Bad(404, 'Foydalanuvchi topilmadi');
 }
 async function adminUsers(req, env) {
@@ -607,7 +607,7 @@ async function adminUsers(req, env) {
   const count = kind => id => Math.min(used.get(id + '#' + kind)?.n || 0, SHARED[kind][0]), // chegaradan keyingi urinishlar ko'rsatilmaydi
     t = count('t'), e = count('e'), g = count('g'), owner = await ownerId(env);
   return { page, more, tracked, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: await Promise.all(l.map(async u => ({
-    uid: u.id === owner ? 'owner' : await uidOf(u.id), cat: !!u.kat, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
+    uid: u.id === owner ? 'owner' : await uidOf(u.id), cat: u.kat !== 0, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
     books: shelf.get(u.id)?.books || 0, marks: shelf.get(u.id)?.marks || 0, uploads: up.get(u.id)?.n || 0, size: up.get(u.id)?.size || 0,
     key: keyed.has(u.id), used: { t: t(u.id), e: e(u.id), g: g(u.id) } }))) };
 }
@@ -640,7 +640,7 @@ async function adminStats(req, env) {
     rows: Object.fromEntries(Object.entries(last.results[0]).map(([k, v]) => [k, v || 0])), db: last.meta?.size_after || null, voice: { n: voice.n, size: voice.size, max: VOICE_SIZE } };
   statsMemo.set(env.DB, x); return x;
 }
-/* Katalog: bepul kitob manbalaridan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat egasi yoki u ruxsat bergan odam bosganda, oldindan hech narsa yuklanmaydi.
+/* Katalog: bepul kitob manbalaridan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat kirgan odam (egasi katalogni yopmagan bo'lsa) bosganda, oldindan hech narsa yuklanmaydi.
    Id: "gutenberg:<raqam>", "hindawi:<raqam>", "wikisource:<arabcha Vikimanbadagi sahifa nomi>". Har manbaga faqat o'z domenlaridan so'rov ketadi (yo'naltirishda ham). */
 const CATALOG = /^(gutenberg|hindawi|wikisource|bloom):(.+)$/, isCat = id => CATALOG.test(id) || /^(vikimanba|openiti):/.test(id); // vikimanba (o'zbekcha) va openiti (arabcha, CC BY-NC-SA): brauzerning o'zida yig'iladi (serverdan olinmaydi)
 const SOURCES = {
@@ -675,7 +675,6 @@ async function catalog(me, full) {
   const [, kind, id] = CATALOG.exec(/^\d+$/.test(full || '') ? 'gutenberg:' + full : full || '') || []; // faqat raqam: Gutenberg (eski sahifalar shunday so'raydi)
   const src = SOURCES[kind];
   if (!src || !src.id.test(id)) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
-  if (kind !== 'gutenberg' && !me.owner) throw new Bad(403, 'Arabcha katalog hozircha faqat sayt egasi uchun'); // o'zbekcha bolalar kitoblari (bloom) ham shu qoidada // boshlanishida faqat egaga; ochish uchun shu qatorni olib tashlang
   if (many('catalog:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
   for (const kinds of src.mirrors(id)) {
     let big = false, broken = false;
@@ -807,7 +806,7 @@ async function books(req, env, me, id, part, ctx) {
   }
   if (part === 'file' || part === 'cover') {
     const cat = isCat(id); // katalog kitobi: bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
-    if (cat && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
+    if (cat && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun yopilgan');
     const mine = await env.DB.prepare('SELECT file, cover FROM books WHERE user = ? AND id = ? AND deleted = 0').bind(me.id, id).first();
     if (!mine) throw new Bad(404, 'Kitob topilmadi');
     if (m === 'PUT') {
@@ -867,7 +866,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
   if ((p[0] === 'catalog' || p[0] === 'admin' && p[1] === 'gutenberg') && m === 'GET') { // ikkinchisi: eski ochiq sahifalar
-    if (!catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
+    if (!catOk(me)) throw new Bad(403, 'Katalog siz uchun yopilgan');
     return catalog(me, p[0] === 'catalog' ? p[1] : p[2]);
   }
   if (p[0] === 'admin') return admin(req, env, me, p[1], p[2], p[3]);

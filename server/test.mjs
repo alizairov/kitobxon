@@ -559,7 +559,7 @@ const tests = {
     if (w.db.prepare('SELECT COUNT(*) n FROM library').get().n || w.kv.size) return 'qoldi';
   },
   /* ---------- Katalog: Project Gutenberg ---------- */
-  async 'gutenberg: egasi oladi; yo‘q bo‘lsa keyingi turi, katta bo‘lsa rasmsizi; xatolar'() {
+  async 'gutenberg: kirgan odam oladi; yo‘q bo‘lsa keyingi turi, katta bo‘lsa rasmsizi; xatolar'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), real = globalThis.fetch;
     let seen = [], plan = {};
     globalThis.fetch = async (url, o) => { url = String(url); const mirror = url.startsWith('https://gutenberg.pglaf.org/'); if (!mirror && !url.startsWith('https://www.gutenberg.org/')) return real(url, o);
@@ -579,7 +579,8 @@ const tests = {
       for (const p of [403, 429, 503, 'timeout', new TextEncoder().encode('<html>')]) { r = await get({ '-images-3.epub': p }); if (r.status !== 502 || !r.json.error.startsWith('Kitobni hozir olib')) return '502: ' + p + ' ' + r.status }
       r = await get({ '-images-3.epub': 403, mirror: epub(7) }); if (r.status !== 200 || r.buf[10] !== 7) return 'nusxa server ' + r.status;
       r = await get({ '-images-3.epub': epub(1, 9 * 1024 * 1024), '.epub': epub(3) }); if (r.status !== 200 || r.buf[10] !== 3) return 'og‘ir rasmli';
-      if ((await get({}, b)).status !== 403 || seen.length) return '403';
+      if ((await get({ '-images-3.epub': epub(1) }, b)).status !== 200) return 'oddiy odam ololmadi';
+      w.db.prepare("UPDATE users SET kat = 0 WHERE name = 'u2' OR username = 'u2'").run(); if ((await get({}, b)).status !== 403 || seen.length) return '403';
       if ((await get({}, '')).status !== 401 || seen.length) return '401';
       for (const id of ['0', '012', 'abc', '12345678', '1.5']) if ((await get({}, a, id)).status !== 400 || seen.length) return '400: ' + id;
       let last; for (let i = 0; i < 31; i++) last = await get({ '-images-3.epub': epub(1) }); if (last.status !== 429) return 'chegara ' + last.status;
@@ -596,7 +597,7 @@ const tests = {
       r = await get('wikisource:مقدمة ابن خلدون'); if (r.status !== 200 || seen[0] !== 'https://ws-export.wmcloud.org/?lang=ar&format=epub&page=' + encodeURIComponent('مقدمة ابن خلدون')) return 'vikimanba ' + r.status;
       for (const id of ['shamela:1', 'hindawi:../1', 'hindawi:abc', 'wikisource:a|b', 'boshqa:1']) if ((await get(id)).status !== 400 || seen.length) return '400: ' + id;
       plan = () => new Response('<html>'); r = await get('hindawi:1'); if (r.status !== 502 || !r.json.error.startsWith('Kitobni hozir')) return 'html ' + r.status;
-      if ((await w.call('GET', '/catalog/hindawi:13808161', { token: await w.user(2) })).status !== 403) return 'egasidan boshqa oldi'; // boshlanishida faqat sayt egasiga
+      if ((await w.call('GET', '/catalog/hindawi:13808161', { token: await w.user(2) })).status !== 502) return 'oddiy odamga yopiq'; // 502: soxta manba javobi, ruxsat bor
       plan = () => new Response(null, { status: 302, headers: { location: 'https://evil.test/x.epub' } });
       r = await get('hindawi:2'); if (r.status !== 502 || seen.length !== 1) return 'begona domenga yo‘naltirildi';
       await w.call('PUT', '/books/hindawi:3', { token: a, body: { title: 'x' } });
@@ -604,16 +605,20 @@ const tests = {
       if ((await w.call('PUT', '/library/hindawi:3', { token: a, body: { shared: true } })).status !== 403) return 'ulashildi';
     } finally { globalThis.fetch = real }
   },
-  async 'katalogni egasi ochadi: boshqa odam oladi, begona yuklay olmaydi, yopilsa to‘xtaydi'() {
+  async 'katalog kirgan hammaga ochiq; egasi yopgan odam ololmaydi va yuklay olmaydi, qayta ochsa bo‘ladi'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3), real = globalThis.fetch;
     globalThis.fetch = async (u, o) => String(u).includes('gutenberg.') ? new Response(epub(1)) : real(u, o);
     try {
       const me = async t => (await w.call('GET', '/me', { token: t })).json.user, get = t => w.call('GET', '/catalog/11', { token: t });
       const uid = (await w.call('POST', '/admin/users', { token: a, body: { q: 'u2' } })).json.users[0].uid, set = (t, cat) => w.call('PUT', '/admin/access', { token: t, body: { uid, cat } });
-      if ((await get(b)).status !== 403 || (await me(b)).cat || !(await me(a)).cat) return 'boshida ochiq';
-      if ((await set(b, true)).status !== 403 || (await set(c, true)).status !== 403) return 'o‘ziga ocha oldi';
+      const users = async () => (await w.call('POST', '/admin/users', { token: a, body: {} })).json.users;
+      if ((await get(b)).status !== 200 || (await get(c)).status !== 200 || (await get('')).status !== 401 || !(await me(b)).cat || !(await me(a)).cat || !(await users()).every(u => u.cat)) return 'boshida yopiq';
+      if ((await set(c, false)).status !== 403) return 'begona yopa oldi';
+      if ((await set(a, false)).status !== 200 || (await me(b)).cat || (await get(b)).status !== 403 || (await users()).filter(u => !u.cat).length !== 1) return 'yopilmadi';
+      if ((await set(b, true)).status !== 403) return 'o‘ziga ocha oldi';
       if ((await set(a, true)).status !== 200 || !(await me(b)).cat || (await get(b)).status !== 200) return 'ochilmadi';
-      if ((await get(c)).status !== 403 || (await me(c)).cat || (await w.call('GET', '/admin/books', { token: b })).status !== 403) return 'ortiqcha ruxsat';
+      if ((await w.call('GET', '/admin/books', { token: b })).status !== 403) return 'ortiqcha ruxsat';
+      w.db.prepare("UPDATE users SET kat = 0 WHERE name = 'u3' OR username = 'u3'").run(); if ((await get(c)).status !== 403) return 'c yopilmadi';
       const put = async (t, x) => { await w.call('PUT', '/books/gutenberg:11', { token: t, body: { title: 'x' } }); return (await w.call('PUT', '/books/gutenberg:11/file', { token: t, raw: x })).status };
       net.sent = [];
       if (await put(c, epub(9)) !== 403) return 'begona yukladi';
