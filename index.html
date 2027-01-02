@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-+UgLCr9KnKYbX5ey6tLyI1yl23wgnPkpKtia7gpjmDI='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-zUiW0SwYsHJWSFZdptAGrxQNzsmvkkxKo6RRiXEjaDo='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -1591,8 +1591,17 @@ function libCard(b){ // sayt egasi ochgan kitob
   c.onclick=()=>kat.mine.has(b.id)?read(b.id):take(b);katBadge(c);
   bahoNames().then(()=>{const g=baho.nm?.[bahoKey(b.title,b.author)];if(!g||c.querySelector('.kst'))return;const t=bahoTag(g);c.append(bahoLine(g));if(t)c.querySelector('.cover').append(el('mark','ktag',t[0]));c.dataset.label+=bahoSay(g);katBadge(c)});
   return c}
-const libFind=()=>{const w=kat.q.split(' ').map(x=>' '+x);return kat.q&&!katOn()&&!(kat.g>=0&&kat.g!=null)?(libList||[]).filter(b=>{const a=' '+katNorm(b.title)+' '+katNorm(b.author||'');return w.every(x=>a.includes(x))}):[]};
-async function katMine(){kat.mine=new Set((await all('books').catch(()=>[])).map(b=>b.id));$$('#kbody .kc').forEach(katBadge)}
+// Sayt egasi ochgan kitob qaysi til yorlig'ida turadi: ochib ko'rilgan bo'lsa matnidan aniqlangan tili, aks holda nomi bo'yicha. Yorlig'i yo'q tillar (rus, turk...) inglizcha yonida qoladi
+function titleLang(t){
+  t=String(t||'');if((t.match(AR_LETTER)||[]).length>(t.match(/\p{L}/gu)||[]).length/2)return'ar';
+  if(/[ўқғҳ]/i.test(t)||/(?<!\p{L})[og]['’‘ʻʼ`´](?!clock|er\b)[a-z]/iu.test(t)&&!/(?<!\p{L})O['’‘ʻʼ`´]\p{Lu}\p{Ll}/u.test(t)||/\p{L}[og]['’‘ʻʼ`´](?!(s|d|ll|re|ve|er|t|m)\b)[a-z]/iu.test(t))return'uz';
+  const w=t.toLowerCase().match(/\p{L}+/gu)||[];if(w.some(x=>/^(the|and|of|to|in|is|for|with|his|her|my)$/.test(x)))return'en';
+  return w.some(x=>/^(va|bir|bilan|uchun|haqida|qissasi|hikoyalar|hikoyalari|ertaklar|ertaklari|kitobi|dunyoning|ikki|yulduzli|kecha|kunduz)$|^\p{L}{3,}(lari|dagi|larning)$/u.test(x))?'uz':'en';
+}
+const libLang=b=>{const l=kat.tl?.get(b.id);return l?l==='ar'||l==='uz'?l:'en':titleLang(b.title)}, libHere=()=>(libList||[]).filter(b=>libLang(b)===kat.lang);
+const libFind=()=>{const w=kat.q.split(' ').map(x=>' '+x);return kat.q&&!katOn()&&!(kat.g>=0&&kat.g!=null)?libHere().filter(b=>{const a=' '+katNorm(b.title)+' '+katNorm(b.author||'');return w.every(x=>a.includes(x))}):[]};
+async function katMine(){const l=await all('books').catch(()=>[]),ids=()=>libHere().map(b=>b.id).join(),old=ids();kat.mine=new Set(l.map(b=>b.id));kat.tl=new Map(l.filter(b=>b.lang).map(b=>[b.id,b.lang]));
+  if(ids()!==old&&kat.top&&(kat.q||kat.g==null&&!katOn()))katDraw(kat.n);else $$('#kbody .kc').forEach(katBadge)}
 function katDraw(keep){
   const body=$('#kbody');kat.see?.disconnect();
   if(!kat.top){const p=el('p','knote',kat.err?'Kutubxona ochilmadi. Internetni tekshiring.':'Yuklanmoqda…');p.setAttribute('role','status');
@@ -1600,8 +1609,8 @@ function katDraw(keep){
   const head=(title,more)=>{const h=el('div','khd');h.append(el('h2','',title));if(more!=null){const m=el('button','','Hammasi ›');m.setAttribute('aria-label',title+': hammasi');m.onclick=()=>katGo(more);h.append(m)}return h};
   if(!kat.q&&kat.g==null&&!katOn()){
     const row=(title,g,l)=>{if(!l.length)return[];const r=el('div',isAr()?'krow ar':'krow');r.append(...l.map(katCard));return[head(title,g),r]};
-    const own=el('div','krow');own.append(...(libList||[]).map(libCard));
-    return body.replaceChildren(...(libList?.length?[head('Saytga qo‘shilgan kitoblar'),own]:[]),...row(isAr()?'Tavsiya etiladi':'Eng ommaboplari',-1,kat.top.slice(0,20)),...row('O‘quvchilar eng yuqori baholaganlar',undefined,kat.top.filter(b=>bahoOf(b)?.[1]>=2e4).sort((a,b)=>bahoOf(b)[0]-bahoOf(a)[0]).slice(0,20)),...kat.genres.flatMap((x,i)=>row(x[1],i,kat.top.filter(b=>b[3]&1<<i).slice(0,15))));
+    const mine=libHere(),own=el('div','krow');own.append(...mine.map(libCard));
+    return body.replaceChildren(...(mine.length?[head('Saytga qo‘shilgan kitoblar'),own]:[]),...row(isAr()?'Tavsiya etiladi':'Eng ommaboplari',-1,kat.top.slice(0,20)),...row('O‘quvchilar eng yuqori baholaganlar',undefined,kat.top.filter(b=>bahoOf(b)?.[1]>=2e4).sort((a,b)=>bahoOf(b)[0]-bahoOf(a)[0]).slice(0,20)),...kat.genres.flatMap((x,i)=>row(x[1],i,kat.top.filter(b=>b[3]&1<<i).slice(0,15))));
   }
   kat.l=katList();kat.n=0;const mineL=libFind();kat.sh=mineL.length;
   const h=head(kat.q?'Qidiruv natijalari':kat.g==null?'Barcha kitoblar':kat.g<0?(isAr()?'Tavsiya etiladi':'Eng ommaboplari'):kat.genres[kat.g][1]),count=el('p','kcount');count.setAttribute('role','status');h.append(count);
