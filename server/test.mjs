@@ -143,6 +143,9 @@ const tests = {
     if (me.json.user.bot !== 'bot') return 'bot nomi yo‘q';
     if ((await add(w, a, id, epub(1))).status !== 200) return 'yuklanmadi';
     if ((await w.call('GET', `/books/${P(id)}/file`, { token: a })).status !== 200) return 'o‘z fayli ochilmadi';
+    { const l = (await w.call('GET', '/library', { token: a })).json.books; if (l.length !== 1 || !l[0].priv) return 'egasi yopiq kitobini Kutubxonada ko‘rmadi';
+      if ((await w.call('GET', '/library', { token: b })).json.books.length) return 'yopiq kitob boshqaga ko‘rindi';
+      if ((await w.call('POST', '/library/' + P(id), { token: b })).status !== 404) return 'yopiq kitobni boshqa odam oldi' }
     await w.call('PUT', '/library/' + P(id), { token: a, body: { shared: true } });
     if ((await w.call('GET', '/library', { token: b })).json.books.length !== 1) return 'kutubxonada yo‘q';
     if ((await w.call('POST', '/library/' + P(id), { token: b })).status !== 200) return 'olinmadi';
