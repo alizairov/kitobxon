@@ -926,5 +926,9 @@ export default {
     if (!r.headers.has('cache-control')) r.headers.set('cache-control', 'no-store'); // kirish kaliti va shaxsiy ma'lumot saqlanib qolmasin
     return r;
   },
-  async scheduled(event, env, ctx) { await move(env).catch(e => console.error('move', String(e))) },
+  async scheduled(event, env, ctx) { // ko'chirish qanday borayotgani keylog jadvaliga yoziladi (user = 'r2')
+    if (!env.BUCKET || await isMoved(env)) return;
+    let why; try { const n = await move(env); why = `r2: ${n} ta fayl ko'chdi${moved ? ', tugadi' : ''}` } catch (e) { console.error('move', String(e)); why = 'r2 xato: ' + String(e).slice(0, 200) }
+    await env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), 'r2', why).run().catch(() => {});
+  },
 };
