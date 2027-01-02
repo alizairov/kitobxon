@@ -747,7 +747,7 @@ async function account(env, me) {
     await env.DB.prepare('UPDATE books SET file = 0 WHERE user = ? AND id = ?').bind(me.id, b.id).run();
   }
   if (up.length === WIPE || old.length === WIPE) return { more: 1 };
-  await env.DB.prepare('DELETE FROM daily WHERE user = ?').bind(me.id).run().catch(() => {}); // jadval hali bo'lmasligi mumkin
+  for (const t of ['daily', 'spent']) await env.DB.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(me.id).run().catch(() => {}); // jadval hali bo'lmasligi mumkin
   await env.DB.batch([ // oxirida hammasi birga: sessiya va hisob
     'DELETE FROM keys WHERE user = ?1', 'UPDATE users SET key_from = NULL WHERE key_from = ?1', 'DELETE FROM books WHERE user = ?1',
     "DELETE FROM usage WHERE user IN (?1, ?1 || '#t', ?1 || '#e', ?1 || '#g', ?1 || '#m')", 'DELETE FROM keylog WHERE user = ?1', 'DELETE FROM logins WHERE user = ?1',
@@ -795,6 +795,17 @@ async function touch(env, id) {
   await env.DB.prepare('INSERT OR IGNORE INTO daily (day, user) VALUES (?, ?)').bind(day, id).run();
   if (due(env, 'daily', DAY)) await env.DB.prepare('DELETE FROM daily WHERE day < ?').bind(day - KEEP_DAYS).run();
 }
+/* ---------- Saytda o'tkazilgan vaqt (spent jadvali). Sayt ochiq va ishlatilayotgan soniyalarni yuboradi: s jami, r shundan kitob ochiq turgani.
+   Oxirgi yozuvdan beri o'tgan vaqtdan ko'p qo'shilmaydi: ikki qurilma birga ochiq bo'lsa ham vaqt ikki marta sanalmaydi. Jadval bo'lmasa jim o'tkaziladi ---------- */
+const ONLINE = 4 * 60e3; // sayt har 2 daqiqada yuboradi
+async function addTime(req, env, me) {
+  const q = await data(req, 1024), s = Math.min(num(q.s), 4 * 3600), r = Math.min(num(q.r), s), now = Date.now();
+  if (!s || many('time:' + me.id, 60, 600e3)) return { ok: 1 };
+  const cap = x => `${x} = ${x} + MIN(excluded.${x}, MAX(0, (excluded.at - at) / 1000 + 2))`;
+  await env.DB.prepare(`INSERT INTO spent (user, day, sec, read, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user, day) DO UPDATE SET ${cap('sec')}, ${cap('read')}, at = excluded.at`)
+    .bind(me.id, dayOf(now), s, r, now).run().catch(() => {});
+  return { ok: 1 };
+}
 /* ---------- Faqat sayt egasiga: barcha yuklangan kitoblar (u joylanganiga javobgar). Alohida yo'l: /books dagi tekshiruv hamma uchun o'zgarmaydi ---------- */
 async function adminBooks(req, env, me, id, part) {
   if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
@@ -831,7 +842,8 @@ async function adminUsers(req, env) {
   const where = find ? "WHERE name LIKE ?1 ESCAPE '\\' OR username LIKE ?1 ESCAPE '\\'" : '', args = find ? [like] : [];
   const select = (cols, order) => list(env.DB.prepare(`SELECT id, name, username, created, kat${cols} FROM users ${where} ORDER BY ${order} LIMIT ${size + 1} OFFSET ${page * size}`).bind(...args));
   let tracked = true, l;
-  try { l = await select(', seen', q.sort === 'active' ? 'seen DESC, created DESC' : 'created DESC') } catch { tracked = false; l = await select('', 'created DESC') }
+  const long = () => select(', seen', 'COALESCE((SELECT SUM(sec) FROM spent WHERE spent.user = users.id), 0) DESC, created DESC');
+  try { l = q.sort === 'time' && await long().catch(() => null) || await select(', seen', q.sort === 'active' ? 'seen DESC, created DESC' : 'created DESC') } catch { tracked = false; l = await select('', 'created DESC') }
   const more = l.length > size; l = l.slice(0, size);
   const who = ids(l), by = rows => new Map(rows.map(r => [r.user, r]));
   const shelf = by(await list(env.DB.prepare(`SELECT user, COUNT(*) AS books, MAX(last) AS read,
@@ -841,11 +853,16 @@ async function adminUsers(req, env) {
   const shelfList = Map.groupBy(await list(env.DB.prepare(`SELECT user, title, pct, last FROM (SELECT user, title, pct, last, ROW_NUMBER() OVER (PARTITION BY user ORDER BY last DESC) AS k
     FROM books WHERE deleted = 0 AND user IN (SELECT value FROM json_each(?))) WHERE k <= 30 ORDER BY last DESC`).bind(who)), r => r.user);
   const keyed = by(await list(env.DB.prepare('SELECT user FROM keys WHERE user IN (SELECT value FROM json_each(?))').bind(who)));
+  const now = Date.now(), today = dayOf(now); // vaqt jadvali hali bo'lmasa: null
+  const times = await list(env.DB.prepare(`SELECT user, SUM(sec) AS total, SUM(read) AS read, SUM(CASE WHEN day = ?2 THEN sec ELSE 0 END) AS d1, SUM(CASE WHEN day > ?2 - 7 THEN sec ELSE 0 END) AS d7, MAX(at) AS at
+    FROM spent WHERE user IN (SELECT value FROM json_each(?1)) GROUP BY user`).bind(who, today)).then(by, () => null);
+  const online = times && (await env.DB.prepare('SELECT COUNT(DISTINCT user) AS n FROM spent WHERE at > ?').bind(now - ONLINE).first()).n;
+  const time = id => { if (!times) return null; const { total = 0, read = 0, d1 = 0, d7 = 0, at = 0 } = times.get(id) || {}; return { total, read, d1, d7, on: at > now - ONLINE } };
   const used = by(await list(env.DB.prepare("SELECT user, n FROM usage WHERE day = ?2 AND user IN (SELECT j.value || k.value FROM json_each(?1) j, json_each('[\"#t\",\"#e\",\"#g\"]') k)").bind(who, Math.floor(Date.now() / DAY))));
   const count = kind => id => Math.min(used.get(id + '#' + kind)?.n || 0, SHARED[kind][0]), // chegaradan keyingi urinishlar ko'rsatilmaydi
     t = count('t'), e = count('e'), g = count('g'), owner = await ownerId(env);
-  return { page, more, tracked, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: await Promise.all(l.map(async u => ({
-    uid: u.id === owner ? 'owner' : await uidOf(u.id), cat: u.kat !== 0, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
+  return { page, more, tracked, online, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: await Promise.all(l.map(async u => ({
+    uid: u.id === owner ? 'owner' : await uidOf(u.id), cat: u.kat !== 0, name: u.name || '', username: u.username || '', created: u.created, seen: Math.max(u.seen || 0, times?.get(u.id)?.at || 0) || null, time: time(u.id), read: shelf.get(u.id)?.read || null,
     books: shelf.get(u.id)?.books || 0, marks: shelf.get(u.id)?.marks || 0, uploads: up.get(u.id)?.n || 0, size: up.get(u.id)?.size || 0,
     list: (shelfList.get(u.id) || []).map(b => ({ title: b.title || '', pct: b.pct || 0, last: b.last || null })),
     key: keyed.has(u.id), used: { t: t(u.id), e: e(u.id), g: g(u.id) } }))) };
@@ -862,7 +879,10 @@ async function adminStats(req, env) {
   const joined = new Map((await list(env.DB.prepare('SELECT CAST((created + ?2) / 86400000 AS INTEGER) AS d, COUNT(*) AS n FROM users WHERE created >= ?1 GROUP BY d').bind(since(30), TZ))).map(r => [r.d, r.n]));
   const daily = await maybe(list(env.DB.prepare('SELECT day AS d, COUNT(*) AS n FROM daily WHERE day > ? GROUP BY day').bind(today - 30)));
   const first = daily && (await maybe(one('SELECT MIN(day) AS d FROM daily')))?.d, on = new Map((daily || []).map(r => [r.d, r.n]));
-  const days = Array.from({ length: 30 }, (_, i) => { const d = today - 29 + i; return { day: start(d) + DAY / 2, new: joined.get(d) || 0, active: first && d >= first ? on.get(d) || 0 : null } });
+  const spent = await maybe(list(env.DB.prepare('SELECT day AS d, SUM(sec) AS n FROM spent WHERE day > ? GROUP BY day').bind(today - 30)));
+  const from = spent && (await maybe(one('SELECT MIN(day) AS d FROM spent')))?.d, secs = new Map((spent || []).map(r => [r.d, r.n])), sum = n => (spent || []).reduce((a, r) => a + (r.d > today - n ? r.n : 0), 0);
+  const time = spent && { d1: sum(1), d7: sum(7), d30: sum(30), since: from ? start(from) + DAY / 2 : null };
+  const days = Array.from({ length: 30 }, (_, i) => { const d = today - 29 + i; return { day: start(d) + DAY / 2, new: joined.get(d) || 0, active: first && d >= first ? on.get(d) || 0 : null, min: from && d >= from ? Math.round((secs.get(d) || 0) / 60) : null } });
   const states = await env.DB.prepare("SELECT MIN(hidden, 2) AS h, COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM library WHERE id NOT LIKE 'down:%' GROUP BY h").all();
   const st = new Map(states.results.map(r => [r.h, r])), lib = { shared: st.get(0)?.n || 0, private: st.get(1)?.n || 0, down: st.get(2)?.n || 0, size: states.results.reduce((a, r) => a + r.size, 0), max: libSize(env), userMax: +env.USER_SIZE || USER_SIZE };
   const owner = await ownerId(env);
@@ -875,7 +895,7 @@ async function adminStats(req, env) {
   // jadval o'lchami: katta jadvallar sanalmaydi (har sanash hamma qatorni o'qiydi), oxirgi rowid yuqori chegara bo'ladi
   const last = await env.DB.prepare('SELECT (SELECT MAX(rowid) FROM translations) AS translations, (SELECT MAX(rowid) FROM books) AS books, (SELECT MAX(rowid) FROM usage) AS usage, (SELECT MAX(rowid) FROM sessions) AS sessions').all();
   const voice = await one('SELECT COUNT(*) AS n, COALESCE(SUM(bytes), 0) AS size FROM voice');
-  const x = { at: now, users, active, since: first ? start(first) + DAY / 2 : null, days, library: lib, top: top.map(({ h, ...b }) => ({ ...b, state: ['shared', 'private', 'down'][h] })), gemini,
+  const x = { at: now, users, active, time, since: first ? start(first) + DAY / 2 : null, days, library: lib, top: top.map(({ h, ...b }) => ({ ...b, state: ['shared', 'private', 'down'][h] })), gemini,
     rows: Object.fromEntries(Object.entries(last.results[0]).map(([k, v]) => [k, v || 0])), db: last.meta?.size_after || null, voice: { n: voice.n, size: voice.size, max: VOICE_SIZE } };
   statsMemo.set(env.DB, x); return x;
 }
@@ -1104,6 +1124,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'speak' && m === 'POST') return speak(req, env, me);
   if (p[0] === 'voice' && m === 'POST') return studio(req, env, me, ctx);
   if (p[0] === 'log' && m === 'POST') { const why = String((await data(req, 16 * 1024)).why || '').slice(0, 300); if (!many('log:' + me.id, 30, 3600e3)) await note(env, me, 'sayt: ' + why); return { ok: 1 } }
+  if (p[0] === 'time' && m === 'POST') return addTime(req, env, me);
   if (p[0] === 'key') return keys(req, env, me);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
