@@ -31,6 +31,7 @@ globalThis.fetch = async (url, opt = {}) => {
   if (bad && (bad === 400 || !url.includes('pageSize=1000'))) return new Response('xato: ' + opt.headers['x-goog-api-key'], { status: bad });
   if (url.includes('pageSize=1000')) return Response.json({ models: [{ name: 'models/gemini-3-flash', supportedGenerationMethods: ['generateContent'] }] });
   if (url.endsWith('/interactions')) return new Response(new Uint8Array(30000));
+  if (url.includes(':generateContent') && net.slow) await new Promise(f => setTimeout(f, net.slow));
   if (url.includes(':generateContent')) return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(net.gemini) }] } }] });
   throw Error('kutilmagan so‘rov ' + url);
 };
@@ -782,6 +783,23 @@ const tests = {
       net.fail[OWN] = 429; net.alt = null; net.cf = null;
       r = await w3.call('POST', '/translate', { token: d, body: { list: ['x'] } }); if (r.status !== 429) return 'zaxirasiz holat ' + r.status;
     } finally { reset() }
+  },
+  async 'bosilgan bo‘lak (fast): Gemini 1,5 soniyada javob bermasa zaxira yonma-yon so‘raladi; Gemini’ning kechikkan javobi keshga yoziladi'() {
+    const OWN = 'O'.repeat(39);
+    try {
+      const w = await world({ GROQ_KEY: 'gk' }), a = await w.user(1);
+      await w.call('PUT', '/key', { token: a, body: { key: OWN } });
+      await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+      const tr = (text, fast) => { net.altCalls = []; return w.call('POST', '/translate', { token: a, body: { id: 'pub', list: [text], ...(fast ? { fast: 1 } : {}) } }) };
+      net.alt = { 'api.groq.com': { models: ['openai/gpt-oss-120b'], reply: () => '{"r":[{"i":0,"t":"tez"}]}' } };
+      net.gemini = [{ i: 0, t: 'asl' }];
+      let r = await tr('quick', true); if (r.json.list?.[0] !== 'asl' || net.altCalls.length) return 'Gemini tez javob berganda zaxira chaqirildi';
+      net.slow = 2600; let t0 = Date.now(); r = await tr('slow one', true); const ms = Date.now() - t0;
+      if (r.json.list?.[0] !== 'tez' || r.json.alt?.[0] !== true || ms > 2300) return 'zaxira yutmadi: ' + JSON.stringify(r.json) + ' ' + ms + ' ms';
+      await Promise.all(w.waits); net.slow = 0; net.calls = [];
+      r = await tr('slow one'); if (r.json.list[0] !== 'asl' || r.json.alt[0] !== false || net.calls.some(x => x.url.includes(':generateContent'))) return 'kechikkan Gemini javobi saqlanmadi ' + JSON.stringify(r.json);
+      net.slow = 2600; t0 = Date.now(); r = await tr('no hurry'); if (r.json.list[0] !== 'asl' || Date.now() - t0 < 2500 || net.altCalls.length) return 'fast so‘ralmaganda ham zaxira yonma-yon ketdi';
+    } finally { net.slow = 0; net.alt = null; net.altCalls = [] }
   },
 };
 

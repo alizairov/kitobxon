@@ -1574,7 +1574,7 @@ async function prefetch(){ // ochiq sahifa, keyin navbatdagi sahifa
 }
 
 /* ---------- Adabiy tarjima (Gemini, foydalanuvchining o'z kaliti bilan) ---------- */
-const ai={key:'',models:[],block:{},lane:{},asked:new Set(),bad:''};
+const ai={key:'',models:[],block:{},lane:{},asked:new Set(),since:new Map(),bad:''};
 try{ai.key=localStorage.kitobxonKey||''}catch{}
 const API='https://generativelanguage.googleapis.com/v1beta/models';
 const aiHead=k=>({'x-goog-api-key':k,'content-type':'application/json'});
@@ -1617,8 +1617,8 @@ const arCount=(text,list)=>arFit(arWords(text),list).filter(x=>x&&x.u).length; /
 const arFull=(text,list)=>arCount(text,list)===arWords(text).length;
 /*ARFIT-END*/
 // arabcha bo'lakda tarjima bor-u, biror so'zining tahlili yetishmasa, u yana so'raladi (ko'pi bilan ikki marta); qaysi javob to'liqroq bo'lsa, o'sha qoladi
-// zaxira modeldan kelgan tarjima (alt) ham vaqtincha: 6 soatdan keyin Gemini'dan yana so'rab ko'riladi
-const lacks=(g,q)=>{const r=ready.get(g.k+g.a+q);return !r||((r.r||0)<3&&(r.alt?Date.now()-(r.at||0)>216e5:!!g.rtl&&!arFull(q,r.w)))};
+// zaxira modeldan kelgan tarjima (alt) ham vaqtincha: yarim daqiqadan keyin bir marta, so'ng har 6 soatda Gemini javobi so'rab ko'riladi
+const lacks=(g,q)=>{const r=ready.get(g.k+g.a+q);return !r||(r.alt?Date.now()-(r.at||0)>((r.r||0)<2?30000:216e5):(r.r||0)<3&&!!g.rtl&&!arFull(q,r.w))};
 const fuller=(g,q,neu)=>{const old=ready.get(g.k+g.a+q);if(!g.rtl&&!neu.alt&&!old?.alt)return neu;const more={r:(old?.r||0)+1,...(neu.alt?{at:Date.now()}:{})};
   if(old&&!old.alt&&(neu.alt||(g.rtl&&arCount(q,old.w)>arCount(q,neu.w))))return{...old,r:more.r};return{...neu,...more}};
 const RULES_AR=`Sen mumtoz arab tilini madrasada puxta o'rgangan nahv (sintaksis) ustasi va falsafiy, diniy matnlarni o'zbek tiliga (lotin yozuvida) aniq o'giradigan tajribali tarjimonsan. Senga arabcha kitobdan ketma-ket olingan parchalar beriladi.
@@ -1658,11 +1658,11 @@ async function aiCall(lite,system,text,schema,ok,deep){ // modellarni navbat bil
   }
   throw Error('limit');
 }
-async function aiAsk(list,lite,g=L){
+async function aiAsk(list,lite,g=L,fast){ // fast: o'quvchi bosgan bo'lak, server javobni kuttirmaslikka harakat qiladi
   if(g.same)return;
   if(cloud.literary){
     if(rest.t>Date.now())throw Error('limit');
-    let r;try{r=await call('POST','/translate',{list,lite,id:rec.tid||rec.id,title:bk.title,author:rec.author,chapter:where,...g.api},{ms:100000})}
+    let r;try{r=await call('POST','/translate',{list,lite,...(fast?{fast:1}:{}),id:rec.tid||rec.id,title:bk.title,author:rec.author,chapter:where,...g.api},{ms:100000})}
     catch(e){if(e.code){rest.t=restUntil(e);say(e.message+' Hozircha oddiy tarjima ko‘rsatiladi.',keyBtn(),15000)}throw Error('limit')}
     let got=0;r.list.forEach((t,i)=>{if(t){store(g.k+g.a+list[i],fuller(g,list[i],{t,ipa:'',dict:[],p:r.phrases?.[i]||[],...(r.words?.[i]?.length?{w:r.words[i]}:{}),...(r.alt?.[i]?{alt:1}:{})}));got++}});if(!got)throw Error('limit');return refresh();
   }
@@ -1749,10 +1749,10 @@ async function aiRun(){
   aiLane('now',g.batch?take(need(now),g.batch[0]):need(now),!g.batch); // ochiq sahifa: tez model (arabchada sifatli, kichik bo'lak)
   if(need([...ahead[0],...ahead[1]]).length)aiLane('ahead',g.batch?take(need(ahead.flat()),g.batch[1]):need(ahead.flat()).slice(0,90),false); // oldindagi 5 sahifa: sifatli model
 }
-async function aiLane(name,list,lite){
-  if(!list.length||ai.lane[name])return;ai.lane[name]=true;list.forEach(q=>ai.asked.add(q));let ok=true;
-  try{await aiAsk(list,lite)}catch(e){ok=false;if(e.message==='key'){ai.bad='Kalit ishlamayapti';aiState();say('Gemini kaliti ishlamayapti. Sozlamalarda yangisini qo‘ying.')}}
-  list.forEach(q=>ai.asked.delete(q));ai.lane[name]=false;
+async function aiLane(name,list,lite,fast){
+  if(!list.length||ai.lane[name])return;ai.lane[name]=true;const t0=Date.now();list.forEach(q=>{ai.asked.add(q);if(!ai.since.has(q))ai.since.set(q,t0)});let ok=true;
+  try{await aiAsk(list,lite,L,fast)}catch(e){ok=false;if(e.message==='key'){ai.bad='Kalit ishlamayapti';aiState();say('Gemini kaliti ishlamayapti. Sozlamalarda yangisini qo‘ying.')}}
+  list.forEach(q=>{ai.asked.delete(q);ai.since.delete(q)});ai.lane[name]=false;
   if(ok)literary();else if(!ai.bad){clearTimeout(aiT);aiT=setTimeout(aiRun,60000)}
 }
 function aiState(){if(cloud.literary){vo.nokey=0;vo.fail.clear()}listVoices();$('#aist').textContent=cloud.own?'Yoqilgan, o‘z kalitingiz bilan':cloud.literary?'Yoqilgan. O‘z kalitingiz bo‘lsa, cheklov yo‘q':!ai.key?'O‘chiq. Yoqish uchun bosing':ai.bad||'Yoqilgan (Gemini)';$('#aioff').hidden=!ai.key&&!cloud.own}
@@ -1971,7 +1971,8 @@ function open(h){
     if(g)view.sent(marked(g,m));
   };
   draw();
-  if(L.rtl&&!h.only&&aiOn()&&lacks(L,h.text)&&!ai.asked.has(h.text))aiLane('tap',[h.text],false); // bosilgan bo'lakning tahlili navbat kutmaydi
+  // bosilgan bo'lak navbat kutmaydi: sahifaning katta so'rovi 2 soniyadan beri yo'lda bo'lsa, shu bo'lakning o'zi alohida va tez so'raladi
+  if(!L.same&&!h.only&&aiOn()&&lacks(L,h.text)&&(!ai.asked.has(h.text)||Date.now()-ai.since.get(h.text)>2000))aiLane('tap',[h.text],!L.rtl,!ready.has(L.k+L.a+h.text));
   const pair=!PH&&!h.only?pairOf(h):null;
   if(pair)(async()=>{const v=cached('w:',pair.v)||cached('q:',pair.v)||await translate(pair.v,true);
     if(!(v.dict||[]).some(d=>/verb/i.test(d.pos))&&!VERB.test(v.t)&&!/(ed|ing)$/i.test(pair.v))return;
