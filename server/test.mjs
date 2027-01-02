@@ -48,7 +48,7 @@ async function world(extra = {}) {
       getWithMetadata: async (k, type) => ({ value: await read(kv.get(k)?.v, type), metadata: kv.get(k)?.m ?? null }),
       put: async (k, v, o) => { if (hooks.kvFail) throw Error('KV put() limit exceeded for the day'); kvPuts.push(k); kv.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v).buffer : v.slice(0), m: o?.metadata }) },
       delete: async k => void kv.delete(k),
-      list: async () => ({ keys: [...kv.keys()].map(name => ({ name })), list_complete: true }),
+      list: async () => ({ keys: [...kv.keys()].sort().map(name => ({ name })), list_complete: true }),
     },
     ...(extra.BUCKET ? { BUCKET: { // R2 ning soxta nusxasi
       get: async k => r2obj(r2.get(k)) || null, head: async k => { const o = r2obj(r2.get(k)); o?.body.cancel(); return o || null },
@@ -652,13 +652,14 @@ const tests = {
     const w = await world({ BUCKET: true, GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1), b = await w.user(2), id = 'r.epub|100';
     if ((await add(w, b, id, epub(4))).status !== 200) return 'yuklanmadi';
     if ((await w.call('PUT', `/books/${P(id)}/cover`, { token: b, raw: new Uint8Array(50), headers: { 'content-type': 'image/png' } })).status !== 200) return 'muqova';
-    if (w.r2.size !== 2 || w.kv.size) return 'joyi: r2 ' + w.r2.size + ', kv ' + w.kv.size;
+    const old = () => [...w.kv.keys()].filter(k => k !== 'r2:moved').length; // KV da faqat ko‘chirish belgisi
+    if (w.r2.size !== 2 || old()) return 'joyi: r2 ' + w.r2.size + ', kv ' + w.kv.size;
     const f = await w.call('GET', `/books/${P(id)}/file`, { token: b }), c = await w.call('GET', `/books/${P(id)}/cover`, { token: b });
     if (f.status !== 200 || f.buf[10] !== 4 || f.buf.length !== 100) return 'fayl o‘qilmadi';
     if (c.status !== 200 || c.headers.get('content-type') !== 'image/png' || c.buf.length !== 50) return 'muqova turi: ' + c.headers.get('content-type');
     if ((await w.call('GET', '/admin/stats', { token: a })).json.library.max !== 8.5 * 1024 ** 3) return 'chegara';
     if ((await w.call('POST', '/voice', { token: a, body: { text: 'brand new' } })).status !== 200) return 'ovoz'; await Promise.all(w.waits);
-    if (![...w.r2.keys()].some(k => k.startsWith('gv:')) || w.kv.size) return 'ovoz R2 da emas';
+    if (![...w.r2.keys()].some(k => k.startsWith('gv:')) || old()) return 'ovoz R2 da emas';
     if ((await w.call('DELETE', '/books/' + P(id), { token: b })).status !== 200) return 'o‘chmadi'; await Promise.all(w.waits);
     if ([...w.r2.keys()].some(k => !k.startsWith('gv:'))) return 'R2 da qoldi: ' + [...w.r2.keys()];
   },

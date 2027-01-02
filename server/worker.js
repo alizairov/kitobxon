@@ -26,16 +26,17 @@ function store(env) {
 let moveAt = 0; // oddiy so'rovlar ham ko'chirishni oz-ozdan suradi (cron ishlamasa ham tugaydi)
 async function moveJob(env, max) { // natija keylog jadvaliga yoziladi (user = 'r2')
   if (!env.BUCKET || await isMoved(env)) return;
-  let why; try { const n = await move(env, max); why = `r2: ${n} ta fayl ko'chdi${moved ? ', tugadi' : ''}` } catch (e) { console.error('move', String(e)); why = 'r2 xato: ' + String(e).slice(0, 200) }
+  let why; try { const n = await move(env, max); if (!n && !moved) return; why = `r2: ${n} ta fayl ko'chdi${moved ? ', tugadi' : ''}` } catch (e) { console.error('move', String(e)); why = 'r2 xato: ' + String(e).slice(0, 200) }
   await env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), 'r2', why).run().catch(() => {});
 }
 async function move(env, max = 8) { // bir ishga tushishda bir nechta fayl (bepul tarifda so'rovlar soni cheklangan); nusxa hajmi tekshirilgach KV dagisi o'chadi
   if (!env.BUCKET || await isMoved(env)) return 0;
-  let n = 0, cursor;
+  // KV ro'yxati va o'qishi kechikib yangilanadi (o'chirilgan fayl yana bir daqiqacha ko'rinadi): qayergacha kelingani bazada turadi, undan oldingilar qayta ko'rilmaydi
+  let n = 0, cursor, after = (await env.DB.prepare("SELECT v FROM state WHERE k = 'r2'").first())?.v || '';
   do {
     const l = await env.FILES.list({ cursor, limit: 1000 });
     for (const { name } of l.keys) {
-      if (name.startsWith('tts:') || name === 'r2:moved') continue;
+      if (name.startsWith('tts:') || name === 'r2:moved' || name <= after) continue;
       if (n >= max) return n;
       n++;
       const old = await env.FILES.getWithMetadata(name, 'arrayBuffer'); if (!old.value) continue;
@@ -44,6 +45,7 @@ async function move(env, max = 8) { // bir ishga tushishda bir nechta fayl (bepu
         if (o?.size !== old.value.byteLength) throw Error('r2 nusxa mos emas: ' + name.slice(0, 40));
       }
       await env.FILES.delete(name);
+      await env.DB.prepare("INSERT INTO state (k, v) VALUES ('r2', ?1) ON CONFLICT (k) DO UPDATE SET v = MAX(v, ?1)").bind(name).run();
     }
     cursor = l.list_complete ? null : l.cursor;
   } while (cursor);
