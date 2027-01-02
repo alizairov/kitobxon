@@ -977,7 +977,7 @@ const katNorm=t=>t.normalize('NFD').replace(/\p{M}|['’‘ʻʼ]/gu,'').toLowerC
 function katIn(){ // bosh sahifadagi kirish tugmasi
   const box=$('#katin');box.hidden=!katOwner();if(box.hidden)return box.replaceChildren();if(box.firstChild)return;
   const b=el('button','kin');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500C4 4.700 4.700 4 5.500 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 5.500c0-.800-.700-1.500-1.500-1.500H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>';
-  const t=el('span');t.append(el('b','','Katalog'),el('span','','Inglizcha (Project Gutenberg) va arabcha (Hindawi, Vikimanba) bepul kitoblar'),...(cloud.user.owner?[el('small','','sizga va siz ruxsat berganlarga ko‘rinadi')]:[]));b.append(t,el('i','','›'));b.lastChild.setAttribute('aria-hidden','true');
+  const t=el('span');t.append(el('b','','Katalog'),el('span','',cloud.user.owner?'Inglizcha va arabcha bepul kitoblar':'61 000 dan ortiq bepul inglizcha kitob'),...(cloud.user.owner?[el('small','','sizga va siz ruxsat berganlarga ko‘rinadi')]:[]));b.append(t,el('i','','›'));b.lastChild.setAttribute('aria-hidden','true');
   b.onclick=()=>{history.pushState({k:1},'','#katalog');Object.assign(kat,{g:null,q:'',lv:0,sz:0,src:'',era:0,by:'pop',y:0,on:null});home()};box.append(b);
 }
 function katRoute(){ // manzil #katalog bo'lsa va egasi bo'lsa, katalog ochiladi
@@ -1090,7 +1090,7 @@ function katOpen(b){ // kitob haqida oyna
   const h=auto(el('h2','',b[1]));h.id='kdh';const tags=el('ul');tags.append(...kat.genres.filter((_,i)=>b[3]&1<<i).map(g=>el('li','',g[1])));
   const acts=el('div','kacts'),go=el('button','ok'),add=el('button'),err=el('p','kerr');err.setAttribute('role','alert');
   const ar=typeof b[0]==='string',id=ar?b[0].slice(b[0].indexOf(':')+1):b[0];if(ar)h.className='ar';
-  const a=el('a','',ar?'Manbada ko‘rish':'Project Gutenberg’da ko‘rish');a.href=!ar?'https://www.gutenberg.org/ebooks/'+id:srcOf(b)==='hindawi'?'https://www.safahat.org/books/'+id+'/':'https://ar.wikisource.org/wiki/'+encodeURIComponent(id.replace(/ /g,'_'));a.target='_blank';a.rel='noopener';
+  const a=ar?el('a','','Manbada ko‘rish'):'';if(ar)a.href=srcOf(b)==='hindawi'?'https://www.safahat.org/books/'+id+'/':'https://ar.wikisource.org/wiki/'+encodeURIComponent(id.replace(/ /g,'_'));if(ar){a.target='_blank';a.rel='noopener'}
   const state=()=>{const has=kat.mine.has(key);if(has&&!d.added)go.textContent='O‘qishni davom ettirish';else go.textContent='O‘qishni boshlash';add.textContent=has?'Javoningizda ✓':'Javonga qo‘shish';go.disabled=false;add.disabled=has};
   let busy=false,reading=false;
   const run=async(btn,open)=>{

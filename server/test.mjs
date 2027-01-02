@@ -576,7 +576,7 @@ const tests = {
       r = await get({ '-images-3.epub': { body: epub(1, big) }, '.epub': epub(3) }); if (r.status !== 200 || r.buf[10] !== 3) return 'katta (hajm) ' + r.status;
       r = await get({ '-images-3.epub': epub(1, big), '.epub': epub(1, big) }); if (r.status !== 413) return 'ikkalasi katta ' + r.status;
       r = await get({}); if (r.status !== 404 || r.json.error !== 'Bu kitobning EPUB fayli yo‘q') return '404: ' + r.status;
-      for (const p of [403, 429, 503, 'timeout', new TextEncoder().encode('<html>')]) { r = await get({ '-images-3.epub': p }); if (r.status !== 502 || !r.json.error.startsWith('Project Gutenberg')) return '502: ' + p + ' ' + r.status }
+      for (const p of [403, 429, 503, 'timeout', new TextEncoder().encode('<html>')]) { r = await get({ '-images-3.epub': p }); if (r.status !== 502 || !r.json.error.startsWith('Kitobni hozir olib')) return '502: ' + p + ' ' + r.status }
       r = await get({ '-images-3.epub': 403, mirror: epub(7) }); if (r.status !== 200 || r.buf[10] !== 7) return 'nusxa server ' + r.status;
       r = await get({ '-images-3.epub': epub(1, 9 * 1024 * 1024), '.epub': epub(3) }); if (r.status !== 200 || r.buf[10] !== 3) return 'og‘ir rasmli';
       if ((await get({}, b)).status !== 403 || seen.length) return '403';

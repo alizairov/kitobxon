@@ -691,7 +691,7 @@ async function catalog(me, full) {
     }
     if (!broken) throw big ? new Bad(413, 'Kitob juda katta') : new Bad(404, 'Bu kitobning EPUB fayli yo‘q');
   }
-  throw new Bad(502, src.name + ' hozir javob bermadi. Birozdan keyin urinib ko‘ring');
+  throw new Bad(502, 'Kitobni hozir olib bo‘lmadi. Birozdan keyin urinib ko‘ring');
 }
 async function admin(req, env, me, what, id, part) {
   if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
