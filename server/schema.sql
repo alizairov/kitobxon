@@ -26,3 +26,12 @@ CREATE TABLE IF NOT EXISTS spent (user TEXT NOT NULL, day INTEGER NOT NULL, sec 
 CREATE TABLE IF NOT EXISTS tokens (day INTEGER NOT NULL, svc TEXT NOT NULL, model TEXT NOT NULL, kind TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0, inp INTEGER NOT NULL DEFAULT 0, out INTEGER NOT NULL DEFAULT 0, think INTEGER NOT NULL DEFAULT 0, cached INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, svc, model, kind, src)) WITHOUT ROWID;
 -- o'sha sarf boshqa kesimda: dim u odam, b kitob nomi, l kitob tili, h kun soati; cached: kirishning xizmat keshidan o'qilgan qismi
 CREATE TABLE IF NOT EXISTS tokens_by (day INTEGER NOT NULL, dim TEXT NOT NULL, id TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0, inp INTEGER NOT NULL DEFAULT 0, out INTEGER NOT NULL DEFAULT 0, think INTEGER NOT NULL DEFAULT 0, cached INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, dim, id)) WITHOUT ROWID;
+-- faollik (egasining "Faollik" bo'limi): harakatlar tasmasi. kind: in kirdi, open kitob ochdi, add javonga qo'shdi, del javondan o'chirdi (n o'qilgan foiz),
+-- up saytga yukladi, bye hisobini o'chirdi (user bo'sh, who = "Ism @username", n kitoblari soni). at millisoniyada; 180 kundan eskisi o'chadi
+CREATE TABLE IF NOT EXISTS events (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, user TEXT NOT NULL, kind TEXT NOT NULL, book TEXT DEFAULT '', title TEXT DEFAULT '', n INTEGER DEFAULT 0, who TEXT DEFAULT '');
+CREATE INDEX IF NOT EXISTS events_at ON events (at);
+CREATE INDEX IF NOT EXISTS events_user ON events (user, at);
+-- har kitob ichida o'tkazilgan vaqt, soniyada: odam, kitob va kunga bitta qator (at oxirgi yozuv); 400 kundan eskisi o'chadi
+CREATE TABLE IF NOT EXISTS reading (user TEXT NOT NULL, book TEXT NOT NULL, day INTEGER NOT NULL, sec INTEGER NOT NULL DEFAULT 0, title TEXT DEFAULT '', at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, book, day)) WITHOUT ROWID;
+-- hozir kim nima qilyapti: place home | kutubxona | reader | boshqaruv; since shu joy (yoki kitob)da qachondan beri
+CREATE TABLE IF NOT EXISTS live (user TEXT PRIMARY KEY, at INTEGER NOT NULL, place TEXT DEFAULT '', book TEXT DEFAULT '', title TEXT DEFAULT '', pct INTEGER DEFAULT 0, since INTEGER DEFAULT 0) WITHOUT ROWID;
