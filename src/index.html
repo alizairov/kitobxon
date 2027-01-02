@@ -2629,6 +2629,15 @@ addEventListener('online',()=>{if(cloud.token){if(!$('#home').hidden)library();s
 
 applyCfg();aiState();
 let openId;try{openId=localStorage.kitobxonOpen}catch{}
+/* Sahifa yangilansa, turgan joy qoladi: boshqaruv bo'limi, katalog tili va filtrlari, sahifadagi balandlik. Faqat shu oynada saqlanadi */
+const VIEW='kitobxonView',pick=(o,ks)=>Object.fromEntries(ks.map(k=>[k,o[k]])),admK=['tab','q','sort','page'],katK=['lang','g','q','lv','sz','src','era','by'];
+addEventListener('pagehide',()=>{try{if(cloud.token)sessionStorage[VIEW]=JSON.stringify({adm:pick(adm,admK),kat:pick(kat,katK),y:scrollY});else sessionStorage.removeItem(VIEW)}catch{}});
+try{const v=JSON.parse(sessionStorage[VIEW]||'null');if(v&&cloud.token){
+  Object.assign(adm,pick(v.adm,admK));if(KAT_L[v.kat.lang])Object.assign(kat,pick(v.kat,katK));
+  if(v.y>0&&!openId&&performance.getEntriesByType('navigation')[0]?.type==='reload'){ // ro'yxatlar yuklanib sahifa uzaygani sari avvalgi joyga suriladi; odam o'zi sursa yoki bossa to'xtaydi
+    const ev=['wheel','touchstart','pointerdown','keydown'],end=Date.now()+8000,t=setInterval(()=>{if(Math.abs(scrollY-v.y)>1)scrollTo(0,v.y);else if(++still>5)return stop();if(Date.now()>end)stop()},100),stop=()=>{clearInterval(t);ev.forEach(e=>removeEventListener(e,stop,true))};let still=0;
+    ev.forEach(e=>addEventListener(e,stop,{capture:true,passive:true}))}
+}}catch{}
 for(const t of ['pageshow','focus'])addEventListener(t,()=>loginWake());document.addEventListener('visibilitychange',()=>{if(!document.hidden)loginWake()}); // Telegram'dan qaytganda darrov tekshiradi
 (openId&&(!cloud.on||cloud.token)?read(openId):home()).then(async()=>{const key=location.hash==='#adabiy'; // havola orqali kalit oynasi ochiladi
   if(cloud.token){sync();if(key)await me().catch(()=>{})}
