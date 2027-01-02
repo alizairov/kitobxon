@@ -583,7 +583,7 @@ LANGS.ru={...LANGS.en,code:'ru',k:'ru:',a:'r1:',api:{lang:'ru'},
     return o},
   cuts:[/[;:!?.…][»”"')]*\s+|\s[—–]\s|\)\s+/g,/,[»”"']*\s+/g], after:/[.!?…»”"]/, before:/[«„“"]/, verseEnd:/[.!?…»”"')*]\s*$/, quote:['«','»',/^[«„“"]+|[»”“"]+$/g],
   vk:'voice_ru',michael:false,pack:'',voice:/^ru\b/i,best:[/^ru.RU/i,/^ru/i],places:{RU:', Rossiya',UA:', Ukraina',KZ:', Qozog‘iston',BY:', Belarus'},
-  web:{...LANGS.en.web,lang:'ru'}, cps:13, pause:/[,;:.!?—…]/, test:'Здравствуйте! Я прочитаю вам эту книгу.', testLang:'ru-RU',
+  web:{...LANGS.en.web,lang:'ru',voice:'M2',steps:24}, cps:13, // ruscha ovoz: egasi tanlagan namuna (M2, 24 qadam) pause:/[,;:.!?—…]/, test:'Здравствуйте! Я прочитаю вам эту книгу.', testLang:'ru-RU',
   noVoice:'Bu qurilmada ruscha ovoz topilmadi.', help:' Qurilma sozlamalaridan ruscha ovoz yuklab oling.'};
 // Qolgan hamma til: tarjima, tushuntirish va ovoz shu tilda so'raladi (server/worker.js dagi TIL bilan bir xil)
 const TIL={ru:'Rus',tr:'Turk',de:'Nemis',fr:'Fransuz',es:'Ispan',it:'Italyan',pt:'Portugal',uk:'Ukrain',be:'Belarus',bg:'Bolgar',sr:'Serb',mk:'Makedon',kk:'Qozoq',ky:'Qirg‘iz',tg:'Tojik',az:'Ozarbayjon',tk:'Turkman',tt:'Tatar',ba:'Boshqird',mn:'Mo‘g‘ul',fa:'Fors',ur:'Urdu',ps:'Pashtu',ug:'Uyg‘ur',he:'Ivrit',pl:'Polyak',nl:'Golland',cs:'Chex',sk:'Slovak',sl:'Sloven',hr:'Xorvat',hu:'Venger',ro:'Rumin',sv:'Shved',da:'Dan',no:'Norveg',fi:'Fin',et:'Eston',lv:'Latish',lt:'Litva',el:'Yunon',la:'Lotin',hi:'Hind',id:'Indonez',ms:'Malay',vi:'Vyetnam',ja:'Yapon',ko:'Koreys',zh:'Xitoy',ka:'Gruzin',hy:'Arman'};
@@ -3111,7 +3111,7 @@ function webMake(u){
   let j=web.jobs.get(webKey(u));if(j){j.u=u;return j}
   j={u,speed:webSpeed(),id:++web.no};j.p=new Promise((ok,no)=>{j.ok=ok;j.no=no});j.p.catch(()=>{});web.jobs.set(webKey(u),j);
   if(web.jobs.size>12)for(const [k,x] of web.jobs)if(x.d&&x!==j){web.jobs.delete(k);break}
-  webStart();web.w.postMessage({t:'say',id:j.id,lang:L.web.lang,text:u.text,speed:j.speed,words:u.marks});webWatch();return j;
+  webStart();web.w.postMessage({t:'say',id:j.id,lang:L.web.lang,voice:L.web.voice,steps:L.web.steps,text:u.text,speed:j.speed,words:u.marks});webWatch();return j;
 }
 function webFind(b,i){for(const j of web.jobs.values())if(j.d&&j.speed===webSpeed()&&j.u.b===b){const k=j.u.list.findIndex(m=>m.i===i);if(k>=0)return[j,k]}}
 async function rdWeb(no,p){
