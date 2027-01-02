@@ -9,7 +9,7 @@ concurrency: {group: voice-ru-sample, cancel-in-progress: true}
 jobs:
   synth:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 45
     permissions:
       contents: write
     strategy:
@@ -29,9 +29,9 @@ jobs:
             vosk) pip install -q vosk-tts 'tokenizers==0.21.4' requests tqdm soundfile ;;
           esac
       - name: Synthesize
-        timeout-minutes: 15
+        timeout-minutes: 40
         run: |
-          python voice/sample_ru.py ${{ matrix.engine }} out
+          python -u voice/sample_ru.py ${{ matrix.engine }} out
           ls -la out
       - name: Commit results
         run: |
