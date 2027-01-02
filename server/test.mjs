@@ -1167,6 +1167,24 @@ const tests = {
     const f = await o.call('GET', '/admin/activity', { token: x }); if (f.status !== 200 || f.json.ready !== false || f.json.events.length) return 'jadvalsiz tasma ' + f.status;
     const p = await o.call('GET', '/admin/person?uid=owner', { token: x }); if (p.status !== 200 || p.json.ready !== false) return 'jadvalsiz odam ' + p.status;
   },
+  '18+ kitob: belgini faqat ega qo‘yadi; ochib bo‘lmaydi; ochiq kitob belgilansa yopiladi va boshqalarga ko‘rinmaydi; SQL bilan ham ochilmaydi': async () => {
+    const w = await world(), a = await w.user(1), b = await w.user(2), P = encodeURIComponent, id = 'x.epub|1';
+    const hidden = () => w.db.prepare('SELECT hidden h FROM library WHERE id = ?').get(id)?.h, lib = async t => (await w.call('GET', '/library', { token: t })).json.books;
+    if ((await add(w, a, id, epub(1))).status !== 200) return 'yuklanmadi';
+    await w.call('PUT', '/library/' + P(id), { token: a, body: { shared: true } }); if (hidden() !== 0) return 'ochilmadi';
+    if ((await w.call('POST', '/library/' + P(id), { token: b })).status !== 200) return 'olinmadi';
+    if ((await w.call('PUT', '/library/' + P(id), { token: b, body: { adult: true } })).status !== 403) return 'begona belgiladi';
+    const r = await w.call('PUT', '/library/' + P(id), { token: a, body: { adult: true } }); if (r.status !== 200 || r.json.genre !== 'adult') return 'belgilanmadi ' + r.status;
+    if (hidden() !== 1) return 'belgilangach yopilmadi';
+    if ((await lib(b)).length) return 'boshqaga ko‘rindi';
+    { const l = await lib(a); if (l.length !== 1 || !l[0].priv || l[0].genre !== 'adult') return 'egasi ko‘rmadi' }
+    if ((await w.call('GET', `/books/${P(id)}/file`, { token: b })).status !== 404) return 'javonidagi begona o‘qidi';
+    if ((await w.call('GET', `/library/${P(id)}/cover`, { token: b })).status === 200) return 'muqova berildi';
+    const o = await w.call('PUT', '/library/' + P(id), { token: a, body: { shared: true } }); if (o.status !== 403 || hidden() !== 1) return 'ochildi ' + o.status;
+    w.db.prepare('UPDATE library SET hidden = 0').run(); if (hidden() !== 1) return 'SQL bilan ochildi';
+    await w.call('PUT', '/library/' + P(id), { token: a, body: { adult: false } });
+    if ((await w.call('PUT', '/library/' + P(id), { token: a, body: { shared: true } })).status !== 200 || hidden() !== 0 || (await lib(b)).length !== 1) return 'belgi olingach ochilmadi';
+  },
 };
 
 let bad = 0;

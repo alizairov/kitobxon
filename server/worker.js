@@ -53,6 +53,8 @@ async function move(env, max = 8) { // bir ishga tushishda bir nechta fayl (bepu
   } while (cursor);
   await env.FILES.put('r2:moved', '1'); moved = true; return n;
 }
+// 18+ kitob (library.genre ichida "adult" kaliti) hech qachon hammaga ochilmaydi: faqat yuklagan odamga ko'rinadi. Bazadagi triggerlar (schema.sql: library_adult_*) ham buni ushlab turadi
+const ADULT = "instr(',' || COALESCE(genre, '') || ',', ',adult,') > 0", CLEAN = `NOT ${ADULT}`, isAdult = b => String(b?.genre || '').split(',').includes('adult');
 const DOWN = 'Bu kitob sayt egasi tomonidan olib tashlangan'; // library.hidden: 0 ochiq, 1 yopiq; sayt egasi olib tashlagani: 2 (ochiq edi), 3 (yopiq edi)
 // O'z kaliti yo'qlar sayt egasining kalitidan foydalanadi. Kunlik chegaralar (UTC sutka): [bir odamga, shunday odamlarning hammasiga birga].
 // t: tarjima so'rovi, e: tushuntirish, g: Gemini ovozining yangi bo'lagi (taxminan 1,5 daqiqa). Tayyor (saqlangan) javoblar sanalmaydi
@@ -682,7 +684,7 @@ async function translate(req, env, me, ctx) {
   const old = Array(list.length).fill(null), use = (i, o) => { out[i] = o.t; phrases[i] = o.p || []; words[i] = o.w || []; alts[i] = !!o.alt }, back = () => old.forEach((o, i) => { if (o && out[i] === null) use(i, o) });
   const unpack = (i, v) => { try { const o = JSON.parse(v); if ((o.r || 0) < 2 && (o.alt || (ar && !arFull(list[i], o.w)))) old[i] = o; else use(i, o) } catch { out[i] = v } };
   // umumiy kesh faqat umumiy kutubxonadagi kitob uchun o'qiladi va yoziladi: yopiq kitob matni hammaga o'tmaydi, begona matn bilan to'ldirilmaydi
-  const pub = q.id ? await env.DB.prepare('SELECT title, author FROM library WHERE id = ? AND hidden = 0').bind(String(q.id).slice(0, 300)).first() : null;
+  const pub = q.id ? await env.DB.prepare('SELECT title, author FROM library WHERE id = ? AND hidden = 0 AND ' + CLEAN).bind(String(q.id).slice(0, 300)).first() : null;
   me.at = { book: (pub || q).title, lang };
   const had = !pub ? { results: [] } : await env.DB.prepare('SELECT hash, t FROM translations WHERE hash IN (SELECT value FROM json_each(?))').bind(JSON.stringify(hashes)).all();
   const map = new Map(had.results.map(r => [r.hash, r.t])); hashes.forEach((h, i) => { if (map.has(h)) unpack(i, map.get(h)) });
@@ -1230,18 +1232,18 @@ async function library(req, env, me, id, part) {
   if (!id && m === 'GET') {
     if (!catOk(me)) return { books: [] }; // Kutubxona yopilgan odam
     await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
-    const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, lang, genre, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY COALESCE(opened, created) DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
+    const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, lang, genre, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 AND ' + CLEAN + ' ORDER BY COALESCE(opened, created) DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
     // sayt egasi o'zi yuklagan yopiq kitoblarini ham Kutubxonada ko'radi (priv: faqat o'ziga; boshqalarga bu qatorlar umuman yuborilmaydi)
     // javonida bo'lmagani ham (ko'plab yuklangan) chiqadi; javondan o'chirilgani chiqmaydi. Ko'p bo'lsa 1000 tadan: keyingisi ?own=<next>
     const own = !me.owner ? [] : await privs(env, me);
     return { books: [...r.results, ...own.map(({ n, ...b }) => b)], ...(own.length === 1000 ? { next: own.at(-1).n } : {}) };
   }
   const b = id && await env.DB.prepare('SELECT * FROM library WHERE id = ?').bind(id).first();
-  const self = !!b && b.hidden === 1 && b.user === me.id; // o'zi yuklagan yopiq kitob: faqat o'ziga
+  const self = !!b && b.hidden === 1 && b.user === me.id, shut = !!b && (b.hidden || isAdult(b)); // shut: boshqalarga yopiq (18+ kitob ochiq deb yozilgan bo'lsa ham) // o'zi yuklagan yopiq kitob: faqat o'ziga
   if (!b) throw new Bad(404, 'Kitob topilmadi');
-  if (part === 'cover' && m === 'GET' && (!b.hidden || self)) return sendFile(env, id, 'cover');
+  if (part === 'cover' && m === 'GET' && (!shut || self)) return sendFile(env, id, 'cover');
   if (!part && m === 'POST') { // kitobni toza holda o'z javoniga oladi (avval o'qigan bo'lsa, o'zining belgilari bilan)
-    if (b.hidden && !self) throw new Bad(404, 'Kitob kutubxonadan olingan');
+    if (shut && !self) throw new Bad(404, 'Kitob kutubxonadan olingan');
     if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
     const had = await onShelf(env, me.id, id);
     await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, file, cover, last) VALUES (?,?,?,?,?,?,1,?,?)
@@ -1251,6 +1253,13 @@ async function library(req, env, me, id, part) {
   }
   if (!part && m === 'PUT') { // hammaga ochish: faqat sayt egasi, o'zi yuklaganini; yopish: yuklagan odam; sayt egasi istalganini yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
     const q = await data(req, 4096), on = !!q.shared, mine = b.user === me.id;
+    if (typeof q.adult === 'boolean') { // 18+ belgisini faqat sayt egasi, o'zi yuklagan kitobiga qo'yadi yoki oladi; qo'yilgan kitob shu zahoti boshqalardan yopiladi
+      if (!me.owner || !mine) throw new Bad(403, 'Faqat sayt egasi uchun');
+      const g = String(b.genre || '').split(',').filter(k => k && k !== 'adult'); if (q.adult) g.push('adult');
+      await env.DB.prepare('UPDATE library SET genre = ?2, hidden = CASE WHEN ?3 = 1 AND hidden = 0 THEN 1 ELSE hidden END WHERE id = ?1').bind(id, g.join(','), q.adult ? 1 : 0).run();
+      return { ok: 1, genre: g.join(',') };
+    }
+    if (on && isAdult(b)) throw new Bad(403, '18+ kitob hammaga ochilmaydi: u faqat sizga ko‘rinadi');
     if (!mine && !(me.owner && (!on || b.hidden >= 2))) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
     // Hindawi shartlari: kitoblari faqat shaxsiy o'qish uchun, boshqalarga tarqatib bo'lmaydi
     if (on && id.startsWith('hindawi:')) throw new Bad(403, 'Hindawi kitobi faqat shaxsiy o‘qish uchun: umumiy kutubxonaga qo‘shib bo‘lmaydi');
@@ -1303,7 +1312,7 @@ async function news(req, env, me, what) {
   if (!what && m === 'GET') {
     try {
       const u = await env.DB.prepare('SELECT created, news_seen, tg_news FROM users WHERE id = ?').bind(me.id).first();
-      const l = !catOk(me) ? [] : await list(env.DB.prepare('SELECT title, author, lang FROM library WHERE hidden = 0 AND user <> ?1 AND COALESCE(opened, created) > ?2')
+      const l = !catOk(me) ? [] : await list(env.DB.prepare('SELECT title, author, lang FROM library WHERE hidden = 0 AND ' + CLEAN + ' AND user <> ?1 AND COALESCE(opened, created) > ?2')
         .bind(me.id, Math.max(u.news_seen || 0, u.created || 0)));
       return { ...newsOf(l), tg: u.tg_news !== 0 };
     } catch (e) { console.log('news', String(e).slice(0, 100)); return { ...newsOf([]), tg: true } }
@@ -1329,7 +1338,7 @@ async function digest(env) {
     if (r.meta.changes) was = v;
     return !!r.meta.changes;
   };
-  const books = await list(env.DB.prepare('SELECT title, author, lang, user, COALESCE(opened, created) AS at FROM library WHERE hidden = 0 AND COALESCE(opened, created) > ?1 AND COALESCE(opened, created) <= ?2').bind(w.from, w.to));
+  const books = await list(env.DB.prepare('SELECT title, author, lang, user, COALESCE(opened, created) AS at FROM library WHERE hidden = 0 AND ' + CLEAN + ' AND COALESCE(opened, created) > ?1 AND COALESCE(opened, created) <= ?2').bind(w.from, w.to));
   const users = !books.length ? [] : await list(env.DB.prepare(`SELECT id, created FROM users WHERE id > ?1 AND COALESCE(tg_news, 1) <> 0 AND (COALESCE(kat, 1) <> 0 OR id = ?2) ORDER BY id LIMIT ${NEWS_BATCH}`)
     .bind(w.after, String(await ownerId(env) || '')));
   if (!users.length) { await save(null); return }
@@ -1443,9 +1452,10 @@ async function books(req, env, me, id, part, ctx) {
       return { ok: 1, ...(full ? { full } : {}) };
     }
     if (m === 'GET') {
-      let l = await env.DB.prepare('SELECT user, hidden FROM library WHERE id = ?').bind(id).first();
-      if (!l) { await adopt(env, me); l = await env.DB.prepare('SELECT user, hidden FROM library WHERE id = ?').bind(id).first() }
+      let l = await env.DB.prepare('SELECT user, hidden, genre FROM library WHERE id = ?').bind(id).first();
+      if (!l) { await adopt(env, me); l = await env.DB.prepare('SELECT user, hidden, genre FROM library WHERE id = ?').bind(id).first() }
       // javondagi yozuvni istalgan nom bilan o'zi yarata oladi: fayli tasdiqlanmagan (file = 0) odamga yopiq kitob berilmaydi
+      if (l && isAdult(l) && l.user !== me.id) throw new Bad(404, 'Fayl topilmadi'); // 18+ kitob faqat yuklagan odamga
       if (!mine.file && (!l || (l.hidden && l.user !== me.id))) throw new Bad(404, 'Fayl topilmadi');
       if (l?.hidden >= 2 && l.user !== me.id) throw new Bad(404, DOWN); // olib tashlangani faqat yuklagan odamning javonida o'qiladi
       if (part === 'file' && !me.owner) { // kutubxonani ommaviy ko'chirib olishdan himoya: kuniga cheklangan miqdorda kitob fayli (Toshkent kuni bo'yicha)
