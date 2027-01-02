@@ -2,7 +2,8 @@
 Faqat katalogda bor (ochiq yoki litsenziyali) kitoblar kiradi; himoyadagi zamonaviy bestsellerlar kirmaydi.
 Inglizcha: tarixdagi eng ko'p sotilgan va eng ko'p o'qilgan asarlar. Sotuv soni: Vikipediyadagi "List of best-selling books" (taxminiy, mln nusxa).
 Arabcha: arab dunyosida eng ko'p o'qiladigan asarlar (Hindawi, Vikimanba, OpenITI). O'zbekcha qator ilovadagi UZ_TOP dan olinadi.
-Yozuv: en - katalog yozuvi + [sotuv, mln yoki 0]; ar - id. Ishga tushirish: python3 tools/best.py"""
+Ruscha: rus adabiyotining eng mashhur asarlari (Vikiteka): nomi va muallif familiyasi bo'yicha catalog/ru.json dan topiladi; katalogda yo'g'i tashlab ketiladi (ro'yxati chiqariladi).
+Yozuv: en - katalog yozuvi + [sotuv, mln yoki 0]; ar, ru - id. Ishga tushirish: python3 tools/best.py"""
 import json
 EN = [(98, 200), (11, 100), (996, 0), (3155, 83), (46409, 50), (45, 50), (271, 50), (14838, 45), (17195, 40), (2600, 36), (500, 35), (64317, 30),
       (2145, 26), (289, 25), (76, 20), (1342, 20), (8800, 11), (58585, 11),
@@ -15,9 +16,27 @@ AR = [H+'29179502', H+'85847308', H+'18636847', H+'62575295', H+'85802403', H+'3
       H+'13815802', W+'كليلة ودمنة', W+'مقدمة ابن خلدون', H+'90463596', O+'0449AbuCalaMacarri.RisalatGhufran.JK009234-ara1', O+'0255Jahiz.Bukhala.Shamela0010501-ara1',
       O+'0354Mutanabbi.Diwan.JK007610-ara1', O+'0779IbnBattuta.Rihla.Shamela0011769-ara1', O+'0505Ghazali.IhyaCulumDin.JK000001-ara1', O+'0505Ghazali.Munqidh.JK009330-ara1',
       W+'أيها الولد', O+'0676Nawawi.RiyadSalihin.Shamela0012014-ara1', O+'0709IbnCataAllahSikandari.HikamCataiyya.JK009323-ara1', H+'39571313']
+RU = [('Преступление и наказание', 'Достоевский'), ('Война и мир', 'Толстой'), ('Анна Каренина', 'Толстой'), ('Мастер и Маргарита', 'Булгаков'), ('Евгений Онегин', 'Пушкин'), ('Герой нашего времени', 'Лермонтов'),
+      ('Мёртвые души', 'Гоголь'), ('Отцы и дети', 'Тургенев'), ('Братья Карамазовы', 'Достоевский'), ('Идиот', 'Достоевский'), ('Капитанская дочка', 'Пушкин'), ('Обломов', 'Гончаров'),
+      ('Двенадцать стульев', 'Ильф'), ('Золотой телёнок', 'Ильф'), ('Собачье сердце', 'Булгаков'), ('Белая гвардия', 'Булгаков'), ('Мы', 'Замятин'), ('Ревизор', 'Гоголь'), ('Горе от ума', 'Грибоедов'),
+      ('Вишнёвый сад', 'Чехов'), ('Палата № 6', 'Чехов'), ('Тарас Бульба', 'Гоголь'), ('Шинель', 'Гоголь'), ('Пиковая дама', 'Пушкин'), ('Дубровский', 'Пушкин'), ('Муму', 'Тургенев'), ('Гроза', 'Островский'),
+      ('Бесы', 'Достоевский'), ('Воскресение', 'Толстой'), ('Детство', 'Толстой'), ('Хаджи-Мурат', 'Толстой'), ('Алые паруса', 'Грин'), ('Гранатовый браслет', 'Куприн'), ('Олеся', 'Куприн'), ('Яма', 'Куприн'),
+      ('На дне', 'Горький'), ('Мать', 'Горький'), ('Левша', 'Лесков'), ('Очарованный странник', 'Лесков'), ('Господа Головлёвы', 'Салтыков-Щедрин'), ('История одного города', 'Салтыков-Щедрин'),
+      ('Что делать?', 'Чернышевский'), ('Записки из подполья', 'Достоевский'), ('Белые ночи', 'Достоевский'), ('Игрок', 'Достоевский'), ('Демон', 'Лермонтов'), ('Мцыри', 'Лермонтов'), ('Вий', 'Гоголь'), ('Нос', 'Гоголь'),
+      ('Дама с собачкой', 'Чехов'), ('Каштанка', 'Чехов'), ('Три сестры', 'Чехов'), ('Чайка', 'Чехов'), ('Дядя Ваня', 'Чехов'), ('Человек в футляре', 'Чехов'), ('Кому на Руси жить хорошо', 'Некрасов'),
+      ('Конёк-горбунок', 'Ершов'), ('Аэлита', 'Толстой'), ('Бегущая по волнам', 'Грин'), ('Поединок', 'Куприн'), ('Дворянское гнездо', 'Тургенев'), ('Ася', 'Тургенев'), ('Записки охотника', 'Тургенев'),
+      ('Смерть Ивана Ильича', 'Толстой'), ('Крейцерова соната', 'Толстой'), ('Казаки', 'Толстой'), ('Роковые яйца', 'Булгаков'), ('Недоросль', 'Фонвизин'), ('Бедная Лиза', 'Карамзин'), ('Бесприданница', 'Островский'),
+      ('Медный всадник', 'Пушкин'), ('Руслан и Людмила', 'Пушкин'), ('Повести Белкина', 'Пушкин'), ('Вечера на хуторе близ Диканьки', 'Гоголь'), ('Обыкновенная история', 'Гончаров'), ('Детство', 'Горький')]
 en = {b[0]: b for b in json.load(open('catalog/all.json'))['books']}
 ar = {b[0] for b in json.load(open('catalog/ar.json'))['books']}
-out = {'v': 1, 'en': [], 'ar': []}
+nr = lambda t: t.lower().replace('ё', 'е').replace('№ ', '№').strip()
+ru, miss = {}, []
+for b in json.load(open('catalog/ru.json', encoding='utf-8'))['books']: ru.setdefault((nr(b[1]), nr(b[2]).split(',')[0].split(' ')[-1]), b[0])  # (nom, birinchi muallif familiyasi) -> id; ro'yxatda oldin turgani
+out = {'v': 1, 'en': [], 'ar': [], 'ru': []}
+for t, a in RU:
+    i = ru.get((nr(t), nr(a)))
+    if i and i not in out['ru']: out['ru'].append(i)
+    else: miss.append(t + ' (' + a + ')')
 for x in EN:
     i, n = x if isinstance(x, tuple) else (x, 0)
     out['en'].append((en[i] + [None, None])[:6] + [n])  # katalogda yo'q raqam xato beradi; 6-o'rin: o'qish yengilligi (noma'lum bo'lsa null)
@@ -26,4 +45,4 @@ for i in AR:
     out['ar'].append(i)
 assert len({b[0] for b in out['en']}) == len(out['en']) and len(set(AR)) == len(AR)
 json.dump(out, open('catalog/best.json', 'w', encoding='utf-8'), ensure_ascii=False, separators=(',', ':'))
-print(len(out['en']), 'inglizcha;', len(out['ar']), 'arabcha')
+print(len(out['en']), 'inglizcha;', len(out['ar']), 'arabcha;', len(out['ru']), 'ruscha; ruscha katalogda topilmadi:', miss)

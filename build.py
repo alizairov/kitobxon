@@ -29,7 +29,7 @@ info={'ort':json.load(open(ort+'package.json'))['version'],'wasm':os.path.getsiz
 assert s.count('/*ORT*/')==1
 s=s.replace('/*ORT*/','const ORT='+json.dumps(info,separators=(',',':'))+';')
 # Katalogdagi kitoblar soni (kirish tugmasi va til yorliqlarida ko'rinadi)
-kn={'en':json.load(open('catalog/top.json'))['total'],'ar':len(json.load(open('catalog/ar.json'))['books'])}
+kn={'en':json.load(open('catalog/top.json'))['total'],'ar':len(json.load(open('catalog/ar.json'))['books']),'ru':len(json.load(open('catalog/ru.json'))['books'])}
 assert s.count('/*KATN*/')==1
 s=s.replace('/*KATN*/','const KAT_N='+json.dumps(kn,separators=(',',':'))+';')
 import hashlib,re,glob
@@ -39,7 +39,7 @@ json.dump(sorted(n for n in (os.path.basename(f)[:-5] for f in glob.glob('voice/
 h=' '.join("'sha256-"+base64.b64encode(hashlib.sha256(m.encode()).digest()).decode()+"'" for m in re.findall(r'<script>(.*?)</script>',s,re.S))
 csp=("default-src 'none'; script-src 'self' 'wasm-unsafe-eval' "+h+"; worker-src 'self' blob:; style-src 'unsafe-inline'; "
  "img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; "
- "connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com "
+ "connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com "
  "https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'")
 assert s.count('<meta charset="utf-8">')==1
 s=s.replace('<meta charset="utf-8">','<meta charset="utf-8">\n<meta http-equiv="Content-Security-Policy" content="'+csp+'">')

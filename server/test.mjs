@@ -807,7 +807,7 @@ const tests = {
     const w = await world({ GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1); await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
     const ask = async (path, body, answer) => { net.calls = []; net.gemini = answer; const r = await w.call('POST', path, { token: a, body }); const c = net.calls.filter(x => x.url.includes(':generateContent')); return r.status === 200 ? c[0]?.body || 'kesh' : 'status ' + r.status };
     const tr = lang => ask('/translate', { id: 'pub', list: ['bir xil matn'], lang }, [{ i: 0, t: 'x' }]), ex = lang => ask('/explain', { title: 'k', passage: 'parcha', lang }, { meaning: 'm', link: '', words: [] });
-    for (const [lang, t, e] of [[undefined, 'Ingliz tilidagi', 'inglizcha kitob'], ['ru', 'Rus tilidagi', 'rus tilidagi kitobni'], ['tr', 'Turk tilidagi', 'turk tilidagi kitobni'], ['ar', 'mumtoz arab', 'mumtoz arab']]) {
+    for (const [lang, t, e] of [[undefined, 'Ingliz tilidagi', 'inglizcha kitob'], ['ru', 'rus adabiyotini asl tilida', "ruscha kitob o'qiyotgan"], ['de', 'Nemis tilidagi', 'nemis tilidagi kitobni'], ['tr', 'Turk tilidagi', 'turk tilidagi kitobni'], ['ar', 'mumtoz arab', 'mumtoz arab']]) {
       if (!(await tr(lang)).includes(t)) return 'tarjima ' + lang; if (!(await ex(lang)).includes(e)) return 'tushuntirish ' + lang; if (lang !== 'ar' && await tr(lang) !== 'kesh' || await ex(lang) !== 'kesh') return 'kesh ' + lang }
     if (!(await ex('uz')).includes("o'zbekcha kitob o'qiyotgan")) return 'o‘zbekcha';
     for (const x of ['constructor', 'xx']) if (await tr(x) !== 'kesh') return 'noma’lum til: ' + x;
