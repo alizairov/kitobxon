@@ -10,7 +10,7 @@ WD, WP = 'https://www.wikidata.org/w/api.php', 'https://%s.wikipedia.org/w/api.p
 COMMONS, MUL = 'https://commons.wikimedia.org/w/api.php', 'https://wikisource.org/w/api.php'
 UP, SIZE, CHUNK = 'https://upload.wikimedia.org/wikipedia/', 330, 200
 F = os.path.join(ROOT, 'catalog', 'muallif.json')
-BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|автограф|grave|tomb|cemeter|mausole|shrine|mosque|madras|church|monaster|building|house|museum|theat|library|street|square|monument|memorial|plaque|statue|palace|university|school|map\b|coin|'
+BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|автограф|grave|tomb|cemeter|mausole|shrine|mosque|madras|church|monaster|building|house|museum|theat|library|street|square|monument|memorial|plaque|statue|palace|university|school|map\b|coin|kirche|straße|polyn|planets|routes|maqamat|^opus|alchabitius|congié|'
     r'могил|надгроб|мавзоле|мечет|церков|здани|музе|театр|библиотек|улиц|площад|памятник|мемориал|доска|бюст|усадьб|maqbara|masjid|haykal|muzey|teatr|уй.?музей|'
     r'مقبرة|ضريح|قبر|توقيع|مسجد|جامع|تمثال|شارع|متحف|مدرسة|مكتبة|خريطة|مقام|\bдом\b', re.I)  # bino, qabr, haykal, imzo, xarita muallif surati emas
 # yozuvchi, shoir, romannavis, dramaturg, faylasuf, tarixchi, jurnalist, tarjimon, bolalar yozuvchisi, esseist, ssenariynavis, olim, ilohiyotshunos, ulamo, faqih, muhaddis, mutafakkir, tanqidchi
@@ -53,6 +53,8 @@ def values(e, p):
     for c in e.get('claims', {}).get(p, []):
         try: yield c['mainsnak']['datavalue']['value']
         except (KeyError, TypeError): pass
+# adashlar: katalogdagi muallif shu nomli mashhur odam emas (qo'lda tekshirilgan)
+DENY = {'ru': {'Вагнер', 'Маурин', 'Гедберг', 'Ганеман', 'Жеффруа', 'Чайковский'}}
 def photo(e, year=0, hijri=False, strict=False):
     """mos odam bo'lsa, surat fayli nomi. Vafot sanasi yo'q (tirik yoki noma'lum) odam olinmaydi; year bo'lsa, u ham mos kelishi kerak; strict: yili noma'lum nom olinmaydi"""
     if not any(v.get('id') == 'Q5' for v in values(e, 'P31')): return ''
@@ -146,7 +148,7 @@ def main():
     for lang, load in (('uz', authors_uz), ('ar', authors_ar), ('ru', authors_ru)):
         try: names, years, known = load()
         except Exception as e: print('XATO ro‘yxat', lang, str(e)[:200], flush=True); continue
-        names = [n for n in dict.fromkeys(names) if not re.search(r'[|#<>\[\]{}]', n)]
+        names = [n for n in dict.fromkeys(names) if n not in DENY.get(lang, ()) and not re.search(r'[|#<>\[\]{}]', n)]
         out.setdefault(lang, {}); work.append((lang, names, years, known or {}))
     def add(lang, found):
         t = thumbs(found.values()); out[lang].update({n: t[f] for n, f in found.items() if f in t})

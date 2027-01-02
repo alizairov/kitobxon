@@ -537,6 +537,19 @@ const tests = {
     for (const t of [c, a]) { await w.call('PUT', '/books/priv', { token: t, body: { title: 'x' } }); if ((await w.call('GET', '/books/priv/file', { token: t })).status === 200) return '/books orqali berildi' }
     if ((await w.call('POST', '/library/priv', { token: c })).status !== 404) return 'yopiq kitob olindi';
   },
+  async 'ega kitob faylini tozalangan nusxaga almashtiradi; asl nusxa zaxirada, boshqalarga yopiq'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2);
+    await add(w, a, 'mine', epub(1)); const put = (t, raw, id = 'mine') => w.call('PUT', `/admin/books/${id}/file`, { token: t, raw });
+    const hash = w.db.prepare('SELECT hash FROM library WHERE id = ?').get('mine').hash;
+    if ((await put(b, epub(2))).status !== 403) return 'begona almashtirdi';
+    if ((await put(a, new Uint8Array([1, 2, 3, 4]))).status !== 400) return 'EPUB emas';
+    if ((await put(a, epub(2), 'yoq')).status !== 404) return 'yo‘q kitob';
+    for (const n of [2, 3]) { const r = await put(a, epub(n)); if (r.status !== 200) return 'almashmadi ' + r.status }
+    const r = w.db.prepare('SELECT hash, size FROM library WHERE id = ?').get('mine');
+    if (r.hash !== hash || r.size !== epub(3).byteLength) return 'yozuv ' + JSON.stringify(r);
+    if ((await w.call('PUT', '/books/mine/file', { token: a, raw: epub(1) })).status !== 200) return 'asl faylni qayta yuklash';
+    if ((await w.call('GET', '/admin/books/mine/file', { token: a })).status !== 200) return 'o‘qilmadi';
+  },
   async 'umumiy kutubxona faqat egaga: kim yuklagan, kim qancha o‘qigan; hammaga faqat ega ochadi'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3);
     await add(w, a, 'mine', epub(1)); await add(w, b, 'theirs', epub(2)); await add(w, b, 'gutenberg:5', epub(3));
@@ -958,6 +971,72 @@ const tests = {
       w.db.prepare('INSERT OR REPLACE INTO usage (user, day, n) VALUES (?, ?, ?)').run('2#e', Math.floor(Date.now() / 86400e3), 30);
       x = await ex(b, 'uchinchi'); if (x.ev.at(-1).code !== 'cap') return 'chegara xatosi oqimda kelmadi ' + JSON.stringify(x.ev);
     } finally { net.streamBad = 0; net.streamEmpty = 0 }
+  },
+  async 'faollik: kirdi, qo‘shdi, ochdi, o‘chirdi, yukladi yoziladi; nom serverdan; sahifalash va filtr; faqat ega'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), feed = async (q = '', t = a) => (await w.call('GET', '/admin/activity' + q, { token: t })).json;
+    const kinds = async q => (await feed(q)).events.map(e => e.kind).join();
+    if (await kinds('?me=0') !== 'in') return 'kirish ' + await kinds('?me=0');
+    await add(w, b, 'alisa', epub(1)); await add(w, b, 'alisa', epub(1));
+    if (await kinds('?me=0') !== 'up,add,in') return 'qo‘shish va yuklash ' + await kinds('?me=0');
+    await w.call('POST', '/seen', { token: b, body: { w: 'reader', b: 'alisa', p: 12, t: 'soxta nom' } }); await w.call('POST', '/seen', { token: b, body: { w: 'reader', b: 'alisa', p: 13 } });
+    let f = await feed('?me=0');
+    if (f.events[0].kind !== 'open' || f.events[0].title !== 'alisa' || f.events.filter(e => e.kind === 'open').length !== 1) return 'ochish ' + JSON.stringify(f.events[0]);
+    const o = f.online[0]; if (f.online.length !== 1 || o.place !== 'reader' || o.title !== 'alisa' || o.pct !== 13 || o.name !== 'u2' || !o.uid || o.uid === '2' || 'user' in o || f.events.some(e => 'user' in e)) return 'hozir ' + JSON.stringify(f.online);
+    await w.call('POST', '/seen', { token: b, body: { w: 'home' } }); await w.call('POST', '/seen', { token: b, body: { w: 'reader', b: 'alisa' } });
+    if ((await feed('?me=0&kind=open')).events.length !== 2) return 'qayta ochish';
+    await w.call('PUT', '/books/alisa/pos', { token: b, body: { n: 1, at: 1, pct: 34, last: Date.now() + 5 } });
+    await w.call('DELETE', '/books/alisa', { token: b }); await w.call('DELETE', '/books/alisa', { token: b });
+    f = await feed('?me=0&kind=del'); if (f.events.length !== 1 || f.events[0].n !== 34 || f.events[0].title !== 'alisa') return 'o‘chirish ' + JSON.stringify(f.events);
+    await w.call('PUT', '/books/alisa', { token: b, body: { title: 'alisa', size: 100 } });
+    if ((await feed('?me=0&kind=add')).events.length !== 2) return 'qaytadan qo‘shish';
+    const uid = o.uid; if ((await feed('?uid=' + uid)).events.some(e => e.uid !== uid) || !(await feed('?uid=owner')).events.every(e => e.uid === 'owner')) return 'odam filtri';
+    if (!(await feed('')).events.some(e => e.uid === 'owner') || (await feed('?me=0')).events.some(e => e.uid === 'owner')) return 'egani yashirish';
+    const ins = w.db.prepare("INSERT INTO events (at, user, kind) VALUES (?, '2', 'in')"); for (let i = 0; i < 60; i++) ins.run(Date.now());
+    const p1 = await feed('?me=0'), p2 = await feed('?me=0&before=' + p1.events.at(-1).id);
+    if (p1.events.length !== 50 || !p1.more || p2.more || !p2.events.length || p2.events[0].id >= p1.events.at(-1).id) return 'sahifalash ' + p1.events.length + ' ' + p2.events.length;
+    if ((await w.call('GET', '/admin/activity', { token: b })).status !== 403 || (await w.call('GET', '/admin/person?uid=owner', { token: b })).status !== 403 || (await w.call('POST', '/seen', {})).status !== 401) return 'begona';
+    w.db.prepare('UPDATE live SET at = at - 300000').run(); if ((await feed()).online.length) return 'eski odam hozir saytda';
+    // kutubxonadan javonga olish ham "qo'shdi"
+    await add(w, a, 'umumiy', epub(2)); await w.call('PUT', '/library/umumiy', { token: a, body: { shared: true } }); await w.call('POST', '/library/umumiy', { token: b });
+    if ((await feed('?me=0&kind=add')).events[0].book !== 'umumiy') return 'kutubxonadan olish';
+  },
+  async 'faollik: kitob ichidagi vaqt yig‘iladi va ikki marta sanalmaydi; odam sahifasida o‘chirilgan kitob ham; belgi matni chiqmaydi'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), T = body => w.call('POST', '/time', { token: b, body }), real = Date.now;
+    await add(w, b, 'alisa', epub(1)); await add(w, b, 'emma', epub(2));
+    await w.call('PUT', '/books/alisa/marks', { token: b, body: [{ id: 'm', t: 'MAXFIY-BELGI', ts: 5 }] });
+    let now = real(); Date.now = () => now;
+    try {
+      await T({ s: 100, r: 60, b: 'alisa', w: 'reader', p: 20 }); await T({ s: 100, r: 60, b: 'alisa', w: 'reader', p: 21 }); // ikkinchi qurilma: vaqt o'tmagan
+      const sec = () => w.db.prepare("SELECT sec FROM reading WHERE user = '2' AND book = 'alisa'").get().sec;
+      if (sec() !== 62) return 'ikki marta ' + sec();
+      now += 120e3; await T({ s: 120, r: 120, b: 'alisa', w: 'reader', p: 25 }); if (sec() !== 182) return 'qo‘shilmadi ' + sec();
+      let l = w.db.prepare("SELECT * FROM live WHERE user = '2'").get(); if (l.since !== now - 120e3 || l.title !== 'alisa' || l.pct !== 25) return 'since ' + JSON.stringify(l);
+      now += 60e3; await T({ s: 30, r: 30, b: 'emma' }); l = w.db.prepare("SELECT * FROM live WHERE user = '2'").get(); if (l.book !== 'alisa') return 'w siz joy o‘zgardi';
+      await T({ s: 5, r: 0, w: 'kutubxona' }); l = w.db.prepare("SELECT * FROM live WHERE user = '2'").get(); if (l.place !== 'kutubxona' || l.book || l.since !== now) return 'kutubxona ' + JSON.stringify(l);
+      await T({ s: 5, r: 5, b: 'x'.repeat(301), w: 'oshxona' }); if (w.db.prepare('SELECT COUNT(*) AS n FROM reading').get().n !== 2) return 'noto‘g‘ri kitob yozildi';
+      await w.call('DELETE', '/books/alisa', { token: b });
+      const uid = (await w.call('POST', '/admin/users', { token: a, body: { q: 'u2' } })).json.users[0].uid, r = await w.call('GET', '/admin/person?uid=' + uid, { token: a }), p = r.json;
+      const x = p.books.find(k => k.id === 'alisa'), y = p.books.find(k => k.id === 'emma');
+      if (!x?.deleted || x.sec !== 182 || x.d7 !== 182 || y.deleted || y.sec !== 30 || x.title !== 'alisa' || x.state === undefined) return 'kitoblar ' + JSON.stringify(p.books);
+      if (p.user.uid !== uid || p.user.name !== 'u2' || !p.time.total || !p.live || p.events[0].kind !== 'del') return 'odam ' + JSON.stringify(p).slice(0, 300);
+      if (/MAXFIY|marks/.test(JSON.stringify(p))) return 'belgi chiqdi';
+      if ((await w.call('GET', '/admin/person?uid=yoq', { token: a })).status !== 404) return 'yo‘q odam';
+    } finally { Date.now = real }
+  },
+  async 'faollik: hisob o‘chsa shaxsiy yozuvlar ketadi, bitta "bye" qoladi; jadvallar bo‘lmasa ham sayt ishlaydi'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2);
+    await add(w, b, 'alisa', epub(1)); await w.call('POST', '/seen', { token: b, body: { w: 'reader', b: 'alisa' } }); await w.call('POST', '/time', { token: b, body: { s: 60, r: 60, b: 'alisa', w: 'reader' } });
+    await w.call('DELETE', '/account', { token: b });
+    for (const t of ['events', 'reading', 'live']) if (w.db.prepare(`SELECT COUNT(*) AS n FROM ${t} WHERE user = '2'`).get().n) return t + ' qoldi';
+    const e = (await w.call('GET', '/admin/activity?me=0', { token: a })).json.events;
+    if ((await w.call('GET', '/admin/activity?me=0&kind=del', { token: a })).json.events[0]?.kind !== 'bye') return 'o‘chirdi filtrida bye yo‘q';
+    if (e.length !== 1 || e[0].kind !== 'bye' || e[0].who !== 'u2' || e[0].n !== 1 || e[0].uid !== '') return 'bye ' + JSON.stringify(e);
+    const o = await world(), x = await o.user(1), y = await o.user(2); for (const t of ['events', 'reading', 'live']) o.db.exec('DROP TABLE ' + t);
+    await add(o, y, 'k', epub(3));
+    for (const [m, path, body] of [['POST', '/seen', { w: 'reader', b: 'k' }], ['POST', '/time', { s: 9, r: 9, b: 'k', w: 'reader' }], ['DELETE', '/books/k'], ['DELETE', '/account']])
+      if ((await o.call(m, path, { token: y, body })).status !== 200) return 'jadvalsiz ' + path;
+    const f = await o.call('GET', '/admin/activity', { token: x }); if (f.status !== 200 || f.json.ready !== false || f.json.events.length) return 'jadvalsiz tasma ' + f.status;
+    const p = await o.call('GET', '/admin/person?uid=owner', { token: x }); if (p.status !== 200 || p.json.ready !== false) return 'jadvalsiz odam ' + p.status;
   },
 };
 

@@ -3,7 +3,7 @@
 import * as ort from './ort/ort.wasm.min.mjs';
 
 const CACHE='kitobxon-tts',RUNTIME='ort/ort-wasm-simd-threaded.wasm';
-let cfg,man,nets,style,index,conf,queue=[],busy=false,drop=0;
+let cfg,man,nets,index,conf,styles={},slow=false,queue=[],busy=false,drop=0;
 const send=(m,t)=>postMessage(m,t),yield_=()=>new Promise(k=>setTimeout(k));
 const url=p=>new URL(p,cfg.base).href;
 const fail=(kind,e)=>Object.assign(e instanceof Error?e:Error(String(e)),{kind});
@@ -71,9 +71,12 @@ async function init(){
     send({t:'tick'});
   }
   conf=await json('tts.json');index=await json('unicode_indexer.json');
-  const s=await json(cfg.voice+'.json'),tensor=x=>new ort.Tensor('float32',Float32Array.from(x.data.flat(Infinity)),x.dims);
-  style={ttl:tensor(s.style_ttl),dp:tensor(s.style_dp)};
   nets=out;
+}
+async function voiceOf(name){ // har tilning o'z ovozi bo'lishi mumkin (index.html: LANGS.*.web.voice); ro'yxatda yo'q bo'lsa, asosiy ovoz
+  if(!man.files[name+'.json'])name=man.files[cfg.voice+'.json']?cfg.voice:'M1';
+  if(!styles[name]){const s=await json(name+'.json'),tensor=x=>new ort.Tensor('float32',Float32Array.from(x.data.flat(Infinity)),x.dims);styles[name]={ttl:tensor(s.style_ttl),dp:tensor(s.style_dp)}}
+  return styles[name];
 }
 
 /* ---------- Matn ---------- */
@@ -90,7 +93,7 @@ function prepare(text,lang){
 const seeded=s=>{let a=2166136261;for(let i=0;i<s.length;i++)a=Math.imul(a^s.charCodeAt(i),16777619); // bir xil matn har safar bir xil eshitiladi
   return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
 async function synth(job){
-  const s=prepare(job.text,job.lang||cfg.lang),n=s.length,T=(type,data,dims)=>new ort.Tensor(type,data,dims),alive=()=>{if(job.id<=drop)throw fail('drop','bekor')};
+  const style=await voiceOf(job.voice||cfg.voice),want=job.steps||cfg.steps,steps=slow&&job.fast?Math.min(want,job.fast):want,t0=Date.now(),s=prepare(job.text,job.lang||cfg.lang),n=s.length,T=(type,data,dims)=>new ort.Tensor(type,data,dims),alive=()=>{if(job.id<=drop)throw fail('drop','bekor')};
   const ids=T('int64',BigInt64Array.from({length:n},(_,i)=>BigInt(index[s.charCodeAt(i)])),[1,n]),mask=T('float32',new Float32Array(n).fill(1),[1,1,n]);
   const dur=(await nets.duration_predictor.run({text_ids:ids,style_dp:style.dp,text_mask:mask})).duration.data[0]/job.speed;
   const emb=(await nets.text_encoder.run({text_ids:ids,style_ttl:style.ttl,text_mask:mask})).text_emb;
@@ -99,11 +102,12 @@ async function synth(job){
   const lm=T('float32',Float32Array.from({length:len},(_,i)=>i<used?1:0),[1,1,len]),rnd=seeded(s);
   let x=new Float32Array(dim*len);
   for(let i=0;i<x.length;i++)x[i]=i%len<used?Math.sqrt(-2*Math.log(Math.max(1e-4,rnd())))*Math.cos(2*Math.PI*rnd()):0;
-  const total=T('float32',Float32Array.of(cfg.steps),[1]);
-  for(let k=0;k<cfg.steps;k++){
+  const total=T('float32',Float32Array.of(steps),[1]);
+  for(let k=0;k<steps;k++){
     await yield_();alive();send({t:'tick'});
     x=(await nets.vector_estimator.run({noisy_latent:T('float32',x,[1,dim,len]),text_emb:emb,style_ttl:style.ttl,latent_mask:lm,text_mask:mask,current_step:T('float32',Float32Array.of(k),[1]),total_step:total})).denoised_latent.data;
   }
+  if(job.fast&&steps>job.fast&&Date.now()-t0>700*dur)slow=true; // qurilma ulgurmayapti: o'qish to'xtab qolmasligi uchun keyingi bo'laklar kamroq qadamda
   const wav=(await nets.vocoder.run({latent:T('float32',x,[1,dim,len])})).wav_tts.data;
   return{sr,wav:level(trim(wav,sr),sr)};
 }
