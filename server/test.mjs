@@ -13,7 +13,7 @@ const schema = readFileSync(join(here, 'schema.sql'), 'utf8').replace(/^--.*$/gm
 
 const LOG = console.log, quiet = () => {}; const say = (...a) => LOG(...a); // worker o'z loglarini yozmasin
 console.log = console.error = quiet;
-const net = { tgWebhook: { ok: true }, gemini: null, sent: [], calls: [], alt: null, altCalls: [], cf: null, tgSend: { ok: true }, fail: {} }; // fail[kalit]: Google shu kalitga qaytaradigan xato kodi (400: yaroqsiz, 429: limit)
+const net = { tgWebhook: { ok: true }, gemini: null, sent: [], calls: [], alt: null, altCalls: [], cf: null, streamBad: 0, tgSend: { ok: true }, fail: {} }; // fail[kalit]: Google shu kalitga qaytaradigan xato kodi (400: yaroqsiz, 429: limit)
 globalThis.fetch = async (url, opt = {}) => {
   url = String(url);
   if (url.includes('api.telegram.org')) {
@@ -31,6 +31,12 @@ globalThis.fetch = async (url, opt = {}) => {
   if (bad && (bad === 400 || !url.includes('pageSize=1000'))) return new Response('xato: ' + opt.headers['x-goog-api-key'], { status: bad });
   if (url.includes('pageSize=1000')) return Response.json({ models: [{ name: 'models/gemini-3-flash', supportedGenerationMethods: ['generateContent'] }] });
   if (url.endsWith('/interactions')) return new Response(new Uint8Array(30000));
+  if (url.includes(':streamGenerateContent')) { // oqim: javob uch bo'lakda keladi; net.streamBad: birinchi model yarim yo'lda uziladi
+    if (net.streamEmpty) return new Response('', { headers: { 'content-type': 'text/event-stream' } });
+    const all = JSON.stringify(net.gemini), n = Math.ceil(all.length / 3), parts = [all.slice(0, n), all.slice(n, 2 * n), all.slice(2 * n)], cut = net.streamBad-- > 0;
+    const sse = (cut ? parts.slice(0, 1) : parts).map(x => 'data: ' + JSON.stringify({ candidates: [{ content: { parts: [{ text: x }] } }] }) + '\r\n\r\n').join('');
+    return new Response(sse, { headers: { 'content-type': 'text/event-stream' } });
+  }
   if (url.includes(':generateContent') && net.slow) await new Promise(f => setTimeout(f, net.slow));
   if (url.includes(':generateContent')) return Response.json({ candidates: [{ content: { parts: [{ text: JSON.stringify(net.gemini) }] } }] });
   throw Error('kutilmagan so‘rov ' + url);
@@ -355,10 +361,20 @@ const tests = {
     if (!await ok() || !await ok()) return 'ikkinchi bosish';
     if (!(await w.call('POST', '/auth/check', { body: { poll: s.poll } })).json.token) return 'kirmadi';
     if (!await ok()) return 'kirgandan keyin bosish';
-    if ((await w.call('POST', '/auth/check', { body: { poll: s.poll } })).status !== 410) return 'ikki marta kirdi';
+    const again = (await w.call('POST', '/auth/check', { body: { poll: s.poll } })).json.token; // birinchi javob yo'qolgan telefon
+    if (!again || (await w.call('GET', '/me', { token: again })).status !== 200) return 'javob yo‘qolsa qayta bermadi';
     if ((await w.call('POST', '/auth/check', { body: { poll: 'x' + id } })).status !== 410) return 'belgi bilan kirdi';
     if ((await tap({ id: 6, first_name: 'v' })).find(x => x.method === 'editMessageText').text.startsWith('✅')) return 'begonaga ✅';
-    if (!(await send({ message: { text: '/start ' + id, from, chat } }))[0].text.includes('eskirgan')) return '/start ishlatilgan havola';
+    if (!(await send({ message: { text: '/start ' + id, from: { id: 6, first_name: 'v' }, chat: { id: 6, type: 'private' } } }))[0].text.includes('eskirgan')) return 'begona /start';
+    const key = m => /^https:\/\/sarvaraq\.uz\/#kir=([0-9a-f]{64})$/.exec(m?.reply_markup?.inline_keyboard[0][0].url)?.[1];
+    const who = async k => { const t = (await w.call('POST', '/auth/check', { body: { poll: k } })).json.token; return t && (await w.call('GET', '/me', { token: t })).json.user.name };
+    const re = (await send({ message: { text: '/start ' + id, from, chat } }))[0]; if (!re.text.startsWith('✅') || await who(key(re)) !== 'u') return 'START ikkinchi marta';
+    const ed = (await tap()).find(x => x.method === 'editMessageText'), k = key(ed); if (await who(k) !== 'u') return 'tasdiqdan keyingi tugma';
+    const bare = (await send({ message: { text: '/start', from: { id: 7, first_name: 'yangi' }, chat: { id: 7, type: 'private' } } }))[0]; if (await who(key(bare)) !== 'yangi') return 'oddiy /start tugmasi';
+    if ((await tap({ id: 6, first_name: 'v' })).find(x => x.method === 'editMessageText').reply_markup) return 'begonaga tugma';
+    const t = (await w.call('POST', '/auth/check', { body: { poll: k } })).json.token; await w.call('POST', '/auth/logout-all', { token: t });
+    if ((await w.call('POST', '/auth/check', { body: { poll: k } })).status !== 410) return 'hamma joydan chiqqach ham kirdi';
+    w.db.prepare('UPDATE logins SET expires = 1').run(); if ((await w.call('POST', '/auth/check', { body: { poll: key(bare) } })).status !== 410) return 'muddati o‘tgan';
   },
   /* ---------- 6. Gemini ovozi ---------- */
   /* ---------- Umumiy kalit ---------- */
@@ -829,6 +845,26 @@ const tests = {
       r = await tr('slow one'); if (r.json.list[0] !== 'asl' || r.json.alt[0] !== false || net.calls.some(x => x.url.includes(':generateContent'))) return 'kechikkan Gemini javobi saqlanmadi ' + JSON.stringify(r.json);
       net.slow = 2600; t0 = Date.now(); r = await tr('no hurry'); if (r.json.list[0] !== 'asl' || Date.now() - t0 < 2500 || net.altCalls.length) return 'fast so‘ralmaganda ham zaxira yonma-yon ketdi';
     } finally { net.slow = 0; net.alt = null; net.altCalls = [] }
+  },
+  async 'izoh oqim bilan: bo‘laklar ketma-ket keladi, oxirida to‘liq javob saqlanadi; uzilgan model qayta boshlanadi; xato oqimda qaytadi'() {
+    const OWN = 'O'.repeat(39), w = await world(), a = await w.user(1), b = await w.user(2);
+    await w.call('PUT', '/key', { token: a, body: { key: OWN } });
+    const ex = async (t, passage) => { net.calls = []; const r = await w.call('POST', '/explain', { token: t, body: { passage, stream: 1 } }); await Promise.all(w.waits);
+      const ev = new TextDecoder().decode(r.buf).split('\n\n').filter(Boolean).map(x => JSON.parse(x.replace(/^data: /, ''))); return { r, ev, type: r.headers.get('content-type') || '' } };
+    try {
+      net.gemini = { meaning: 'Bu gap bilan muallif "sabr" haqida aytmoqchi.', link: 'oldingi', words: [{ en: 'a', uz: 'b' }] };
+      let x = await ex(a, 'birinchi'), d = x.ev.filter(e => e.d).map(e => e.d).join(''), done = x.ev.at(-1).done;
+      if (!/event-stream/.test(x.type) || x.ev.filter(e => e.d).length !== 3 || d !== JSON.stringify(net.gemini) || done?.meaning !== net.gemini.meaning) return 'oqim ' + x.type + ' ' + JSON.stringify(x.ev).slice(0, 300);
+      if (!x.r.headers.get('x-content-type-options')) return 'sarlavhalar yo‘q';
+      x = await ex(a, 'birinchi'); if (!/json/.test(x.type) || x.r.json?.meaning !== net.gemini.meaning || net.calls.length) return 'saqlangan izoh yana so‘raldi';
+      net.streamBad = 1; x = await ex(a, 'ikkinchi'); // model yarim yo'lda uzildi: reset; model band, zaxira ham yo'q: xato oqimda keladi
+      if (!x.ev.some(e => e.reset) || !x.ev.at(-1).err || x.ev.at(-1).status !== 429) return 'uzilgan oqim ' + JSON.stringify(x.ev).slice(0, 300);
+      net.streamEmpty = 1; const w5 = await world(), c5 = await w5.user(1); await w5.call('PUT', '/key', { token: c5, body: { key: OWN } }); // oqim bo'sh keldi (protokol mos emas): oddiy so'rov javob beradi
+      const r5 = await w5.call('POST', '/explain', { token: c5, body: { passage: 'x', stream: 1 } }); await Promise.all(w5.waits); net.streamEmpty = 0;
+      if (!new TextDecoder().decode(r5.buf).includes('"done"')) return 'bo‘sh oqimdan keyin oddiy so‘rov ishlamadi ' + new TextDecoder().decode(r5.buf).slice(0, 200);
+      w.db.prepare('INSERT OR REPLACE INTO usage (user, day, n) VALUES (?, ?, ?)').run('2#e', Math.floor(Date.now() / 86400e3), 30);
+      x = await ex(b, 'uchinchi'); if (x.ev.at(-1).code !== 'cap') return 'chegara xatosi oqimda kelmadi ' + JSON.stringify(x.ev);
+    } finally { net.streamBad = 0; net.streamEmpty = 0 }
   },
 };
 
