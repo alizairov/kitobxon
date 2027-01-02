@@ -8,6 +8,7 @@ from onnx import numpy_helper, helper, TensorProto
 from huggingface_hub import snapshot_download
 
 REV = '724fb5abbf5502583fb520898d45929e62f02c0b'   # sample_ar.py ishlatgan supertonic==1.3.1 shu tahrirni oladi
+VOICES = ('M1', 'M2')   # M1: inglizcha va arabcha, M2: ruscha (src/index.html dagi web.voice)
 NETS = ('duration_predictor', 'text_encoder', 'vector_estimator', 'vocoder')
 PART = 20 * 1024 * 1024
 work, out = sys.argv[1], sys.argv[2]
@@ -17,7 +18,7 @@ def download():
     for repo, rev in (('Supertone/supertonic-3', REV), ('supertone-oss-archive/supertonic-3', None)):
         try:
             snapshot_download(repo, revision=rev, local_dir=src,
-                              allow_patterns=['onnx/*', 'voice_styles/M1.json', 'LICENSE', 'README.md'])
+                              allow_patterns=['onnx/*'] + [f'voice_styles/{v}.json' for v in VOICES] + ['LICENSE', 'README.md'])
             return repo, rev
         except Exception as e: print('yuklanmadi', repo, e)
     sys.exit(1)
@@ -60,7 +61,7 @@ def convert():
 def split(repo):
     os.makedirs(out, exist_ok=True)
     files = [(f'{n}.onnx', f'{half}/onnx/{n}.onnx') for n in NETS]
-    files += [(n, f'{half}/onnx/{n}') for n in ('tts.json', 'unicode_indexer.json')] + [('M1.json', f'{half}/voice_styles/M1.json')]
+    files += [(n, f'{half}/onnx/{n}') for n in ('tts.json', 'unicode_indexer.json')] + [(f'{v}.json', f'{half}/voice_styles/{v}.json') for v in VOICES]
     man = {'model': 'Supertonic 3', 'source': repo, 'revision': REV, 'changed': 'weights stored as float16', 'files': {}}
     for name, path in files:
         b = open(path, 'rb').read()
@@ -121,7 +122,22 @@ def compare():
         shutil.rmtree(d)
     json.dump(rep, open(os.path.join(work, 'fp16-check.json'), 'w'))
 
+def add_voices():
+    """Model fayllariga tegmasdan, ro'yxatda yo'q ovozlarni qo'shadi (python voice/tts_pack.py <ish> <chiqish> voices)."""
+    man = json.load(open(f'{out}/manifest.json'))
+    for v in VOICES:
+        if f'{v}.json' in man['files']: continue
+        d = snapshot_download(man['source'], revision=man['revision'], local_dir=src, allow_patterns=[f'voice_styles/{v}.json'])
+        b = open(f'{d}/voice_styles/{v}.json', 'rb').read()
+        j = json.loads(b); assert j['style_ttl']['dims'] and j['style_dp']['dims']
+        open(f'{out}/{v}.json', 'wb').write(b)
+        man['files'][f'{v}.json'] = [[f'{v}.json', len(b), hashlib.sha256(b).hexdigest()[:16]]]
+        print('qo\'shildi', v, len(b))
+    man['bytes'] = sum(p[1] for L in man['files'].values() for p in L)
+    json.dump(man, open(f'{out}/manifest.json', 'w'), separators=(',', ':'))
+
 os.makedirs(out, exist_ok=True)
+if sys.argv[3:] == ['voices']: add_voices(); sys.exit(0)
 repo, _ = download()
 convert()
 compare()
