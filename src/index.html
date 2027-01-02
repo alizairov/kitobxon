@@ -1559,7 +1559,7 @@ async function oiBook(b,step){ // matnni yuklab (foiz bilan), EPUB qilib beradi
 const kat={lang:'en',keep:{},src:'',era:0,top:null,all:null,genres:[],err:false,aerr:false,ap:null,g:null,q:'',lv:0,sz:0,au:'',by:'pop',l:[],n:0,y:0,on:null,see:null,mine:new Set(),t:0}; // g: null - qatorlar, -1 - ommaboplar, 0.. - janr
 /*KATN*/
 const katBase=l=>{if(l!=='uz')return KAT_N[l]||0;try{const n=JSON.parse(localStorage.kitobxonUz||'null')?.books?.length;if(n)return n}catch{}return 300};
-const katN=l=>katBase(l)+(libList||[]).filter(b=>libLang(b)===l).length; // har tildagi kitoblar soni: katalog (o'zbekchasi: oxirgi yig'ilgan ro'yxatdan) + saytga qo'shilgan kitoblar
+const katN=l=>katBase(l)+(libList||[]).filter(b=>!b.priv&&libLang(b)===l).length; // har tildagi kitoblar soni: katalog (o'zbekchasi: oxirgi yig'ilgan ro'yxatdan) + saytga qo'shilgan, hammaga ochiq kitoblar (egasining yopiq kitoblari sanalmaydi: son hamma ko'radigan son bilan bir xil bo'lsin)
 const katHash=()=>/^#(kutubxona|katalog)$/.test(location.hash); // ikkinchisi: eski havola
 const katOwner=()=>!!(cloud.on&&cloud.token&&(cloud.user?.owner||cloud.user?.cat)), isAr=()=>kat.lang==='ar', isUz=()=>kat.lang==='uz', isRu=()=>kat.lang==='ru', isOne=()=>kat.lang!=='en', uzB=b=>typeof b[0]==='string'&&/^(vikimanba|bloom):/.test(b[0]), ruB=b=>typeof b[0]==='string'&&b[0].startsWith('vikiteka:'), oiB=b=>typeof b[0]==='string'&&b[0].startsWith('openiti:'), bloomB=b=>typeof b[0]==='string'&&b[0].startsWith('bloom:'), arB=b=>typeof b[0]==='string'&&!uzB(b)&&!ruB(b), gid=b=>typeof b[0]==='string'?b[0]:'gutenberg:'+b[0], num3=n=>String(n).replace(/\B(?=(\d{3})+$)/g,' ');
 const katNorm=t=>t.normalize('NFD').replace(/\p{M}|['’‘ʻʼ]/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
