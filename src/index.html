@@ -145,6 +145,9 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
 /* ---------- Boshqaruv (sayt egasiga) ---------- */
 .head{grid-column:1/-1;margin-bottom:-18px}.head h2{font:600 24px/1.25 "Literata Variable",Georgia,serif;margin:0}.head p{margin:6px 0 0;color:var(--soft);font-size:14px;max-width:60ch}
 .hero .quiet{margin-top:14px;font-size:14px;max-width:48ch}
+.joy{grid-column:1/-1;border:1px solid var(--line);border-radius:16px;background:var(--card);padding:14px 16px;font-size:14px;min-width:0}#own .joy{margin-top:14px}.joy .jt{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 12px}.joy .jt b{font-weight:600;font-size:15px}.joy .jn{margin-left:auto;font-variant-numeric:tabular-nums;font-weight:600}.joy .jl{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--soft)}.joy .jl i{width:8px;height:8px;border-radius:50%;background:var(--grip);animation:joy 2s ease-in-out infinite}.joy.off .jl i{background:var(--soft);animation:none}
+.joy .jb{height:10px;border-radius:5px;background:var(--hover);overflow:hidden;margin-top:10px}.joy .jb i{display:block;height:100%;min-width:3px;border-radius:5px;background:var(--grip);transition:width .6s ease}.joy.hot .jb i{background:var(--mu)}.joy ul{list-style:none;margin:10px 0 0;padding:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:4px 24px}.joy li{display:flex;justify-content:space-between;gap:12px;color:var(--soft)}.joy li b{font-weight:600;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap}.joy small{display:block;margin-top:8px;font-size:12px;color:var(--soft);font-variant-numeric:tabular-nums}
+@keyframes joy{50%{opacity:.25}}@media(prefers-reduced-motion:reduce){.joy .jl i{animation:none}.joy .jb i{transition:none}}
 #own{padding-block:20px 48px}.kin+.kin{margin-top:12px}#own h3{font:600 17px/1.3 "Figtree Variable",sans-serif;margin:26px 0 10px}#own .quiet{margin:6px 0 0;font-size:14px;color:var(--soft)}#own .none{color:var(--soft);margin:14px 0 0}
 #own .tabs{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 4px}#own button,#own .sort{min-height:44px;padding:8px 16px;border:1px solid var(--line);border-radius:24px;background:var(--bg);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}#own [aria-selected=true],#own [aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}#own button:disabled{opacity:.4;cursor:default}#own button.bad{color:var(--bad,#b3261e)}#own .again{margin-top:16px}
 #own .rows,#own .kv{list-style:none;margin:10px 0 0;padding:0}#own .rows li{border-bottom:1px solid var(--line);padding:14px 0;min-width:0}#own .books{border:1px solid var(--line);border-radius:18px;background:var(--card);overflow:hidden}#own .books li{padding:12px 14px}#own .books li:last-child{border-bottom:0}#own .bk_{display:grid;grid-template-columns:52px minmax(0,1fr) auto;gap:14px;align-items:center}#own .thumb{width:52px;height:76px;min-height:0;padding:0;border:0;border-radius:6px;background:var(--line) center/cover;box-shadow:0 1px 3px var(--shade)}#own .ttl{min-height:0;padding:0;border:0;border-radius:4px;background:none;text-align:start;font:600 16px/1.3 "Literata Variable",Georgia,serif;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}#own .ttl:hover{text-decoration:underline;text-underline-offset:3px}#own .t>.au{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}#own .t>.meta{font-size:13px}#own .st{display:flex;align-items:center;gap:6px;margin-top:2px;font-size:13px;color:var(--soft)}#own .st::before{content:'';flex:none;width:8px;height:8px;border-radius:50%;background:var(--soft);opacity:.5}#own .st.shared{color:var(--ink)}#own .st.shared::before{background:#2f8f5b;opacity:1}#own .st.down{color:var(--bad,#b3261e)}#own .st.down::before{background:currentColor;opacity:1}#own .t,#own .us{display:flex;flex-direction:column;gap:3px;min-width:0;overflow-wrap:anywhere}#own .t>span,#own .meta{font-size:14px;color:var(--soft)}#own .meta a,#own b a{color:inherit;text-underline-offset:3px}#own .h{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
@@ -1058,6 +1061,24 @@ const day=t=>t?new Date(t).toLocaleDateString('uz-UZ',{day:'2-digit',month:'2-di
 const when=t=>t?day(t)+', '+new Date(t).toLocaleTimeString('uz-UZ',{hour:'2-digit',minute:'2-digit',hour12:false}):'—';
 const mb=n=>(n/1048576).toFixed(n<10485760?1:0).replace('.',',')+' MB';
 const who=u=>{const s=el('span','who',u.name||u.username||'hisob o‘chirilgan');if(/^\w{3,}$/.test(u.username||'')){const a=el('a','','@'+u.username);a.href='https://t.me/'+u.username;a.target='_blank';a.rel='noopener';s.append(' ',a)}return s};
+/* Band joy: sayt egasiga jonli ko'rsatkich (bosh sahifa va Boshqaruv). Sahifa ochiq va ko'rinib turganda har 5 soniyada serverdan so'raladi */
+const joy={d:null,off:false,busy:false,els:[]},hajm=n=>n>=1073741824?(n/1073741824).toFixed(n%1073741824?2:0).replace('.',',')+' GB':mb(n),soat=t=>new Date(t).toTimeString().slice(0,8);
+function joyEl(){const x=el('section','joy');x.setAttribute('aria-label','Band joy');joy.els.push(x);joyPaint(x);setTimeout(joyTick);return x}
+function joyPaint(x){
+  const d=joy.d;x.classList.toggle('off',joy.off);
+  if(!d){x.replaceChildren(el('p','',joy.off?'Band joyni bilib bo‘lmadi. Internetni tekshiring.':'Band joy hisoblanmoqda…'));return}
+  const pct=d.used/d.max*100,row=(a,b)=>{const li=el('li');li.append(el('span','',a),el('b','',b));return li};x.classList.toggle('hot',pct>=80);
+  if(!x.querySelector('.jb')){const t=el('div','jt'),l=el('span','jl'),b=el('div','jb');l.append(el('i'),el('span'));t.append(el('b','','Band joy'),l,el('span','jn'));b.append(el('i'));b.setAttribute('role','progressbar');b.setAttribute('aria-valuemin',0);b.setAttribute('aria-valuemax',100);x.replaceChildren(t,b,el('ul'),el('small'))}
+  x.querySelector('.jl span').textContent=joy.off?'aloqa yo‘q':'jonli';x.querySelector('.jn').textContent=hajm(d.used)+' / '+hajm(d.max)+' · '+pct.toFixed(pct<10?1:0).replace('.',',')+'%';
+  const b=x.querySelector('.jb');b.firstChild.style.width=Math.min(100,pct)+'%';b.setAttribute('aria-valuenow',Math.round(pct));b.setAttribute('aria-valuetext',hajm(d.used)+' band, jami '+hajm(d.max));
+  x.querySelector('ul').replaceChildren(row('Kitoblar va muqovalar ('+d.library.n+' ta)',hajm(d.library.size)+' / '+hajm(d.library.max)),row('Saqlangan ovoz ('+d.voice.n+' bo‘lak)',hajm(d.voice.size)+' / '+hajm(d.voice.max)),...(d.db.size?[row('Baza',hajm(d.db.size)+' / '+hajm(d.db.max))]:[]));
+  x.querySelector('small').textContent='Bo‘sh joy: '+hajm(Math.max(0,d.max-d.used))+' · yangilandi '+soat(d.at)+(d.r2?' · Cloudflare R2, bepul 10 GB':'');
+}
+async function joyTick(){
+  joy.els=joy.els.filter(x=>x.isConnected);if(joy.busy||document.hidden||!isOwner()||!joy.els.some(x=>x.offsetParent))return;
+  joy.busy=true;try{joy.d=await call('GET','/admin/space',undefined,{ms:8000});joy.off=false}catch{joy.off=true}joy.busy=false;joy.els.forEach(joyPaint);
+}
+setInterval(joyTick,5000);document.addEventListener('visibilitychange',()=>{if(!document.hidden)joyTick()});
 const admHash=()=>location.hash==='#boshqaruv', isOwner=()=>!!(cloud.on&&cloud.token&&cloud.user?.owner);
 function admRoute(){ // manzil #boshqaruv bo'lsa va kirgan odam sayt egasi bo'lsa, alohida sahifa ochiladi
   if(admHash()){
@@ -1072,7 +1093,7 @@ function admShow(){
   if(!box.firstChild){
     const tabs=el('div','tabs');tabs.setAttribute('role','tablist');
     tabs.append(...[['users','Foydalanuvchilar'],['books','Umumiy kutubxona'],['stats','Statistika'],['tokens','Tokenlar']].map(([k,t])=>{const b=el('button','',t);b.dataset.k=k;b.setAttribute('role','tab');b.onclick=()=>{adm.tab=k;ownLoad()};return b}));
-    box.replaceChildren(el('p','quiet','Bu bo‘lim faqat sizga ko‘rinadi.'),tabs,el('div','body'));
+    box.replaceChildren(el('p','quiet','Bu bo‘lim faqat sizga ko‘rinadi.'),joyEl(),tabs,el('div','body'));
   }
   if(!was){const y=adm.y;scrollTo(0,y);requestAnimationFrame(()=>scrollTo(0,y))}
   if(adm[adm.tab]&&box.querySelector('.body').firstChild&&Date.now()-adm.at<6e4)return; // yaqinda olingan: qayta so'ralmaydi
@@ -1361,7 +1382,7 @@ async function home(){
     const mine=cloud.token&&cloud.user?.owner&&b.can&&!CAT_ID.test(b.id);if(own){const p=el('label','jpick');if(mine&&!b.shared&&!why){const i=c.pick=el('input');i.type='checkbox';i.setAttribute('aria-label',b.title+': tanlash');i.onchange=jSelSync;p.append(i)}box.append(p)}
     box.append(o,...(mine&&!b.shared&&!why?[pubBtn(b)]:[]),...(mine?[Object.assign(el('span','jst'+(b.shared?' on':''),b.shared?'Hammaga ochiq':'Yopiq'),{title:b.shared?'Kutubxonada hammaga ko‘rinadi':'Faqat sizga ko‘rinadi'})].map(x=>(x.dataset.s=b.shared?'Ochiq':'Yopiq',x)):[]),more(b.title,()=>[wishItem(c),...(mine?[shareItem(b,b.shared)]:[]),...(why?retryItem(b,why):[]),wipeItem(b)]));bahoMark(o,b.title,b.author);return c});
   const typing=document.activeElement===jFind;jv=cards.length>6?jBar(cards):null; // jBar maydonni ko'chiradi: fokus undan oldin eslab qolinadi
-  jCards=cards;$('#shelf').classList.toggle('list',own&&jList);$('#shelf').replaceChildren(head,...(jv?[jv.bar]:[]),...(own?[jSelBar()]:[]),...cards.map(c=>c.box));jApply();jSelSync();if(typing&&jv)jFind.focus({preventScroll:true});
+  jCards=cards;$('#shelf').classList.toggle('list',own&&jList);$('#shelf').replaceChildren(...(own?[joyEl()]:[]),head,...(jv?[jv.bar]:[]),...(own?[jSelBar()]:[]),...cards.map(c=>c.box));jApply();jSelSync();if(typing&&jv)jFind.focus({preventScroll:true});
   langFill();
 }
 function askShare(title){ // sayt egasi: yangi kitob Kutubxonada hammaga ko'rinsinmi. Oyna shunchaki yopilsa, ko'rinmaydi

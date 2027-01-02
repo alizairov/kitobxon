@@ -580,7 +580,7 @@ const tests = {
   },
   async 'admin yo‘llari: oddiy foydalanuvchiga 403, kirmaganga 401'() {
     const w = await world(), a = await w.user(1), b = await w.user(2);
-    for (const [m, path] of [['GET', '/admin/books'], ['GET', '/admin/books/x/file'], ['POST', '/admin/users'], ['GET', '/admin/stats'], ['GET', '/admin/nima']]) {
+    for (const [m, path] of [['GET', '/admin/books'], ['GET', '/admin/books/x/file'], ['POST', '/admin/users'], ['GET', '/admin/stats'], ['GET', '/admin/space'], ['GET', '/admin/nima']]) {
       const o = { body: m === 'POST' ? {} : undefined };
       if ((await w.call(m, path, { ...o, token: b })).status !== 403) return '403: ' + path;
       if ((await w.call(m, path, o)).status !== 401) return '401: ' + path;
@@ -619,6 +619,10 @@ const tests = {
     if (s.top[0].title !== 'pub' || s.top[0].shelves !== 2) return 'top ' + JSON.stringify(s.top);
     if (s.gemini.t.today !== 12 || s.gemini.t.week !== 17 || s.gemini.g.today !== 2 || s.gemini.t.max !== 1000) return 'gemini ' + JSON.stringify(s.gemini);
     w.log.length = 0; const s2 = (await w.call('GET', '/admin/stats', { token: a })).json; if (s2.at !== s.at || w.log.some(q => /FROM daily|FROM library/.test(q))) return 'kesh ishlamadi';
+    w.db.prepare('INSERT INTO voice (hash, bytes, at) VALUES (?, ?, ?)').run('h1', 50, 1);
+    const j = (await w.call('GET', '/admin/space', { token: a })).json; // band joy: kitoblar + ovoz
+    if (j.library.size !== 600 || j.library.n !== 3 || j.voice.size !== 50 || j.voice.n !== 1 || j.used !== 650 || j.max !== 1024 ** 3 || j.r2 || j.db.max !== 500 * 1024 * 1024) return 'band joy ' + JSON.stringify(j);
+    w.log.length = 0; const j2 = (await w.call('GET', '/admin/space', { token: a })).json; if (j2.at !== j.at || w.log.some(q => /FROM voice/.test(q))) return 'band joy keshi';
   },
   async 'faollik yozuvi soatiga bir marta; ustun va jadval bo‘lmasa ham sayt ishlaydi'() {
     const w = await world(), a = await w.user(1), n = re => w.log.filter(q => re.test(q)).length;

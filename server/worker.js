@@ -6,6 +6,7 @@ const DAY = 86400e3, SESSION = 180 * DAY, MAX_FILE = 24 * 1024 * 1024,
    R2 (BUCKET) ulangan bo'lsa kitob, muqova va Gemini ovozi o'sha yerda turadi (bepul 10 GB). Eski KV dagi fayllar: o'qilganda ham, har 5 daqiqada ishlaydigan
    ko'chirish (move) bilan ham R2 ga o'tadi; hammasi o'tgach KV ga "r2:moved" belgisi qo'yiladi va KV ga boshqa murojaat qilinmaydi. "tts:" keshi KV da qoladi. */
 const libSize = env => env.BUCKET ? LIB_R2 : LIB_KV;
+const GB = 1024 * 1024 * 1024, R2_FREE = 10 * GB, KV_FREE = GB, DB_FREE = 500 * 1024 * 1024; // Cloudflare bepul tarifining chegaralari (band joy ko'rsatkichi uchun)
 const meta = m => m ? { customMetadata: Object.fromEntries(Object.entries(m).map(([k, v]) => [k, String(v)])) } : undefined;
 let moved = false; // har server nusxasi belgini bir marta o'qiydi
 const isMoved = async env => moved ||= !!(await env.FILES.get('r2:moved'));
@@ -960,6 +961,16 @@ async function adminStats(req, env) {
     rows: Object.fromEntries(Object.entries(last.results[0]).map(([k, v]) => [k, v || 0])), db: last.meta?.size_after || null, voice: { n: voice.n, size: voice.size, max: VOICE_SIZE } };
   statsMemo.set(env.DB, x); return x;
 }
+// Band joy (jonli ko'rsatkich): yengil, bitta so'rov. Ega sahifasi uni bir necha soniyada bir so'raydi, shu sabab javob 3 soniya eslab qolinadi
+const spaceMemo = new WeakMap();
+async function adminSpace(req, env) {
+  if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
+  const had = spaceMemo.get(env.DB), now = Date.now(); if (had && now - had.at < 3000) return had;
+  const r = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM library WHERE id NOT LIKE 'down:%') AS books, (SELECT COALESCE(SUM(size), 0) FROM library) AS lib, (SELECT COUNT(*) FROM voice) AS voices, (SELECT COALESCE(SUM(bytes), 0) FROM voice) AS voice").all();
+  const q = r.results[0], x = { at: now, r2: !!env.BUCKET, used: q.lib + q.voice, max: env.BUCKET ? R2_FREE : KV_FREE,
+    library: { n: q.books, size: q.lib, max: libSize(env) }, voice: { n: q.voices, size: q.voice, max: VOICE_SIZE }, db: { size: r.meta?.size_after || null, max: DB_FREE } };
+  spaceMemo.set(env.DB, x); return x;
+}
 // Token sarfi: oxirgi 30 kunning qatorlari (sayt ularni o'zi jamlaydi) va qaysi xizmatning kaliti qo'yilgani (kalitning o'zi emas)
 async function adminTokens(req, env) {
   if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
@@ -1036,6 +1047,7 @@ async function admin(req, env, me, what, id, part) {
   if (what === 'books') return adminBooks(req, env, me, id, part);
   if (what === 'users' && !id) return adminUsers(req, env);
   if (what === 'stats' && !id) return adminStats(req, env);
+  if (what === 'space' && !id) return adminSpace(req, env);
   if (what === 'tokens' && !id) return adminTokens(req, env);
   throw new Bad(404, 'Topilmadi');
 }
