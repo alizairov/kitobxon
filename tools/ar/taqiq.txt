@@ -100,3 +100,5 @@ openiti:0415QadiCabdJabbar.
 openiti:1233SulaymanSibtIbnCabdWahhab.
 openiti:1242IbnMuhammadIbnCabdWahhabNajdi.
 openiti:1420MuhammadNasirDinAlbani.
+# harakatsiz, tekshirilmagan Qur’on matni (mushaf o‘rniga o‘tmaydi)
+openiti:0001Quran.

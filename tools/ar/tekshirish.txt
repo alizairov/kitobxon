@@ -1,5 +1,6 @@
 # taqiq.txt bo‘yicha katalogdan chiqarilgan kitoblar (tools/katalog_ar.py yozadi): id, nom, muallif. Xato chiqqan bo‘lsa, taqiq.txt dagi qatorni aniqlashtiring.
 hindawi:37164035	نشوء فكرة الله	سلامة موسى
+openiti:0001Quran.Mushaf.QuranAnalysis001-ara1	القران	القرآن
 openiti:0157AbuMikhnafAzdi.WaqcatTaff.Masaha003027-ara1	وقعة الطف	أبو مخنف الكوفي
 openiti:0203CaliRida.RisalaDhahabiyya.Masaha002300-ara1	الرسالة الذهبية	علي الرضى
 openiti:0220CaliIbnJacfar.Masail.Masaha001007BK1-ara1	مسائل علي بن جعفر و مستدركاتها	علي بن جعفر(ع)
