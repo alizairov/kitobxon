@@ -43,6 +43,63 @@ BOOKS={
  'bitta katta bob (1 MB)':(epub([T['en']*5000]),'en'),
 }
 NAMES={'en':'inglizcha'}
+# Snoskalar: (til, boblar tanasi, [(havola matni, izohda bo'lishi kerak, bo'lmasligi kerak)], izoh bo'lmasligi kerak bo'lgan havolalar soni)
+AR1='<p>فأقسموا أمام المعبد وقضوا على الكميون<a id="r1" href="#n1">١</a> بالنفي الأبدي، وهنا أخذ الناس يتكلمون في السوق عن الحاكم<a id="r2" href="#n2">٢</a>.</p>'
+NOTES={
+ 'arabcha, shu bobda':('ar',[AR1+'<p>'+T['ar'][0]*6+'</p><hr/><p><a id="n1" href="#r1">١ </a>اسم أسرة شريفة في أتينا.</p><p><a id="n2" href="#r2">٢ </a>هو صولون المشهور.</p>'],[('١','اسم أسرة شريفة في أتينا.','صولون'),('٢','صولون','أسرة')],2),
+ 'Gutenberg, alohida fayl':('en',['<h1>1</h1><p>The family of Alcmaeon<a id="FNanchor_1" href="c2.xhtml#Footnote_1" class="fnanchor">[1]</a> was exiled. '+T['en'][0]+' See page <a href="c2.xhtml#Page_7">7</a> and <a href="c2.xhtml#top">12</a>.</p>','<h1 id="top">Notes</h1><p id="Page_7">Seven words here.</p><div class="footnote"><p><a id="Footnote_1"></a><a href="c1.xhtml#FNanchor_1"><span class="label">[1]</span></a> A noble house of Athens.</p></div>'],[('[1]','A noble house of Athens.','[1]')],2),
+ 'bitta abzatsda ikki izoh':('en',['<p>'+T['en'][0]+'<a href="#a1"><sup>1</sup></a> Then the boy left<sup><a href="#a2">2</a></sup> the house.</p><div>'+'<a name="a1">1.</a> First note text.<br/><a name="a2">2.</a> Second note text.</div>'],[('1','First note text.','Second'),('2','Second note text.','First')],0),
+ 'epub3 aside':('en',['<p>'+T['en'][1]+' The word<a xmlns:epub="http://www.idpf.org/2007/ops" epub:type="noteref" href="#x">*</a> was old.</p><aside id="x"><p>An old word.</p><p>More on it. <a href="#y">↩</a></p></aside>'],[('*','An old word. More on it.','↩')],1),
+ 'raqam alohida katakda':('en',['<p>'+T['en'][1]+' The word<a href="#d1">1</a> was old.</p><dl><dt id="d1">1</dt><dd>Cell note text.</dd></dl>'],[('1','Cell note text.','zzz')],0),
+ 'o‘zbekcha':('uz',['<p>'+T['uz'][0]+' Mirshab<a href="#u1">1</a> keldi.</p><p>'+T['uz'][1]+'</p><p id="u1">1. Mirshab — tungi qorovul.</p>'],[('1','Mirshab — tungi qorovul.','zzz')],0),
+}
+def notes(pw,base,name,touch):
+    lang,ch,want,plain=NOTES[name];data=epub(ch,lang,body=lambda c,i:c);bad=[]
+    b=pw.chromium.launch(channel='chrome');c=b.new_context(service_workers='block',**(dict(viewport={'width':390,'height':780},has_touch=True,is_mobile=True) if touch else dict(viewport={'width':1280,'height':800})));p=c.new_page();p.on('pageerror',lambda e:bad.append('JS: '+str(e)[:200]))
+    h={'access-control-allow-origin':'*','access-control-allow-headers':'*','access-control-allow-methods':'*'};asked=[]
+    def server(r):
+        q=r.request;path=urllib.parse.urlparse(q.url).path
+        if q.method=='OPTIONS':return r.fulfill(status=204,headers=h)
+        if path=='/translate':l=q.post_data_json['list'];asked.extend(l);return r.fulfill(headers=h,json={'list':['UZ{'+x+'}' for x in l],'phrases':[[] for _ in l],'words':[[] for _ in l]})
+        r.fulfill(headers=h,json={'user':{'name':'A','uid':'u1','cat':True},'literary':True} if path=='/me' else {'books':[]} if path in('/books','/library') else {'ok':1})
+    def google(r):
+        u=urllib.parse.urlparse(r.request.url)
+        if u.path.endswith('/t'):return r.fulfill(headers=h,json=['UZ{'+x+'}' for x in urllib.parse.parse_qs(r.request.post_data)['q']])
+        r.fulfill(headers=h,json={'sentences':[{'trans':'UZ{'+urllib.parse.parse_qs(u.query)['q'][0]+'}'}]})
+    p.route('https://kitobxon.alizairov23.workers.dev/**',server);p.route('https://translate.googleapis.com/**',google);p.route('https://api.mymemory.translated.net/**',lambda r:r.abort())
+    c.add_init_script("if(!localStorage.kitobxonMe)localStorage.kitobxonMe=JSON.stringify({token:'t',user:{name:'A',uid:'u1',cat:true},literary:true})")
+    def need(ok,what):
+        if not ok:bad.append(what)
+    try:
+        p.goto(base);p.wait_for_selector('input[type=file]',state='attached');p.locator('input[type=file]').first.set_input_files({'name':'k.epub','mimeType':'application/epub+zip','buffer':data})
+        p.wait_for_selector('#reader:not([hidden]) #book p');p.wait_for_timeout(2500)
+        got=p.eval_on_selector_all('#book .nref','l=>l.map(a=>[a.textContent,a.dataset.note])');need(len(got)==len(want),'izohlar: '+str(got)[:200])
+        need(p.evaluate("document.querySelectorAll('#book [data-go]:not(.nref)').length")==plain,'oddiy havolalar soni')
+        for (t,note,no),g in zip(want,got):need(g[0]==t and note in g[1] and no not in g[1],'izoh matni: '+str(g))
+        for i,(t,note,no) in enumerate(want):
+            a=p.locator('#book .nref').nth(i).bounding_box();x,y=a['x']+a['width']/2,a['y']+a['height']/2;at=p.evaluate("getComputedStyle(document.querySelector('#book')).transform")
+            if touch:p.touchscreen.tap(x,y)
+            else:
+                p.mouse.move(x-2,y);p.mouse.move(x,y);p.wait_for_timeout(1000)
+                if lang!='uz':need(note in p.inner_text('#tip'),'kursorda izoh yo‘q: '+p.inner_text('#tip')[:80])
+                if os.environ.get('RASM'):p.screenshot(path=os.environ['RASM']+f'/{list(NOTES).index(name)}-{i}-kursor.png')
+                p.mouse.click(x,y)
+            p.wait_for_timeout(300)
+            if not touch:p.mouse.move(x+1,y)
+            p.wait_for_timeout(1000);e=p.inner_text('#exp') if p.is_visible('#exp') else '';need('Izoh' in e and note in e,'izoh oynasi: '+e[:80]);need(lang=='uz' or 'UZ{' in e,'izoh tarjimasi yo‘q')
+            need(touch or not p.is_visible('#tip'),'karta ostida oyna qoldi')
+            need(p.evaluate("getComputedStyle(document.querySelector('#book')).transform")==at,'sahifa o‘zgardi')
+            if os.environ.get('RASM'):p.screenshot(path=os.environ['RASM']+f'/{list(NOTES).index(name)}-{i}-{"tel" if touch else "komp"}.png')
+            p.locator('#exp header button').click(timeout=3000);p.wait_for_timeout(300)
+        # izohli so'zning o'zi: raqam so'zga yopishmaydi
+        q=p.evaluate("""()=>{const a=document.querySelector('#book .nref');let w=(a.closest('sup')||a).previousSibling;const s=w.data.trimEnd(),k=s.search(/\\p{L}+[.]?$/u),r=document.createRange();r.setStart(w,k);r.setEnd(w,k+2);const q=r.getBoundingClientRect();return[q.left+q.width/2,q.top+q.height/2]}""")
+        if touch:
+            p.touchscreen.tap(*q);p.wait_for_timeout(1300);e=p.inner_text('#pad');need(want[0][1] in e,'so‘z oynasida izoh yo‘q: '+e[:90])
+            if os.environ.get('RASM'):p.screenshot(path=os.environ['RASM']+f'/{list(NOTES).index(name)}-soz.png')
+        need(not [x for x in asked if re.search('[1-9١-٩*]',x) and not x[0].isdigit()],'gapda izoh raqami qoldi: '+str(asked)[:200])
+    except Exception as e:bad.append('sinov to‘xtadi: '+str(e).split('\n')[0][:200])
+    finally:b.close()
+    return bad
 class H(http.server.SimpleHTTPRequestHandler):
     def log_message(s,*a):pass
 def run(pw,base,name,data,want,touch=False,catalog=None):
@@ -127,4 +184,8 @@ if __name__=='__main__':
         for name,d,w,t,cat in jobs:
             if only not in name:continue
             r=run(pw,base,name,d,w,t,cat);n+=1;k+=not r;print(('OK    ' if not r else 'XATO  ')+name+(': '+'; '.join(r) if r else ''),flush=True)
+        for name in NOTES:
+            for t in(False,True):
+                if only not in 'snoska: '+name:continue
+                r=notes(pw,base,name,t);n+=1;k+=not r;print(('OK    ' if not r else 'XATO  ')+'snoska: '+name+(' [telefon]' if t else '')+(': '+'; '.join(r) if r else ''),flush=True)
     print(f'{k}/{n}');sys.exit(k<n)
