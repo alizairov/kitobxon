@@ -620,6 +620,10 @@ const tests = {
       if (await put(a, epub(1)) !== 200 || await put(b, epub(2)) !== 200) return 'ikkinchi odam ololmadi';
       await Promise.all(w.waits); if (net.sent.length) return 'keraksiz xabar';
       if ((await w.call('GET', '/books/gutenberg:11/file', { token: b })).buf[10] !== 1) return 'birinchi nusxa qoladi';
+      { let asked = ''; const prev = globalThis.fetch; globalThis.fetch = async (u, o) => String(u).startsWith('https://s3.amazonaws.com/') ? (asked = String(u), new Response(epub(5))) : prev(u, o);
+        const r = await w.call('GET', '/catalog/' + encodeURIComponent('bloom:a@b.org/0a-1/Kitob nomi 2'), { token: a }); globalThis.fetch = prev;
+        if (r.status !== 200 || asked !== 'https://s3.amazonaws.com/bloomharvest/a%40b.org%2F0a-1/epub/Kitob%20nomi%202.epub') return 'bloom manzili: ' + r.status + ' ' + asked;
+        if ((await w.call('GET', '/catalog/' + encodeURIComponent('bloom:yolgiz'), { token: a })).status !== 400) return 'bloom: noto‘g‘ri id o‘tdi' }
       const putU = async (tk, x) => { await w.call('PUT', '/books/vikimanba:otkan-kunlar', { token: tk, body: { title: 'x' } }); return (await w.call('PUT', '/books/vikimanba:otkan-kunlar/file', { token: tk, raw: x })).status };
       if (await putU(a, epub(3)) !== 200 || await putU(a, epub(4)) !== 200) return 'o‘zbekcha katalog kitobi: qayta yig‘ilgan nusxa rad etilmasin';
       if ((await w.call('GET', '/books/vikimanba:otkan-kunlar/file', { token: a })).buf[10] !== 3) return 'o‘zbekcha katalog kitobi: birinchi nusxa qoladi';

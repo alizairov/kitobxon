@@ -642,7 +642,7 @@ async function adminStats(req, env) {
 }
 /* Katalog: bepul kitob manbalaridan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat egasi yoki u ruxsat bergan odam bosganda, oldindan hech narsa yuklanmaydi.
    Id: "gutenberg:<raqam>", "hindawi:<raqam>", "wikisource:<arabcha Vikimanbadagi sahifa nomi>". Har manbaga faqat o'z domenlaridan so'rov ketadi (yo'naltirishda ham). */
-const CATALOG = /^(gutenberg|hindawi|wikisource):(.+)$/, isCat = id => CATALOG.test(id) || id.startsWith('vikimanba:'); // vikimanba: o'zbekcha kitob, brauzerning o'zida yig'iladi (serverdan olinmaydi)
+const CATALOG = /^(gutenberg|hindawi|wikisource|bloom):(.+)$/, isCat = id => CATALOG.test(id) || id.startsWith('vikimanba:'); // vikimanba: o'zbekcha kitob, brauzerning o'zida yig'iladi (serverdan olinmaydi)
 const SOURCES = {
   gutenberg: { name: 'Project Gutenberg', hosts: ['gutenberg.org', 'gutenberg.pglaf.org'], id: /^[1-9]\d{0,6}$/,
     // ikkinchisi: loyihaning dasturlar uchun ochiq nusxasi, asosiysi javob bermasa. Rasmli nashr og'ir bo'lsa (ba'zan 25 MB), yengil, rasmsizi olinadi
@@ -651,6 +651,9 @@ const SOURCES = {
     mirrors: n => [[[`https://downloads.hindawi.org/books/${n}.epub`, MAX_FILE]]] },
   wikisource: { name: 'Vikimanba', hosts: ['ws-export.wmcloud.org'], id: /^[^\x00-\x1f#<>[\]{}|]{1,200}$/, ms: 90000, // katta asarni yig'ish uzoq davom etadi
     mirrors: t => [[[`https://ws-export.wmcloud.org/?lang=ar&format=epub&page=${encodeURIComponent(t)}`, MAX_FILE]]] },
+  // Bloom Library: Creative Commons litsenziyali bolalar kitoblari (o'zbekcha). Id: "<yuklovchi papkasi>/<kitob papkasi nomi>", fayl faqat bloomharvest omboridan olinadi
+  bloom: { name: 'Bloom Library', hosts: ['s3.amazonaws.com'], id: /^[^\x00-\x1f#?\\]{1,200}\/[^\x00-\x1f#?\\/]{1,200}$/,
+    mirrors: t => { const i = t.lastIndexOf('/'); return [[[`https://s3.amazonaws.com/bloomharvest/${encodeURIComponent(t.slice(0, i))}/epub/${encodeURIComponent(t.slice(i + 1))}.epub`, MAX_FILE]]] } },
 };
 async function capped(r, max) { // javob tanasi chegara bilan o'qiladi; katta bo'lsa null
   if (Number(r.headers.get('content-length')) > max) { r.body?.cancel().catch(() => {}); return null }
@@ -672,7 +675,7 @@ async function catalog(me, full) {
   const [, kind, id] = CATALOG.exec(/^\d+$/.test(full || '') ? 'gutenberg:' + full : full || '') || []; // faqat raqam: Gutenberg (eski sahifalar shunday so'raydi)
   const src = SOURCES[kind];
   if (!src || !src.id.test(id)) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
-  if (kind !== 'gutenberg' && !me.owner) throw new Bad(403, 'Arabcha katalog hozircha faqat sayt egasi uchun'); // boshlanishida faqat egaga; ochish uchun shu qatorni olib tashlang
+  if (kind !== 'gutenberg' && !me.owner) throw new Bad(403, 'Arabcha katalog hozircha faqat sayt egasi uchun'); // o'zbekcha bolalar kitoblari (bloom) ham shu qoidada // boshlanishida faqat egaga; ochish uchun shu qatorni olib tashlang
   if (many('catalog:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
   for (const kinds of src.mirrors(id)) {
     let big = false, broken = false;
