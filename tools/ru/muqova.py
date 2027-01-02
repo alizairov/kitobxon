@@ -12,7 +12,7 @@ UP, OL_TOP, SIZE = 'https://upload.wikimedia.org/wikipedia/', 700, 330
 BAD = re.compile(r'\.(djvu|pdf|svg)(/|$)|logo|icon|wikisource|nuvola|question|portrait|signature|autograph|подпись|портрет', re.I)  # skan beti, belgi va muallif surati muqova emas
 def call(api, params):
     time.sleep(1)  # Vikimedia tez-tez so'rovni cheklaydi
-    return V.get(api, urllib.parse.urlencode({**params, 'format': 'json', 'formatversion': 2, 'maxlag': 5}).encode())
+    return V.get(api, urllib.parse.urlencode({**params, 'format': 'json', 'formatversion': 2}).encode())  # maxlag berilmaydi: Vikidata doim kechikkan bo'ladi va so'rov rad etilaveradi
 def pages(api, titles, params):
     """nom -> sahifa (yo'naltirish va nom me'yorlanishi hisobga olinadi); 50 tadan"""
     out = {}
