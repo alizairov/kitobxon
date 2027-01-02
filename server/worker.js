@@ -642,7 +642,7 @@ async function adminStats(req, env) {
 }
 /* Katalog: bepul kitob manbalaridan EPUB olib berish (brauzer to'g'ridan-to'g'ri ololmaydi). Faqat egasi yoki u ruxsat bergan odam bosganda, oldindan hech narsa yuklanmaydi.
    Id: "gutenberg:<raqam>", "hindawi:<raqam>", "wikisource:<arabcha Vikimanbadagi sahifa nomi>". Har manbaga faqat o'z domenlaridan so'rov ketadi (yo'naltirishda ham). */
-const CATALOG = /^(gutenberg|hindawi|wikisource):(.+)$/, isCat = id => CATALOG.test(id) || id.startsWith('vikimanba:'); // vikimanba: o'zbekcha kitob, brauzerning o'zida yig'iladi (serverdan olinmaydi)
+const CATALOG = /^(gutenberg|hindawi|wikisource):(.+)$/, isCat = id => CATALOG.test(id) || /^(vikimanba|openiti):/.test(id); // vikimanba (o'zbekcha) va openiti (arabcha, CC BY-NC-SA): brauzerning o'zida yig'iladi (serverdan olinmaydi)
 const SOURCES = {
   gutenberg: { name: 'Project Gutenberg', hosts: ['gutenberg.org', 'gutenberg.pglaf.org'], id: /^[1-9]\d{0,6}$/,
     // ikkinchisi: loyihaning dasturlar uchun ochiq nusxasi, asosiysi javob bermasa. Rasmli nashr og'ir bo'lsa (ba'zan 25 MB), yengil, rasmsizi olinadi

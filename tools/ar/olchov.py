@@ -1,6 +1,6 @@
 """Arabcha kitoblarning hajmi va qiyinligi: EPUB'larni yuklab o'lchaydi, tools/ar/hajm.tsv yozadi (formula: tools/ar/qiyinlik.md).
 GitHub Actions'da ishlaydi (.github/workflows/katalog-ar.yml). Kitoblar ro'yxati catalog/ar.json dan olinadi.
-O'lchangan (kam uchraydigan so'zlar ulushi bor) kitob qayta yuklanmaydi. Hammasini qayta o'lchash: hajm.tsv va chastota.txt ni o'chiring."""
+O'lchangan (kam uchraydigan so'zlar ulushi bor) kitob qayta yuklanmaydi. "openiti:" kitoblari yuklanmaydi. Hammasini qayta o'lchash: hajm.tsv va chastota.txt ni o'chiring."""
 import collections, io, json, os, posixpath, re, statistics, time, urllib.error, urllib.parse, urllib.request, zipfile
 from html.parser import HTMLParser
 D = os.path.dirname(os.path.abspath(__file__))
@@ -102,7 +102,7 @@ def main():
     books = {b[0]: ([g[0] for n, g in enumerate(cat['genres']) if b[3] >> n & 1], bool(b[5])) for b in cat['books']}
     rows = load()
     top = set(open(FREQ, encoding='utf-8').read().split()) if os.path.exists(FREQ) else None
-    todo = [i for i in books if rows.get(i, {}).get('rare') is None]
+    todo = [i for i in books if not i.startswith('openiti:') and rows.get(i, {}).get('rare') is None]  # OpenITI (minglab fayl) o'lchanmaydi: betlari openiti.tsv da, darajasi noma'lum
     print(len(books), 'kitob,', len(todo), 'tasi o‘lchanadi', flush=True)
     counts, fails, streak, start = {}, [], collections.Counter(), time.time()
     for n, i in enumerate(todo):
