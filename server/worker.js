@@ -1022,13 +1022,17 @@ async function library(req, env, me, id, part) {
     if (!catOk(me)) return { books: [] }; // Kutubxona yopilgan odam
     await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
     const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY created DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
-    return { books: r.results };
+    // sayt egasi o'zi yuklagan yopiq kitoblarini ham Kutubxonada ko'radi (priv: faqat o'ziga; boshqalarga bu qatorlar umuman yuborilmaydi)
+    const own = !me.owner ? [] : (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, 1 AS can, 1 AS mine, 1 AS priv FROM library l
+      JOIN books b ON b.id = l.id AND b.user = l.user AND b.deleted = 0 WHERE l.user = ? AND l.hidden = 1 ORDER BY l.created DESC LIMIT 1000`).bind(me.id).all()).results;
+    return { books: [...r.results, ...own] };
   }
   const b = id && await env.DB.prepare('SELECT * FROM library WHERE id = ?').bind(id).first();
+  const self = !!b && b.hidden === 1 && b.user === me.id; // o'zi yuklagan yopiq kitob: faqat o'ziga
   if (!b) throw new Bad(404, 'Kitob topilmadi');
-  if (part === 'cover' && m === 'GET' && !b.hidden) return sendFile(env, id, 'cover');
+  if (part === 'cover' && m === 'GET' && (!b.hidden || self)) return sendFile(env, id, 'cover');
   if (!part && m === 'POST') { // kitobni toza holda o'z javoniga oladi (avval o'qigan bo'lsa, o'zining belgilari bilan)
-    if (b.hidden) throw new Bad(404, 'Kitob kutubxonadan olingan');
+    if (b.hidden && !self) throw new Bad(404, 'Kitob kutubxonadan olingan');
     if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
     await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, file, cover, last) VALUES (?,?,?,?,?,?,1,?,?)
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, file = 1, cover = excluded.cover, last = excluded.last`).bind(me.id, id, b.title, b.author, b.art, b.size, b.cover, Date.now()).run();
