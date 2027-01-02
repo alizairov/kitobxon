@@ -146,6 +146,9 @@ async function bot(req, env) {
     if (q) await tg(env, 'answerCallbackQuery', { callback_query_id: q.id });
     else {
       const text = String(msg.text || '').trim(), owner = text && !text.startsWith('/') ? await ownerId(env) : ''; // oddiy xabar sayt egasiga boradi
+      const cmd = /^\/(jim|xabar)(@\w+)?$/.exec(text)?.[1]; // kunlik kitob xabarini o'chirish va yoqish
+      if (cmd) { await tg(env, 'sendMessage', { chat_id: chat, text: !await newsSet(env, String(chat), cmd === 'xabar') ? 'Hozircha bajarilmadi. Keyinroq urinib ko‘ring.'
+        : cmd === 'jim' ? 'Kutubxona yangiliklari o‘chirildi. Qayta yoqish: /xabar' : 'Kutubxona yangiliklari yoqildi: kuniga ko‘pi bilan bitta xabar.' }); return { ok: 1 } }
       await tg(env, 'sendMessage', { chat_id: chat, text: owner && String(chat) !== owner ? await complain(env, from, text, owner)
         : 'Kitob o‘qish uchun saytni oching va "Telegram orqali kirish" tugmasini bosing:\n' + env.APP_URL, ...(/^\/start\b/.test(text) ? await enter(env, from) : {}) });
     }
@@ -1231,6 +1234,71 @@ async function library(req, env, me, id, part) {
   throw new Bad(404, 'Topilmadi');
 }
 
+/* ---------- Yangi kitob xabari: saytdagi qo'ng'iroqcha (/news) va Telegramda kuniga ko'pi bilan bitta xulosa (cron, 19:00 Toshkent) ----------
+   "Yangi kitob": Kutubxonada hammaga ochiq (hidden = 0), vaqti COALESCE(opened, created). O'zi yuklagani sanalmaydi; Kutubxona yopilgan odamga xabar yo'q.
+   users.news_seen: saytda oxirgi ko'rgan vaqti; users.tg_news: 0 o'chiq, NULL yoki 1 yoqiq. Ustunlar hali qo'shilmagan bo'lsa, sayt eskidek ishlaydi */
+const LANG_SAY = { uz: 'o‘zbekcha', en: 'inglizcha', ar: 'arabcha', ru: 'ruscha' }, NEWS_AT = 19 * 3600e3, NEWS_LATE = 3 * 3600e3, NEWS_STALE = 12 * 3600e3,
+  NEWS_BATCH = 30, NEWS_CLAIM = 5; // bir ishga tushishda ~50 ta tashqi murojaat mumkin (D1 ham sanaladi): ko'pi bilan 30 kishi, belgi har 5 kishiga bir yoziladi
+function newsOf(books) { // [{ title, author, lang }] dan sanoq va bir qatorli matn: sayt ham, Telegram ham shuni ko'rsatadi
+  const n = books.length, langs = {}, say = k => LANG_SAY[k] || 'boshqa tilda';
+  for (const b of books) { const k = LANG_SAY[b.lang] ? b.lang : 'boshqa'; langs[k] = (langs[k] || 0) + 1 }
+  const one = n === 1 ? { title: books[0].title || 'Nomsiz', author: books[0].author || '', lang: books[0].lang || '' } : null;
+  const text = !n ? 'Yangi kitob yo‘q' : one ? `«${one.title}»${one.author ? ` (${one.author})` : ''} qo‘shildi, ${say(one.lang)}`
+    : `Kutubxonaga ${n} ta yangi kitob qo‘shildi: ` + Object.entries(langs).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${v} ta ${say(k)}`).join(', ');
+  return { n, langs, one, text };
+}
+const newsSet = (env, id, on) => env.DB.prepare('UPDATE users SET tg_news = ? WHERE id = ?').bind(on ? 1 : 0, id).run().then(() => true, () => false);
+async function news(req, env, me, what) {
+  const m = req.method;
+  if (!what && m === 'GET') {
+    try {
+      const u = await env.DB.prepare('SELECT created, news_seen, tg_news FROM users WHERE id = ?').bind(me.id).first();
+      const l = !catOk(me) ? [] : await list(env.DB.prepare('SELECT title, author, lang FROM library WHERE hidden = 0 AND user <> ?1 AND COALESCE(opened, created) > ?2')
+        .bind(me.id, Math.max(u.news_seen || 0, u.created || 0)));
+      return { ...newsOf(l), tg: u.tg_news !== 0 };
+    } catch (e) { console.log('news', String(e).slice(0, 100)); return { ...newsOf([]), tg: true } }
+  }
+  if (what === 'seen' && m === 'POST') { await env.DB.prepare('UPDATE users SET news_seen = ? WHERE id = ?').bind(Date.now(), me.id).run().catch(() => {}); return { ok: 1 } }
+  if (what === 'tg' && m === 'POST') return await newsSet(env, me.id, !!(await data(req, 1024)).on) ? { ok: 1 } : { ok: 1, off: 1 };
+  throw new Bad(404, 'Topilmadi');
+}
+// Kunlik xulosa. state 'news': { from, to, after } — kitoblar oralig'i (from, to] va qaysi users.id gacha yuborilgani (null: tugagan).
+// Belgi xabardan OLDIN yoziladi: ish yarmida uzilsa, o'sha besh kishidan ba'zilari bu kungi xabarni olmay qolishi mumkin, lekin hech kimga ikki marta bormaydi
+async function digest(env) {
+  if (!botReady(env)) return;
+  const now = Date.now();
+  let was = (await env.DB.prepare("SELECT v FROM state WHERE k = 'news'").first())?.v;
+  if (!was) { // birinchi ishga tushish: kutubxonada bor kitoblar e'lon qilinmaydi
+    await env.DB.prepare("INSERT OR IGNORE INTO state (k, v) VALUES ('news', ?)").bind(JSON.stringify({ from: now, to: now, after: null })).run(); return }
+  const s = JSON.parse(was), slot = dayOf(now) * DAY - TZ + NEWS_AT;
+  const busy = s.after !== null && now - s.to < NEWS_STALE; // boshlangan yuborish davom etadi
+  if (!busy && !(s.to < slot && now >= slot && now < slot + NEWS_LATE)) return;
+  const w = busy ? s : { from: s.to, to: slot, after: '' };
+  const save = async after => { // boshqa ishga tushish ulgurgan bo'lsa, false
+    const v = JSON.stringify({ ...w, after }), r = await env.DB.prepare("UPDATE state SET v = ?1 WHERE k = 'news' AND v = ?2").bind(v, was).run();
+    if (r.meta.changes) was = v;
+    return !!r.meta.changes;
+  };
+  const books = await list(env.DB.prepare('SELECT title, author, lang, user, COALESCE(opened, created) AS at FROM library WHERE hidden = 0 AND COALESCE(opened, created) > ?1 AND COALESCE(opened, created) <= ?2').bind(w.from, w.to));
+  const users = !books.length ? [] : await list(env.DB.prepare(`SELECT id, created FROM users WHERE id > ?1 AND COALESCE(tg_news, 1) <> 0 AND (COALESCE(kat, 1) <> 0 OR id = ?2) ORDER BY id LIMIT ${NEWS_BATCH}`)
+    .bind(w.after, String(await ownerId(env) || '')));
+  if (!users.length) { await save(null); return }
+  const blocked = [];
+  for (let i = 0; i < users.length; i += NEWS_CLAIM) {
+    const part = users.slice(i, i + NEWS_CLAIM), last = users.length < NEWS_BATCH && i + NEWS_CLAIM >= users.length;
+    if (!await save(last ? null : part.at(-1).id)) break;
+    for (const u of part) {
+      const l = books.filter(b => b.user !== u.id && b.at > (u.created || 0));
+      if (!l.length) continue;
+      const r = await tg(env, 'sendMessage', { chat_id: u.id, text: `${newsOf(l).text}\n${env.APP_URL}#kutubxona\n\nXabarni o‘chirish: /jim`, link_preview_options: { is_disabled: true } })
+        .catch(e => ({ ok: false, description: String(e) }));
+      if (r.error_code === 403) blocked.push(u.id); // bot bloklangan
+      else if (!r.ok) console.log('news', String(r.description).slice(0, 100));
+    }
+  }
+  if (blocked.length) await env.DB.prepare('UPDATE users SET tg_news = 0 WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify(blocked)).run();
+}
+
 /* ---------- Mening javonim ---------- */
 const onShelf = (env, user, id) => env.DB.prepare('SELECT title, pct, deleted FROM books WHERE user = ? AND id = ?').bind(user, id).first();
 const num = x => Math.max(0, Math.floor(Number(x) || 0));
@@ -1357,6 +1425,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'time' && m === 'POST') return addTime(req, env, me);
   if (p[0] === 'seen' && m === 'POST') return seenAt(req, env, me);
   if (p[0] === 'key') return keys(req, env, me);
+  if (p[0] === 'news') return news(req, env, me, p[1]);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
   if ((p[0] === 'catalog' || p[0] === 'admin' && p[1] === 'gutenberg') && m === 'GET') { // ikkinchisi: eski ochiq sahifalar
@@ -1381,5 +1450,8 @@ export default {
     if (!r.headers.has('cache-control')) r.headers.set('cache-control', 'no-store'); // kirish kaliti va shaxsiy ma'lumot saqlanib qolmasin
     return r;
   },
-  async scheduled(event, env, ctx) { await moveJob(env, 8) },
+  async scheduled(event, env, ctx) {
+    await digest(env).catch(e => console.error('news', String(e))); // avval xabar: belgi yozilgach xabarlar murojaat chegarasiga urilmasin
+    await moveJob(env, 8);
+  },
 };
