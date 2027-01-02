@@ -416,6 +416,76 @@ async function speak(req, env, me) {
 }
 /* ---------- Gemini ovozi: matn katta bo'lak qilib o'qitiladi va hammaga saqlab qo'yiladi ----------
    Bepul tarifda kuniga juda oz so'rov bor, shuning uchun bitta bo'lak faqat bir marta yaratiladi. Yangi bo'lak so'ragan odamning o'z kaliti bilan yaratiladi. */
+/* Zaxira modellar: Gemini limiti tugasa yoki band bo'lsa, ochiq modelli bepul xizmatlar navbat bilan sinaladi (biri tugasa keyingisi).
+   Har xizmat o'z Secret kaliti bo'lsagina yoqiladi; oxirida kalitsiz Workers AI turadi. Tartibni ALT_ORDER o'zgartiradi ("groq,mistral,openrouter,cf").
+   Modellar xizmatning o'z ro'yxatidan tanlanadi (pick), shuning uchun nomi o'zgarsa ham ishlayveradi. OpenRouter'da faqat bepul (:free) modellar olinadi */
+const ALT = {
+  groq: { url: 'https://api.groq.com/openai/v1', key: 'GROQ_KEY', pick: [/gpt-oss-120b/, /qwen/, /gpt-oss-20b/] },
+  mistral: { url: 'https://api.mistral.ai/v1', key: 'MISTRAL_KEY', pick: [/^mistral-large-latest$/, /^mistral-medium-latest$/, /^mistral-small-latest$/] },
+  openrouter: { url: 'https://openrouter.ai/api/v1', key: 'OPENROUTER_KEY', pick: [/deepseek.*:free$/, /qwen.*:free$/, /gemma.*:free$/, /gpt-oss-120b.*:free$/, /llama.*70b.*:free$/, /:free$/], only: /:free$/ },
+  cf: { models: ['@cf/google/gemma-4-26b-a4b-it', '@cf/nvidia/nemotron-3-120b-a12b', '@cf/meta/llama-3.3-70b-instruct-fp8-fast'] },
+};
+const altModels = new Map(), altBlock = new Map();
+const shape = s => s.type === 'OBJECT' ? Object.fromEntries(Object.entries(s.properties).map(([k, v]) => [k, shape(v)])) : s.type === 'ARRAY' ? [shape(s.items)] : s.type === 'INTEGER' ? 0 : '…';
+function loose(t, list) { // model javobidan JSON ni ajratadi: o'ylash bo'lagi, ``` qobig'i va atrofidagi gaplar olib tashlanadi
+  if (t && typeof t === 'object') return t;
+  t = String(t || '').replace(/<think>[\s\S]*?<\/think>/g, '').replace(/```(?:json)?/g, '').trim();
+  let x; try { x = JSON.parse(t) } catch { const a = t.search(/[{[]/), b = Math.max(t.lastIndexOf('}'), t.lastIndexOf(']')); if (a < 0 || b <= a) throw Error('JSON emas'); x = JSON.parse(t.slice(a, b + 1)) }
+  if (x && !Array.isArray(x) && 'r' in x) x = x.r;
+  if (list && x && !Array.isArray(x)) x = Object.values(x).find(Array.isArray) || [x];
+  return x;
+}
+async function altList(name, p, env) {
+  if (p.models) return env.AI ? p.models : [];
+  const key = String(env[p.key] || '').trim(); if (!key) return [];
+  const had = altModels.get(name); if (had && had.until > Date.now()) return had.list;
+  let list = [];
+  try {
+    const r = await fetch(p.url + '/models', { headers: { authorization: 'Bearer ' + key }, signal: AbortSignal.timeout(15000) });
+    if (!r.ok) throw Error(r.status);
+    const ids = ((await r.json()).data || []).map(m => String(m.id || '')).filter(id => id && (!p.only || p.only.test(id)));
+    for (const re of p.pick) { const id = ids.find(x => re.test(x) && !list.includes(x)); if (id && list.length < 3) list.push(id) }
+  } catch (e) { console.log('alt models', name, String(e?.message || e).slice(0, 80)) }
+  altModels.set(name, { list, until: Date.now() + (list.length ? 6 * 36e5 : 6e5) }); return list;
+}
+async function spare(me, env, system, text, schema, ok) { // zaxira zanjiri: birinchi yaroqli javob; hech biri bermasa null
+  const list = schema.type === 'ARRAY', sys = system + '\nJavobni faqat bitta JSON obyekt qilib ber, undan boshqa hech narsa yozma: {"r": ' + JSON.stringify(shape(schema)) + '}';
+  const messages = [{ role: 'system', content: sys }, { role: 'user', content: text }];
+  for (const name of String(env.ALT_ORDER || 'groq,mistral,openrouter,cf').split(',').map(x => x.trim())) {
+    const p = ALT[name]; if (!p) continue;
+    for (const m of await altList(name, p, env)) {
+      const id = name + ':' + m, b = altBlock.get(id); if ((b?.until || 0) > Date.now()) continue;
+      const fail = async (why, ms) => { await note(env, me, id + ' ' + String(why).replace(/\s+/g, ' ').slice(0, 200)); if (altBlock.size > 300) altBlock.clear(); const n = (b?.n || 0) + 1; altBlock.set(id, { n, until: Date.now() + (ms || Math.min(36e5, 60000 * 4 ** (n - 1))) }) };
+      try {
+        let out;
+        if (p.models) {
+          const r = await Promise.race([env.AI.run(m, { messages, max_tokens: 8192, temperature: 0.2 }), new Promise((_, no) => setTimeout(() => no(Error('vaqt tugadi')), 60000))]);
+          out = r?.response ?? r?.choices?.[0]?.message?.content;
+        } else {
+          const key = String(env[p.key]).trim(), ask = json => fetch(p.url + '/chat/completions', { method: 'POST', headers: { authorization: 'Bearer ' + key, 'content-type': 'application/json' }, signal: AbortSignal.timeout(60000),
+            body: JSON.stringify({ model: m, messages, temperature: 0.2, ...(json ? { response_format: { type: 'json_object' } } : {}) }) });
+          let r = await ask(true); if (r.status === 400) r = await ask(false); // ayrim modellar JSON rejimini bilmaydi
+          if (!r.ok) { await fail(r.status + ' ' + (await r.text().catch(() => '')).split(key).join('***'), r.status === 404 ? DAY : 0); continue }
+          out = (await r.json()).choices?.[0]?.message?.content;
+        }
+        const x = loose(out, list); if (!ok(x)) throw Error('javob to‘liq emas');
+        altBlock.delete(id); return x;
+      } catch (e) { await fail(e?.message || e, 60000) }
+    }
+  }
+  return null;
+}
+// Avval Gemini (withKey); u javob bermasa, zaxira zanjiri. O'quvchining o'z kunlik chegarasi tugagan bo'lsa, zaxira ham berilmaydi.
+// Qaytadi: { x, alt } — alt: javob zaxira modeldan (sifati pastroq bo'lishi mumkin, keyin Gemini bilan yangilanadi)
+async function smart(me, env, kind, run, q, backup = true) {
+  let x, err; try { x = await withKey(me, env, kind, run) } catch (e) { err = e }
+  if (x) return { x, alt: false };
+  if (!backup || err?.code === 'cap' || err?.status === 409 || err?.status === 400) { if (err) throw err; return { x: null } }
+  if (!me.owner && !me.key) await spend(env, me, kind);
+  x = await spare(me, env, q.system, q.text, q.schema, q.ok);
+  if (x) return { x, alt: true };
+  if (err) throw err; return { x: null };
+}
 const VOICES = ['gemini-3.8-flash-tts', 'gemini-3.8-flash-lite-tts', 'gemini-3.1-flash-tts-preview'], mute = new Map(); // band model har bir kalit uchun alohida
 async function studio(req, env, me, ctx) {
   const q = await data(req, 32 * 1024), text = String(q.text || '').trim().slice(0, 2500), ar = q.lang === 'ar';
@@ -463,10 +533,12 @@ async function explain(req, env, me) {
   const b = { title: cut('title', 200), author: cut('author', 200), chapter: cut('chapter', 200), before: cut('before', 6000), passage: cut('passage', 1500), after: cut('after', 600) };
   if (!b.passage.trim()) throw new Bad(400, 'Matn tanlanmagan');
   const text = exText(b), ar = q.lang === 'ar', h = await sha((ar ? (q.simple ? 'ex4-ar' : 'ex3-ar') : q.simple ? 'ex2' : 'ex1') + ':' + text), had = await env.DB.prepare('SELECT t FROM translations WHERE hash = ?').bind(h).first();
-  if (had) return JSON.parse(had.t);
+  const old = had ? JSON.parse(had.t) : null; if (old && !old.alt) return old; // zaxira model javobi saqlangan bo'lsa, Gemini bo'shaganda yangilanadi
   // arabchada avval sifatli model: unga o'ylash uchun ko'proq vaqt beriladi, keyingina boshqasi qo'shib so'raladi
-  const x = await withKey(me, env, 'e', (key, pay) => gemini(key, pay, me, env, !ar, (ar ? EXPLAIN_AR : EXPLAIN) + (q.simple ? EXSIMPLE : ''), text, EXSCHEMA, x => x && String(x.meaning || '').trim(), ar ? 25000 : 3500, ar));
-  if (!x) throw new Bad(429, 'Bepul limit tugadi, birozdan keyin urinib ko‘ring');
+  const system = (ar ? EXPLAIN_AR : EXPLAIN) + (q.simple ? EXSIMPLE : ''), ok = x => x && String(x.meaning || '').trim();
+  let got; try { got = await smart(me, env, 'e', (key, pay) => gemini(key, pay, me, env, !ar, system, text, EXSCHEMA, ok, ar ? 25000 : 3500, ar), { system, text, schema: EXSCHEMA, ok }, !old) } catch (e) { if (old) return old; throw e }
+  if (!got.x) { if (old) return old; throw new Bad(429, 'Bepul limit tugadi, birozdan keyin urinib ko‘ring') }
+  const x = got.alt ? { ...got.x, alt: 1 } : got.x;
   await env.DB.prepare('INSERT OR REPLACE INTO translations (hash, t) VALUES (?, ?)').bind(h, JSON.stringify(x)).run();
   return x;
 }
@@ -475,10 +547,10 @@ async function translate(req, env, me) {
   if (!list.length || list.join('').length > 40000) throw new Bad(400, 'Matn hajmi mos emas');
   // arabcha: so'rov va saqlash shakli boshqacha (har so'zning harakati va e'robi), shuning uchun kalit ham yangi
   const ar = q.lang === 'ar', hashes = await Promise.all(list.map(t => sha((ar ? 'uz3-ar:' : 'uz2:') + t))), out = Array(list.length).fill(null), phrases = Array(list.length).fill(null), words = Array(list.length).fill(null);
-  const done = () => ar ? { list: out, phrases, words } : { list: out, phrases };
-  // arabchada saqlangan tahlil to'liq bo'lmasa (biror so'zning harakati, ma'nosi yoki e'robi yo'q), u ko'pi bilan ikki marta qayta so'raladi; eskisi zaxirada turadi
-  const old = Array(list.length).fill(null), use = (i, o) => { out[i] = o.t; phrases[i] = o.p || []; words[i] = o.w || [] }, back = () => old.forEach((o, i) => { if (o && out[i] === null) use(i, o) });
-  const unpack = (i, v) => { try { const o = JSON.parse(v); if (ar && (o.r || 0) < 2 && !arFull(list[i], o.w)) old[i] = o; else use(i, o) } catch { out[i] = v } };
+  const alts = Array(list.length).fill(false), done = () => ar ? { list: out, phrases, words, alt: alts } : { list: out, phrases, alt: alts }; // alt: zaxira modeldan kelgan tarjima
+  // arabchada saqlangan tahlil to'liq bo'lmasa (biror so'zning harakati, ma'nosi yoki e'robi yo'q) yoki tarjima zaxira modeldan bo'lsa, u ko'pi bilan ikki marta Gemini'dan qayta so'raladi; eskisi zaxirada turadi
+  const old = Array(list.length).fill(null), use = (i, o) => { out[i] = o.t; phrases[i] = o.p || []; words[i] = o.w || []; alts[i] = !!o.alt }, back = () => old.forEach((o, i) => { if (o && out[i] === null) use(i, o) });
+  const unpack = (i, v) => { try { const o = JSON.parse(v); if ((o.r || 0) < 2 && (o.alt || (ar && !arFull(list[i], o.w)))) old[i] = o; else use(i, o) } catch { out[i] = v } };
   // umumiy kesh faqat umumiy kutubxonadagi kitob uchun o'qiladi va yoziladi: yopiq kitob matni hammaga o'tmaydi, begona matn bilan to'ldirilmaydi
   const pub = q.id ? await env.DB.prepare('SELECT title, author FROM library WHERE id = ? AND hidden = 0').bind(String(q.id).slice(0, 300)).first() : null;
   const had = !pub ? { results: [] } : await env.DB.prepare('SELECT hash, t FROM translations WHERE hash IN (SELECT value FROM json_each(?))').bind(JSON.stringify(hashes)).all();
@@ -495,17 +567,21 @@ async function translate(req, env, me) {
   const item = obj({ i: { type: 'INTEGER' }, t: str, p: { type: 'ARRAY', items: obj({ e: str, u: str }, ['e', 'u']) } }, ['i', 't']);
   if (detail) { item.properties.w = { type: 'ARRAY', items: obj({ v: str, u: str, g: str }, ['v', 'u', 'g']) }; item.required = ['i', 't', 'w']; item.propertyOrdering = ['i', 't', 'p', 'w'] }
   // arabchada har doim avval sifatli model (lite faqat zaxira)
-  let got = null;
-  try { got = await withKey(me, env, 't', (key, pay) => gemini(key, pay, me, env, ar ? false : q.lite, ar ? RULES_AR : RULES, head + JSON.stringify(detail ? need.map(x => ({ ...x, s: arWords(x.t) })) : need), { type: 'ARRAY', items: item }, a => Array.isArray(a) && a.some(good), 0, ar)) }
+  let got = null, alt = false;
+  const system = ar ? RULES_AR : RULES, text = head + JSON.stringify(detail ? need.map(x => ({ ...x, s: arWords(x.t) })) : need), schema = { type: 'ARRAY', items: item }, ok = a => Array.isArray(a) && a.some(good);
+  // faqat yangilash uchun so'ralayotgan (saqlangani bor) bo'laklarga zaxira model chaqirilmaydi
+  try { ({ x: got, alt } = await smart(me, env, 't', (key, pay) => gemini(key, pay, me, env, ar ? false : q.lite, system, text, schema, ok, 0, ar), { system, text, schema, ok }, need.some(x => !old[x.i]))) }
   catch (e) { back(); if (!out.some(Boolean)) throw e } // chegara tugasa ham, saqlangan tarjima beriladi
   if (got) {
     const save = got.filter(good).map(x => { const t = String(x.t).trim(), p = (Array.isArray(x.p) ? x.p : []).filter(y => y && y.e && y.u).slice(0, ar ? 16 : 12).map(y => ({ e: String(y.e).slice(0, ar ? 120 : 80), u: String(y.u).slice(0, 80) }));
-      out[x.i] = t; phrases[x.i] = p;
-      if (!ar) return { h: hashes[x.i], t: JSON.stringify({ t, p }) };
+      const o = old[x.i], more = { ...(alt ? { alt: 1 } : {}), ...(ar || o ? { r: o ? (o.r || 0) + 1 : 0 } : {}) };
+      if (alt && o) { use(x.i, o); return null } // saqlangani zaxira javobidan yomon emas
+      out[x.i] = t; phrases[x.i] = p; alts[x.i] = alt;
+      if (!ar) return { h: hashes[x.i], t: JSON.stringify({ t, p, ...more }) };
       const w = (Array.isArray(x.w) ? x.w : []).filter(y => y && typeof y.v === 'string' && y.v).slice(0, 400).map(y => ({ v: y.v.slice(0, 60), u: String(y.u || '').slice(0, 80), g: String(y.g || '').slice(0, 60) }));
-      const o = old[x.i]; // qayta so'ralgan: qaysi javobda ko'proq so'z tahlil qilingan bo'lsa, o'sha qoladi
-      if (o && arCount(list[x.i], o.w) > arCount(list[x.i], w)) { use(x.i, o); return { h: hashes[x.i], t: JSON.stringify({ ...o, r: (o.r || 0) + 1 }) } }
-      words[x.i] = w; return { h: hashes[x.i], t: JSON.stringify({ t, p, w, r: o ? (o.r || 0) + 1 : 0 }) } });
+      // qayta so'ralgan: qaysi javobda ko'proq so'z tahlil qilingan bo'lsa, o'sha qoladi (zaxira model javobi esa doim Gemini'nikiga almashadi)
+      if (o && !o.alt && arCount(list[x.i], o.w) > arCount(list[x.i], w)) { use(x.i, o); return { h: hashes[x.i], t: JSON.stringify({ ...o, r: (o.r || 0) + 1 }) } }
+      words[x.i] = w; return { h: hashes[x.i], t: JSON.stringify({ t, p, w, ...more }) } }).filter(Boolean);
     if (pub && (!ar || detail)) await env.DB.prepare("INSERT OR REPLACE INTO translations (hash, t) SELECT json_extract(value, '$.h'), json_extract(value, '$.t') FROM json_each(?)").bind(JSON.stringify(save)).run();
     back(); return done();
   }
