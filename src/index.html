@@ -1333,7 +1333,7 @@ function katShow(){
 const katJson=async f=>{const r=await fetch('catalog/'+f,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error(r.status);const j=await r.json();if(!Array.isArray(j.books))throw Error('shakl');return j};
 let katT=null;
 function katTop(){if(katT)return;kat.err=false;katDraw();const lang=kat.lang,ar=lang==='ar',uz=lang==='uz';
-  katT=(uz?uzCatalog():ar?katJson('ar.json'):Promise.all([katJson('top.json'),bahoLoad()]).then(x=>x[0])).then(j=>{if(uz){kat.uzOwn=j.own;katTabs()}if(kat.lang!==lang)return;kat.top=j.books;kat.genres=j.genres||[];if(ar){kat.all=j.books;kat.cut=j.cut}if(uz)kat.all=j.books;katChips();katFlt()},()=>{if(kat.lang===lang)kat.err=true}).finally(()=>{katT=null;if(kat.lang!==lang&&!kat.top)return katTop();katDraw();if(kat.q||katOn())katAll()});
+  katT=(uz?uzCatalog():Promise.all([katJson(ar?'ar.json':'top.json'),ar?0:bahoLoad(),bestLoad()]).then(x=>x[0])).then(j=>{if(uz){kat.uzOwn=j.own;katTabs()}if(kat.lang!==lang)return;kat.top=j.books;kat.genres=j.genres||[];if(ar){kat.all=j.books;kat.cut=j.cut}if(uz)kat.all=j.books;katChips();katFlt()},()=>{if(kat.lang===lang)kat.err=true}).finally(()=>{katT=null;if(kat.lang!==lang&&!kat.top)return katTop();katDraw();if(kat.q||katOn())katAll()});
 }
 function katAll(){ // katta ro'yxat faqat kerak bo'lganda yuklanadi (arabchada bitta fayl, katTop yuklaydi)
   if(kat.all||kat.ap||!kat.top||isAr()||isUz())return;kat.aerr=false;katTail();const lang=kat.lang;
@@ -1400,6 +1400,7 @@ function katAuPick(){
 }
 function katFind(){
   const {top,all,g,q}=kat,bit=g!=null&&g>=0?1<<g:0,fit=b=>!bit||b[3]&bit;
+  if(g===-2&&!q)return katBest(); // bestsellerlar: saralangan tartibda
   if(q){const w=q.split(' ').map(x=>' '+x),out=[[],[]],fame=new Set(top.map(b=>b[0])); // so'z boshidan moslik, ommabopligi tartibida; nomi aynan shunday boshlanadigan mashhurlari eng oldinda
     for(const b of all||top){if(!fit(b))continue;const t=b.nt??=katNorm(b[1]),a=b.na??=' '+t+' '+katNorm(b[2]||'');if(w.every(x=>a.includes(x)))out[t===q||fame.has(b[0])&&t.startsWith(q)?0:1].push(b)}
     return out.flat()}
@@ -1414,6 +1415,11 @@ function katGo(g){kat.g=g;katChips();katDraw();scrollTo(0,0);$('#kchips [aria-pr
 const baho={id:new Map(),nm:null};let bahoP=null,bahoQ=null;
 const bahoGet=f=>fetch('catalog/'+f,{signal:AbortSignal.timeout(30000)}).then(r=>r.ok?r.json():Promise.reject());
 function bahoLoad(){return bahoP||(bahoP=bahoGet('baho.json').then(j=>{baho.id=new Map(j.books.map(x=>[x[0],[x[1],x[2]]]))},()=>{bahoP=null}))} // kelmasa, baholarsiz ishlayveradi
+// Bestsellerlar qatori (catalog/best.json, tools/best.py): inglizcha va arabcha Kutubxona boshida. Inglizcha yozuvning 7-elementi: sotuv (mln nusxa, Vikipediyadagi ro'yxat bo'yicha taxminiy; 0: noma'lum)
+const best={en:[],ar:[],n:new Map()},BEST_T={en:'Jahon bestsellerlari',ar:'Arab dunyosida eng ko‘p o‘qiladiganlar'};let bestP=null;
+function bestLoad(){return bestP||(bestP=bahoGet('best.json').then(j=>{best.en=j.en||[];best.ar=j.ar||[];best.n=new Map(best.en.filter(b=>b[6]).map(b=>[b[0],b[6]]))},()=>{bestP=null}))} // kelmasa, qator chiqmaydi
+function katBest(){if(kat.lang==='en')return best.en;if(!isAr())return[];const m=new Map((kat.all||[]).map(b=>[b[0],b]));return best.ar.map(i=>m.get(i)).filter(Boolean)}
+const bestN=b=>typeof b[0]==='number'&&best.n.get(b[0])||0, bestSay=n=>(n>=200?'200 mln dan ortiq':'taxminan '+n+' mln')+' nusxa sotilgan';
 function bahoNames(){return bahoQ||(bahoQ=bahoGet('baho-nom.json').then(j=>{baho.nm=j.names||{}},()=>{bahoQ=null}))}
 const bahoT=t=>String(t||'').normalize('NFD').replace(/\p{M}|['’‘`]/gu,'').toLowerCase().replace(/&/g,' and ').replace(/[^a-z0-9]+/g,' ').trim();
 function bahoKey(title,author){const t=bahoT(String(title||'').split(/[;:(]|, or\b/)[0]).replace(/^(the|a|an) /,''),a=bahoT(String(author||'').split(/[,;]/)[0]).split(' ').filter(x=>x&&!/^(jr|sr|ii|iii)$/.test(x));return t.length>1&&a.length?t+'|'+a.at(-1):''}
@@ -1433,6 +1439,7 @@ function katCover(b,eager){ // tayyor muqova ustiga manbaning rasmi (Gutenberg, 
 function katBadge(c){const has=kat.mine.has(c.dataset.id),s=c.querySelector('.khas');if(has&&!s)c.append(el('span','khas','Javoningizda'));else if(!has)s?.remove();c.setAttribute('aria-label',c.dataset.label+(has?', javoningizda':''))}
 function katCard(b){const c=el('button','kc');c.dataset.id=gid(b);c.dataset.label=b[1]+(b[2]?', '+b[2]:'');const g=bahoOf(b),cv=katCover(b);c.append(cv,auto(el('b','',b[1])),auto(el('span','',b[2]||'')));
   if(g){const t=bahoTag(g);if(t)cv.append(el('mark','ktag',t[0]));c.append(bahoLine(g));c.dataset.label+=bahoSay(g)}
+  const bn=bestN(b);if(bn){if(!cv.querySelector('.ktag'))cv.append(el('mark','ktag','Bestseller'));c.dataset.label+=', '+bestSay(bn)}
   if(arB(b)){c.classList.add('ar');const s=el('span','ksrc',SRC[srcOf(b)]+(b[4]?' · ':'')),n=levelOf(b);if(b[4])s.append(...(n?[katDot(n)]:[]),num3(b[4])+'\u00a0bet');c.append(s);c.dataset.label+=', '+SRC[srcOf(b)]+(b[4]?', '+b[4]+' bet':'')+(n?', darajasi: '+LEVELS[n]:'')}
   else if(uzB(b)){if(b[4]){c.append(el('span','ksz',num3(b[4])+' bet'));c.dataset.label+=', '+b[4]+' bet'}}
   else if(b[4]){const s=el('span','ksz');s.append(katDot(levelOf(b)),num3(b[4])+' bet');s.title=LEVELS[levelOf(b)];c.append(s);c.dataset.label+=', '+b[4]+' bet, darajasi: '+LEVELS[levelOf(b)]}c.onclick=()=>katOpen(b);katBadge(c);return c}
@@ -1461,17 +1468,17 @@ function katDraw(keep){
   if(!kat.q&&kat.g==null&&!katOn()){
     const row=(title,g,l)=>{if(!l.length)return[];const r=el('div',isAr()?'krow ar':'krow');r.append(...l.map(katCard));return[head(title,g),r]};
     const mine=libHere(),own=el('div','krow');own.append(...mine.map(libCard));
-    return body.replaceChildren(...(mine.length?[head('Saytga qo‘shilgan kitoblar'),own]:[]),...row(isAr()?'Tavsiya etiladi':'Eng ommaboplari',-1,kat.top.slice(0,20)),...row('O‘quvchilar eng yuqori baholaganlar',undefined,kat.top.filter(b=>bahoOf(b)?.[1]>=2e4).sort((a,b)=>bahoOf(b)[0]-bahoOf(a)[0]).slice(0,20)),...kat.genres.flatMap((x,i)=>row(x[1],i,kat.top.filter(b=>b[3]&1<<i).slice(0,15))));
+    return body.replaceChildren(...(mine.length?[head('Saytga qo‘shilgan kitoblar'),own]:[]),...row(BEST_T[kat.lang],-2,katBest().slice(0,20)),...row(isAr()?'Tavsiya etiladi':'Eng ommaboplari',-1,kat.top.slice(0,20)),...row('O‘quvchilar eng yuqori baholaganlar',undefined,kat.top.filter(b=>bahoOf(b)?.[1]>=2e4).sort((a,b)=>bahoOf(b)[0]-bahoOf(a)[0]).slice(0,20)),...kat.genres.flatMap((x,i)=>row(x[1],i,kat.top.filter(b=>b[3]&1<<i).slice(0,15))));
   }
   kat.l=katList();kat.n=0;const mineL=libFind();kat.sh=mineL.length;
-  const h=head(kat.q?'Qidiruv natijalari':kat.au?kat.au:kat.g==null?'Barcha kitoblar':kat.g<0?(isAr()?'Tavsiya etiladi':'Eng ommaboplari'):kat.genres[kat.g][1]),count=el('p','kcount');count.setAttribute('role','status');auto(h.firstChild);h.append(count);
+  const h=head(kat.q?'Qidiruv natijalari':kat.au?kat.au:kat.g==null?'Barcha kitoblar':kat.g===-2?BEST_T[kat.lang]:kat.g<0?(isAr()?'Tavsiya etiladi':'Eng ommaboplari'):kat.genres[kat.g][1]),count=el('p','kcount');count.setAttribute('role','status');auto(h.firstChild);h.append(count);
   body.replaceChildren(h,el('div',isAr()?'kgrid ar':'kgrid'),el('div','ktail'),el('div','kend'));body.querySelector('.kgrid').append(...mineL.map(libCard));
   katMore(Math.max(40,keep||0));katCount();katTail();
-  kat.see=new IntersectionObserver(es=>{if(!es.some(e=>e.isIntersecting))return;if(kat.n<kat.l.length){katMore(40);katWatch()}else if(!kat.aerr)katAll()},{rootMargin:'600px'});katWatch();
+  kat.see=new IntersectionObserver(es=>{if(!es.some(e=>e.isIntersecting))return;if(kat.n<kat.l.length){katMore(40);katWatch()}else if(!kat.aerr&&(kat.g!==-2||kat.q||katOn()))katAll()},{rootMargin:'600px'});katWatch();
 }
 function katWatch(){const e=$('#kbody .kend');if(e&&kat.see){kat.see.unobserve(e);kat.see.observe(e)}} // oxiri hali ko'rinib tursa, yana xabar keladi
 function katMore(k){const g=$('#kbody .kgrid');if(!g)return;g.append(...kat.l.slice(kat.n,kat.n+k).map(katCard));kat.n=Math.min(kat.l.length,kat.n+k)}
-function katCount(){const c=$('#kbody .kcount');if(c)c.textContent=kat.all||kat.q||katOn()?num3(kat.l.length+(kat.sh||0))+' ta kitob':'Avval eng ommaboplari'}
+function katCount(){const c=$('#kbody .kcount');if(c)c.textContent=kat.all||kat.q||katOn()||kat.g===-2?num3(kat.l.length+(kat.sh||0))+' ta kitob':'Avval eng ommaboplari'}
 function katTail(){
   const t=$('#kbody .ktail');if(!t)return;const p=el('p','knote');
   if(!kat.all&&kat.aerr){p.textContent='Ro‘yxatning qolgani yuklanmadi. Internetni tekshiring.';const y=el('button','','Qayta urinish');y.onclick=katAll;p.append(el('br'),y)}
@@ -1523,7 +1530,7 @@ function katOpen(b){ // kitob haqida oyna
   go.onclick=()=>run(go,true);add.onclick=()=>run(add,false);
   const g=bahoOf(b),gp=el('p','kbaho');if(g){const t=bahoTag(g);gp.append(stars(g),el('b','',bahoNum(g)),num3(g[1])+' ta baho',...(t?[el('mark','ktag',t[0])]:[]),el('small','','Goodreads o‘quvchilari bahosi'+(t?': '+t[1]:'')));gp.setAttribute('aria-label','Goodreads o‘quvchilari bahosi: 5 dan '+bahoNum(g)+', '+num3(g[1])+' ta baho')}
   acts.append(go,add);const aup=auto(el('p',ar?'kau ar':'kau'));if(auOf(b).length)auOf(b).forEach((n,i)=>{const t=el('button','',n);t.type='button';t.title='Shu muallifning barcha kitoblari';t.setAttribute('aria-label',n+': shu muallifning barcha kitoblari');t.onclick=()=>{d.close();katAuSet(n,true)};aup.append(...(i?[', ']:[]),t)});else aup.textContent=b[2]||'';
-  info.append(h,aup,...(g?[gp]:[]),tags,...(ar?[el('p','kmeta',SRC[srcOf(b)]+' · '+(b[5]?'klassik':'zamonaviy')+' · arabcha · bepul')]:[]),
+  info.append(h,aup,...(g?[gp]:[]),...(bestN(b)?[el('p','kmeta','Jahon bestselleri: '+bestSay(bestN(b))+' (taxminiy hisob)')]:[]),tags,...(ar?[el('p','kmeta',SRC[srcOf(b)]+' · '+(b[5]?'klassik':'zamonaviy')+' · arabcha · bepul')]:[]),
     ...(b[4]?[el('p','kmeta','Hajmi: taxminan '+num3(b[4])+' bet, o‘qishga '+katTime(b))]:ar?[]:[el('p','kmeta',uz?'O‘zbekcha · bepul':'Inglizcha · bepul')]),...(bloomB(b)?[el('p','kmeta','Bolalar uchun rasmli kitob · manba: Bloom Library · litsenziya: '+b[8][1])]:[]),...(levelOf(b)?[katLevel(b)]:[]),acts,err,a);box.append(katCover(b,true),info);d.append(x,box);state();
   d.onclose=()=>{if(reading&&$('#reader').hidden){readNo++;opening=''}d.remove()};
   d.onclick=e=>{if(e.target===d)d.close()};
