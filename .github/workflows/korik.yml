@@ -1,0 +1,10 @@
+name: Suratlar varag‘i (vaqtinchalik)
+on: {push: {branches: [korik]}}
+permissions: {contents: write}
+jobs:
+  k:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: pip install -q pillow && python korik.py && git config user.name Claude && git config user.email noreply@anthropic.com && git add *.jpg *.txt && git commit -qm varaq && git push -q
