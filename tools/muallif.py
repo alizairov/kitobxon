@@ -10,7 +10,9 @@ WD, WP = 'https://www.wikidata.org/w/api.php', 'https://%s.wikipedia.org/w/api.p
 COMMONS, MUL = 'https://commons.wikimedia.org/w/api.php', 'https://wikisource.org/w/api.php'
 UP, SIZE, CHUNK = 'https://upload.wikimedia.org/wikipedia/', 330, 200
 F = os.path.join(ROOT, 'catalog', 'muallif.json')
-BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|grave|могил|tomb|مقبرة|ضريح|قبر|توقيع', re.I)
+BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|автограф|grave|tomb|cemeter|mausole|shrine|mosque|madras|church|monaster|building|house|museum|theat|library|street|square|monument|memorial|plaque|statue|palace|university|school|map\b|coin|'
+    r'могил|надгроб|мавзоле|мечет|церков|здани|музе|театр|библиотек|улиц|площад|памятник|мемориал|доска|бюст|усадьб|maqbara|masjid|haykal|muzey|teatr|уй.?музей|'
+    r'مقبرة|ضريح|قبر|توقيع|مسجد|جامع|تمثال|شارع|متحف|مدرسة|مكتبة|خريطة|مقام|\bдом\b', re.I)  # bino, qabr, haykal, imzo, xarita muallif surati emas
 # yozuvchi, shoir, romannavis, dramaturg, faylasuf, tarixchi, jurnalist, tarjimon, bolalar yozuvchisi, esseist, ssenariynavis, olim, ilohiyotshunos, ulamo, faqih, muhaddis, mutafakkir, tanqidchi
 JOBS = {'Q36180','Q49757','Q6625963','Q214917','Q4964182','Q201788','Q1930187','Q333634','Q4853732','Q11774202','Q28389','Q901','Q1234713','Q125482','Q2478141','Q1999841','Q15980158','Q4263842'}
 WORDS = re.compile(r'писател|поэт|драматург|философ|историк|учён|учен|критик|публицист|переводчик|сказочник|романист|богослов|прозаик|writer|poet|author|historian|philosopher|scholar|theologian|jurist|شاعر|كاتب|أديب|مؤرخ|فيلسوف|عالم|فقيه|محدث|مفسر|إمام|yozuvchi|shoir|adib|olim', re.I)
@@ -51,13 +53,13 @@ def values(e, p):
     for c in e.get('claims', {}).get(p, []):
         try: yield c['mainsnak']['datavalue']['value']
         except (KeyError, TypeError): pass
-def photo(e, ah=0):
-    """mos odam bo'lsa, surat fayli nomi"""
+def photo(e, year=0, hijri=False, strict=False):
+    """mos odam bo'lsa, surat fayli nomi. Vafot sanasi yo'q (tirik yoki noma'lum) odam olinmaydi; year bo'lsa, u ham mos kelishi kerak; strict: yili noma'lum nom olinmaydi"""
     if not any(v.get('id') == 'Q5' for v in values(e, 'P31')): return ''
     if not (any(v.get('id') in JOBS for v in values(e, 'P106')) or WORDS.search(' '.join(d.get('value', '') for d in e.get('descriptions', {}).values()))): return ''
-    if ah:
-        years = [int(m[1]) for v in values(e, 'P570') for m in [re.match(r'\+0*(\d+)-', v.get('time', ''))] if m]
-        if not any(abs((y - 622) * 33 / 32 - ah) <= 4 for y in years): return ''
+    died = [int(m[1]) for v in values(e, 'P570') for m in [re.match(r'\+0*(\d+)-', v.get('time', ''))] if m]
+    if not died or strict and not year: return ''
+    if year and not any(abs(((y - 622) * 33 / 32 if hijri else y) - year) <= 4 for y in died): return ''
     return next((f for f in values(e, 'P18') if isinstance(f, str) and not BAD.search(f)), '')
 def thumbs(files):
     """fayl nomi -> upload.wikimedia.org dagi kichik nusxa yo'li"""
@@ -70,30 +72,30 @@ def thumbs(files):
             u = upload((p.get('imageinfo') or [{}])[0].get('thumburl', ''))
             if u.startswith(UP): out[back.get(p['title'], p['title'])[5:]] = u[len(UP):]
     return out
-def resolve(names, wikis, lang, years, known=None):
-    """names bo'lagi uchun muallif -> surat yo'li"""
+def by_title(names, wiki, lang, years, known):
+    """tez bosqich: Vikimanbadagi bog'langan yozuv va aynan shu nomli Vikipediya sahifasi (50 tadan)"""
     found = {}
-    def take(cand):  # nom -> Vikidata raqami
+    def take(cand, sure):
         ent = entities(cand.values())
         for n, q in cand.items():
-            f = photo(ent.get(q, {}), years.get(n, 0))
+            f = photo(ent.get(q, {}), years.get(n, 0), lang == 'ar', not sure)
             if f: found[n] = f
-    if known: take({n: known[n] for n in names if n in known})
-    for wiki in wikis:
-        take(titles(wiki, [n for n in names if n not in found]))
-    # Vikidata qidiruvi: faqat to'liq ism (yoki vafot yili bilan tekshiriladigan nom), nomi yoki taxallusi aynan mos kelsa
-    cand = {}
+    take({n: known[n] for n in names if n in known}, True)
+    take(titles(wiki, [n for n in names if n not in found]), lang == 'ru')
+    return found
+def by_search(names, lang, years):
+    """sekin bosqich: Vikidata qidiruvi; to'liq ism yoki vafot yili bilan tekshiriladigan nom, nomi yoki taxallusi aynan mos kelsa"""
+    found, cand = {}, {}
     for n in names:
-        if n in found or not (len(n.split()) > 1 or years.get(n)): continue
-        try: r = call(WD, {'action': 'wbsearchentities', 'search': n, 'language': lang, 'uselang': lang, 'type': 'item', 'limit': 5})
-        except Exception as e: print('XATO qidiruv', n, str(e)[:100], flush=True); continue
+        if not (years.get(n) or lang == 'ru' and len(n.split()) > 1): continue
+        try: r = call(WD, {'action': 'wbsearchentities', 'search': n, 'language': lang, 'uselang': lang, 'type': 'item', 'limit': 10})
+        except Exception as e: print('XATO qidiruv', n, str(e)[:60], flush=True); continue
         cand[n] = [x['id'] for x in r.get('search', []) if norm(x.get('match', {}).get('text', '')) == norm(n)]
     ent = entities(q for l in cand.values() for q in l)
     for n, l in cand.items():
-        ok = [f for f in (photo(ent.get(q, {}), years.get(n, 0)) for q in l) if f]
-        if len(ok) == 1: found[n] = ok[0]  # ikki kishi mos kelsa, qaysiligi noma'lum
-    t = thumbs(found.values())
-    return {n: t[f] for n, f in found.items() if f in t}
+        ok = {f for f in (photo(ent.get(q, {}), years.get(n, 0), lang == 'ar') for q in l) if f}
+        if len(ok) == 1: found[n] = ok.pop()  # ikki kishi mos kelsa, qaysiligi noma'lum
+    return found
 def catalog(name): return json.load(open(os.path.join(ROOT, 'catalog', name), encoding='utf-8'))['books']
 def authors_ru():
     c = collections.Counter(b[2] for b in catalog('ru.json') if b[2])
@@ -114,7 +116,7 @@ def authors_uz():
         ap += [p['title'] for p in r.get('query', {}).get('pages', []) if p['title'].startswith('Author:')]
         cont = r.get('continue')
         if not cont: break
-    names, known = [], {}
+    names, known, years = [], {}, {}
     field = lambda w, k: re.sub(r'\[\[(?:[^\]|]*\|)?([^\]]*)\]\]', r'\1', (re.search(r'\|\s*' + k + r'\s*=[ \t]*([^\n|]*)', w) or [0, ''])[1]).strip()
     for part in V.batches(ap):
         r = call(MUL, {'action': 'query', 'titles': '|'.join(part), 'prop': 'revisions|pageprops', 'rvprop': 'content', 'rvslots': 'main', 'ppprop': 'wikibase_item'})
@@ -122,9 +124,10 @@ def authors_uz():
             if not p.get('revisions'): continue
             w = p['revisions'][0]['slots']['main']['content']
             n = (field(w, 'firstname') + ' ' + field(w, 'lastname')).strip() or p['title'][7:]
-            names.append(n)
+            names.append(n); d = re.match(r'\d+', field(w, 'deathyear'))
+            if d: years[n] = int(d[0])
             if p.get('pageprops', {}).get('wikibase_item'): known[n] = p['pageprops']['wikibase_item']
-    return names, {}, known
+    return names, years, known
 def save(out, note):  # har bo'lakdan keyin saqlanadi va (Actions'da) chiqariladi
     open(F, 'w', encoding='utf-8').write(json.dumps(out, ensure_ascii=False, separators=(',', ':')))
     print('SAQLANDI:', note, flush=True)
@@ -139,15 +142,19 @@ def save(out, note):  # har bo'lakdan keyin saqlanadi va (Actions'da) chiqarilad
     if os.environ.get('GITHUB_REF_NAME') == 'main': sh('gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" >/dev/null || echo "::warning::Sayt qayta chiqarilmadi"')
 def main():
     out = json.load(open(F, encoding='utf-8')) if os.path.exists(F) else {'v': 1}
-    # tartib: o'zbekcha, arabcha, ruscha
-    for lang, load, wikis in (('uz', authors_uz, ['uz']), ('ar', authors_ar, ['ar']), ('ru', authors_ru, ['ru'])):
+    work = []
+    for lang, load in (('uz', authors_uz), ('ar', authors_ar), ('ru', authors_ru)):
         try: names, years, known = load()
         except Exception as e: print('XATO ro‘yxat', lang, str(e)[:200], flush=True); continue
-        got = out.setdefault(lang, {}); todo = [n for n in dict.fromkeys(names) if n not in got]
-        print(lang, ':', len(names), 'muallif,', len(todo), 'tasi qidiriladi', flush=True)
-        for i in range(0, len(todo), CHUNK):
-            part = [n for n in todo[i:i + CHUNK] if not re.search(r'[|#<>\[\]{}]', n)]
-            got.update(resolve(part, wikis, lang, years, known))
-            save(out, f'{lang} {min(i + CHUNK, len(todo))}/{len(todo)}, surati bor: {len(got)}')
-        for n in names[:25]: print('  ', n, '->', got.get(n, '—')[:90])
+        names = [n for n in dict.fromkeys(names) if not re.search(r'[|#<>\[\]{}]', n)]
+        out.setdefault(lang, {}); work.append((lang, names, years, known or {}))
+    def add(lang, found):
+        t = thumbs(found.values()); out[lang].update({n: t[f] for n, f in found.items() if f in t})
+    for step, size in (('nom', 500), ('qidiruv', CHUNK)):  # avval hamma tilda tez bosqich, keyin sekin qidiruv
+        for lang, names, years, known in work:
+            todo = [n for n in names if n not in out[lang]]
+            for i in range(0, len(todo), size):
+                part = todo[i:i + size]
+                add(lang, by_title(part, lang, lang, years, known) if step == 'nom' else by_search(part, lang, years))
+                save(out, f'{step} {lang} {min(i + size, len(todo))}/{len(todo)}, surati bor: {len(out[lang])}/{len(names)}')
 if __name__ == '__main__': main()
