@@ -705,6 +705,17 @@ const libKey = async (id, k) => `lib/${await sha(id)}/${k}`;
 // muqova va uning turi umumiy kutubxonadan olinadi: u yerda almashtirilsa, hammaning javonida yangilanadi (cover: nashr raqami)
 const SHELF = 'id, title, author, COALESCE((SELECT art FROM library l WHERE l.id = books.id), art) AS art, size, file, COALESCE((SELECT cover FROM library l WHERE l.id = books.id), cover) AS cover, n, at, pct, chapter AS "where", last, dev, deleted, marks, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.hidden = 0) AS shared, EXISTS (SELECT 1 FROM library l WHERE l.id = books.id AND l.user = books.user) AS can';
 const shelfBook = b => ({ ...b, marks: JSON.parse(b.marks || '[]') });
+// books jadvalida lang (kitob tili) va wish (“O‘qimoqchiman”) ustunlari bormi: ishlab turgan bazaga ular keyinroq qo‘shiladi (yoki umuman qo‘shilmaydi),
+// worker ikkala holatda ham ishlaydi. “Bor” bir marta aniqlansa eslab qolinadi, “yo‘q” 60 soniyadan keyin qayta tekshiriladi
+let tagOn = false, tagAt = 0;
+async function tagged(env) {
+  if (tagOn || Date.now() - tagAt < 60e3) return tagOn;
+  try { tagOn = (await env.DB.prepare("SELECT COUNT(*) AS n FROM pragma_table_info('books') WHERE name IN ('lang','wish')").first()).n === 2 } catch { tagOn = false }
+  tagAt = Date.now(); return tagOn;
+}
+const shelf = async env => SHELF + (await tagged(env) ? ', lang, wish' : ", '' AS lang, 0 AS wish");
+const langCode = x => typeof x === 'string' && /^[a-z]{2,3}$/.test(x) ? x : '';
+const wishAt = x => { const n = Math.trunc(Number(x) || 0); return Number.isSafeInteger(n) ? n : 0 }; // vaqt: musbat belgilangan, manfiy olib tashlangan
 async function share(env, me, id, body) { // yangi kitob avval faqat o'zida turadi, hammaga alohida tugma bilan ochiladi; birinchi yuklangan nusxa qoladi, ustidan yozilmaydi
   const hash = hex(await crypto.subtle.digest('SHA-256', body)), key = await libKey(id, 'file'), max = +env.USER_BOOKS || USER_BOOKS, quota = +env.USER_SIZE || USER_SIZE;
   const find = () => env.DB.prepare('SELECT hash FROM library WHERE id = ?').bind(id).first();
@@ -1036,7 +1047,7 @@ async function library(req, env, me, id, part) {
     if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
     await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, file, cover, last) VALUES (?,?,?,?,?,?,1,?,?)
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, file = 1, cover = excluded.cover, last = excluded.last`).bind(me.id, id, b.title, b.author, b.art, b.size, b.cover, Date.now()).run();
-    return { book: shelfBook(await env.DB.prepare(`SELECT ${SHELF} FROM books WHERE user = ? AND id = ?`).bind(me.id, id).first()) };
+    return { book: shelfBook(await env.DB.prepare(`SELECT ${await shelf(env)} FROM books WHERE user = ? AND id = ?`).bind(me.id, id).first()) };
   }
   if (!part && m === 'PUT') { // hammaga ochish: faqat sayt egasi, o'zi yuklaganini; yopish: yuklagan odam; sayt egasi istalganini yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
     const on = !!(await data(req, 4096)).shared, mine = b.user === me.id;
@@ -1074,14 +1085,24 @@ async function library(req, env, me, id, part) {
 const num = x => Math.max(0, Math.floor(Number(x) || 0));
 async function books(req, env, me, id, part, ctx) {
   const m = req.method;
-  if (!id) return { books: (await env.DB.prepare(`SELECT ${SHELF} FROM books WHERE user = ?`).bind(me.id).all()).results.map(shelfBook) };
+  if (!id && m === 'PUT') { // javondagi kitoblarning tili va “O‘qimoqchiman” belgisi, to‘plab
+    const list = (await data(req, 256 * 1024)).tags;
+    if (!Array.isArray(list) || list.length > 200) throw new Bad(400, 'So‘rov noto‘g‘ri');
+    if (!await tagged(env)) return { ok: 1, off: 1 };
+    const set = env.DB.prepare(`UPDATE books SET lang = CASE WHEN ?1 <> '' THEN ?1 ELSE lang END, wish = CASE WHEN ABS(?2) > ABS(COALESCE(wish, 0)) THEN ?2 ELSE wish END WHERE user = ?3 AND id = ?4`);
+    const rows = list.filter(x => x && typeof x.id === 'string' && x.id && x.id.length <= 300).map(x => set.bind(langCode(x.lang), wishAt(x.wish), me.id, x.id));
+    if (rows.length) await env.DB.batch(rows);
+    return { ok: 1 };
+  }
+  if (!id) return { books: (await env.DB.prepare(`SELECT ${await shelf(env)} FROM books WHERE user = ?`).bind(me.id).all()).results.map(shelfBook) };
   if (id.length > 300) throw new Bad(400, 'Nom uzun');
   if (!part && m === 'PUT') { // yangi kitob ma'lumoti
     const b = await data(req);
-    const r = await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, n, at, pct, chapter, last, dev) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12
+    const tags = await tagged(env) ? [langCode(b.lang), wishAt(b.wish)] : null; // ustunlar yo‘q bo‘lsa, eskicha yoziladi
+    const r = await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, n, at, pct, chapter, last, dev${tags ? ', lang, wish' : ''}) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12${tags ? ',?14,?15' : ''}
       WHERE EXISTS (SELECT 1 FROM books WHERE user = ?1 AND id = ?2) OR (SELECT COUNT(*) FROM books WHERE user = ?1) < ?13
-      ON CONFLICT (user, id) DO UPDATE SET deleted = 0, title = excluded.title, author = excluded.author, art = excluded.art`)
-      .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8), USER_SHELF).run();
+      ON CONFLICT (user, id) DO UPDATE SET deleted = 0, title = excluded.title, author = excluded.author, art = excluded.art${tags ? `, lang = CASE WHEN excluded.lang <> '' THEN excluded.lang ELSE lang END` : ''}`)
+      .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8), USER_SHELF, ...(tags || [])).run();
     if (!r.meta.changes) throw new Bad(507, `Javonda ${USER_SHELF} tagacha kitob bo‘ladi`);
     return { ok: 1 };
   }
