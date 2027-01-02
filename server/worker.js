@@ -726,16 +726,20 @@ async function adminBooks(req, env, me, id, part) {
   }
   await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
   const page = Math.max(0, Math.floor(+new URL(req.url).searchParams.get('page') || 0)), size = 40;
-  const live = "l.id NOT LIKE 'down:%'"; // o'chirilgan hisobning taqiq belgilari kitob emas
+  const kind = new URL(req.url).searchParams.get('kind'), cat = '(' + ['gutenberg', 'hindawi', 'wikisource', 'bloom', 'vikimanba', 'openiti'].map(x => `l.id LIKE '${x}:%'`).join(' OR ') + ')';
+  const live = "l.id NOT LIKE 'down:%'" + (kind === 'cat' ? ' AND ' + cat : kind === 'up' ? ' AND NOT ' + cat : ''); // o'chirilgan hisobning taqiq belgilari kitob emas
   const total = (await env.DB.prepare(`SELECT COUNT(*) AS n FROM library l WHERE ${live}`).first()).n;
   const l = (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, l.created, l.hidden, l.user = ?1 AS mine, u.name, u.username
     FROM library l LEFT JOIN users u ON u.id = l.user WHERE ${live} ORDER BY l.created DESC, l.id LIMIT ?2 OFFSET ?3`).bind(me.id, size, page * size).all()).results;
   // javonlar soni bitta so'rovda: har kitobga alohida sanash butun jadvalni qayta-qayta o'qirdi
   const n = new Map((await env.DB.prepare('SELECT id, COUNT(*) AS n FROM books WHERE deleted = 0 AND id IN (SELECT value FROM json_each(?)) GROUP BY id').bind(JSON.stringify(l.map(b => b.id))).all()).results.map(r => [r.id, r.n]));
-  return { total, more: (page + 1) * size < total, books: l.map(({ hidden, name, username, ...b }) => ({ ...b, name: name || '', username: username || '', state: hidden >= 2 ? 'down' : hidden ? 'private' : 'shared', shelves: n.get(b.id) || 0 })) };
+  // kim o'qiyapti: har kitobda oxirgi 30 kishi. Faqat ism, foiz va vaqt; belgilar berilmaydi (bu saytda o'quvchilarga aytilgan)
+  const readers = Map.groupBy(await list(env.DB.prepare(`SELECT x.id, x.pct, x.last, u.name, u.username FROM (SELECT id, user, pct, last, ROW_NUMBER() OVER (PARTITION BY id ORDER BY last DESC) AS k
+    FROM books WHERE deleted = 0 AND id IN (SELECT value FROM json_each(?))) x LEFT JOIN users u ON u.id = x.user WHERE x.k <= 30 ORDER BY x.last DESC`).bind(ids(l))), r => r.id);
+  return { total, more: (page + 1) * size < total, books: l.map(({ hidden, name, username, ...b }) => ({ ...b, name: name || '', username: username || '', state: hidden >= 2 ? 'down' : hidden ? 'private' : 'shared', shelves: n.get(b.id) || 0, readers: (readers.get(b.id) || []).map(r => ({ name: r.name || '', username: r.username || '', pct: r.pct || 0, last: r.last || null })) })) };
 }
 const list = async q => (await q.all()).results, ids = l => JSON.stringify(l.map(x => x.id));
-// foydalanuvchilar: sahifada 30 tadan. Faqat sonlar va vaqtlar; belgi matni, kalit, tarjima, o'qilgan joy berilmaydi
+// foydalanuvchilar: sahifada 30 tadan. Sonlar, vaqtlar, kitob nomi va necha foiz o'qilgani; belgi matni, kalit, tarjima berilmaydi
 async function adminAccess(req, env) { // katalogni odamga ochish yoki yopish
   if (req.method !== 'PUT') throw new Bad(404, 'Topilmadi');
   const q = await data(req, 1024), l = await list(env.DB.prepare('SELECT id FROM users'));
@@ -756,6 +760,8 @@ async function adminUsers(req, env) {
     SUM((SELECT COUNT(*) FROM json_each(CASE WHEN json_valid(marks) THEN marks ELSE '[]' END) m WHERE json_extract(m.value, '$.del') IS NULL)) AS marks
     FROM books WHERE deleted = 0 AND user IN (SELECT value FROM json_each(?)) GROUP BY user`).bind(who)));
   const up = by(await list(env.DB.prepare("SELECT user, COUNT(*) AS n, SUM(size) AS size FROM library WHERE user IN (SELECT value FROM json_each(?)) GROUP BY user").bind(who)));
+  const shelfList = Map.groupBy(await list(env.DB.prepare(`SELECT user, title, pct, last FROM (SELECT user, title, pct, last, ROW_NUMBER() OVER (PARTITION BY user ORDER BY last DESC) AS k
+    FROM books WHERE deleted = 0 AND user IN (SELECT value FROM json_each(?))) WHERE k <= 30 ORDER BY last DESC`).bind(who)), r => r.user);
   const keyed = by(await list(env.DB.prepare('SELECT user FROM keys WHERE user IN (SELECT value FROM json_each(?))').bind(who)));
   const used = by(await list(env.DB.prepare("SELECT user, n FROM usage WHERE day = ?2 AND user IN (SELECT j.value || k.value FROM json_each(?1) j, json_each('[\"#t\",\"#e\",\"#g\"]') k)").bind(who, Math.floor(Date.now() / DAY))));
   const count = kind => id => Math.min(used.get(id + '#' + kind)?.n || 0, SHARED[kind][0]), // chegaradan keyingi urinishlar ko'rsatilmaydi
@@ -763,6 +769,7 @@ async function adminUsers(req, env) {
   return { page, more, tracked, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: await Promise.all(l.map(async u => ({
     uid: u.id === owner ? 'owner' : await uidOf(u.id), cat: u.kat !== 0, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
     books: shelf.get(u.id)?.books || 0, marks: shelf.get(u.id)?.marks || 0, uploads: up.get(u.id)?.n || 0, size: up.get(u.id)?.size || 0,
+    list: (shelfList.get(u.id) || []).map(b => ({ title: b.title || '', pct: b.pct || 0, last: b.last || null })),
     key: keyed.has(u.id), used: { t: t(u.id), e: e(u.id), g: g(u.id) } }))) };
 }
 const statsMemo = new WeakMap(); // og'ir so'rovlar bir necha daqiqa eslab qolinadi (server nusxasi xotirasida)
@@ -865,6 +872,7 @@ async function announce(env, me, title) {
 async function library(req, env, me, id, part) {
   const m = req.method;
   if (!id && m === 'GET') {
+    if (!catOk(me)) return { books: [] }; // Kutubxona yopilgan odam
     await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
     const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY created DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
     return { books: r.results };
@@ -874,17 +882,19 @@ async function library(req, env, me, id, part) {
   if (part === 'cover' && m === 'GET' && !b.hidden) return sendFile(env, id, 'cover');
   if (!part && m === 'POST') { // kitobni toza holda o'z javoniga oladi (avval o'qigan bo'lsa, o'zining belgilari bilan)
     if (b.hidden) throw new Bad(404, 'Kitob kutubxonadan olingan');
+    if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
     await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, file, cover, last) VALUES (?,?,?,?,?,?,1,?,?)
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, file = 1, cover = excluded.cover, last = excluded.last`).bind(me.id, id, b.title, b.author, b.art, b.size, b.cover, Date.now()).run();
     return { book: shelfBook(await env.DB.prepare(`SELECT ${SHELF} FROM books WHERE user = ? AND id = ?`).bind(me.id, id).first()) };
   }
-  if (!part && m === 'PUT') { // hammaga ochish yoki yopish: yuklagan odam; sayt egasi yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
+  if (!part && m === 'PUT') { // hammaga ochish: faqat sayt egasi, o'zi yuklaganini; yopish: yuklagan odam; sayt egasi istalganini yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
     const on = !!(await data(req, 4096)).shared, mine = b.user === me.id;
     if (!mine && !(me.owner && (!on || b.hidden >= 2))) throw new Bad(403, 'Buni faqat kitobni yuklagan odam qila oladi');
     // Hindawi shartlari: kitoblari faqat shaxsiy o'qish uchun, boshqalarga tarqatib bo'lmaydi
     if (on && id.startsWith('hindawi:')) throw new Bad(403, 'Hindawi kitobi faqat shaxsiy o‘qish uchun: umumiy kutubxonaga qo‘shib bo‘lmaydi');
     // olib tashlangan kitobni (yoki aynan o'sha faylni boshqa nom bilan) faqat sayt egasi qayta ocha oladi
     if (on && !me.owner && (b.hidden >= 2 || await env.DB.prepare('SELECT 1 FROM library WHERE hash = ? AND hidden >= 2').bind(b.hash).first())) throw new Bad(403, DOWN);
+    if (on && !me.owner) throw new Bad(403, 'Kitobni hammaga faqat sayt egasi ochadi');
     if (on && !b.user && !b.size) throw new Bad(404, 'Kitob topilmadi');
     // egasi begonaning kitobini qaytarganda avvalgi holiga qaytadi: yopiq turgani (3) hammaga ochilib ketmaydi
     if (on) await env.DB.prepare('UPDATE library SET hidden = CASE WHEN hidden = 3 AND ?3 = 0 THEN 1 ELSE 0 END WHERE id = ?1 AND (hidden < 2 OR ?2 = 1)').bind(id, me.owner ? 1 : 0, mine ? 1 : 0).run();
@@ -960,7 +970,7 @@ async function books(req, env, me, id, part, ctx) {
   }
   if (part === 'file' || part === 'cover') {
     const cat = isCat(id); // katalog kitobi: bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
-    if (cat && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun yopilgan');
+    if (cat && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
     const mine = await env.DB.prepare('SELECT file, cover FROM books WHERE user = ? AND id = ? AND deleted = 0').bind(me.id, id).first();
     if (!mine) throw new Bad(404, 'Kitob topilmadi');
     if (m === 'PUT') {
@@ -1020,7 +1030,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
   if ((p[0] === 'catalog' || p[0] === 'admin' && p[1] === 'gutenberg') && m === 'GET') { // ikkinchisi: eski ochiq sahifalar
-    if (!catOk(me)) throw new Bad(403, 'Katalog siz uchun yopilgan');
+    if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
     return catalog(me, p[0] === 'catalog' ? p[1] : p[2]);
   }
   if (p[0] === 'admin') return admin(req, env, me, p[1], p[2], p[3]);
