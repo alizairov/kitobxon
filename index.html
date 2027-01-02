@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-wyDka6gxlsS4yvmot2GZ5hDYpq1bCjFiR8R2BXlWlUk='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-M9zebzaaXsu9QLhSQrkhM9BQ7tiNsIFWPMgNtz90gvk='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -899,9 +899,29 @@ dbp.catch(()=>{});
 const db=async(store,mode,fn)=>{const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction(store,mode),q=fn(t.objectStore(store));t.oncomplete=()=>ok(q.result);t.onerror=t.onabort=()=>no(t.error)})};
 // iPhone'dagi ayrim brauzerlar bazaga Blob saqlay olmaydi, shuning uchun fayl va muqova oddiy baytlar bo'lib yoziladi
 const pack=async b=>b instanceof Blob?{buf:await b.arrayBuffer(),type:b.type}:b, unpack=x=>x&&!(x instanceof Blob)&&x.buf?new Blob([x.buf],{type:x.type||''}):x;
-const get=(s,k)=>db(s,'readonly',o=>o.get(k)), all=async s=>{const k=await db(s,'readonly',o=>o.getAllKeys()),l=[];for(let i=0;i<k.length;i+=100)l.push(...await db(s,'readonly',o=>o.getAll(IDBKeyRange.bound(k[i],k[Math.min(i+99,k.length-1)]))));return l}, // 100 tadan: minglab muqova bitta javobga sig'maydi
-     
-      put=(s,v,k)=>s==='books'&&v.peek?Promise.resolve():db(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)), rm=(s,k)=>db(s,'readwrite',o=>o.delete(k));
+/* Muqova baytlari yozuvdan alohida turadi (files, kalit: 'muqova|'+id), yozuvda faqat cov:1 belgisi. Shunda javon ro'yxati (all) yengil: 1400 ta kitobda
+   yarim gigabayt muqova birdan xotiraga o'qilmaydi. get('books') muqovani qo'shib beradi; all('books') da cover yo'q, kerak bo'lganda coverData bilan olinadi */
+const covKey=id=>'muqova|'+id, hasCover=b=>!!(b.cover||b.cov);
+const both=async(mode,fn)=>{const d=await dbp;return new Promise((ok,no)=>{const t=d.transaction(['books','files'],mode);let out;t.oncomplete=()=>ok(out);t.onerror=t.onabort=()=>no(t.error);fn(t.objectStore('books'),t.objectStore('files'),v=>out=v)})};
+const lighten=(o,b,f)=>{if(o.cover){f.put(o.cover,covKey(o.id));o={...o,cover:null,cov:1}}b.put(o)};
+const get=(s,k)=>s!=='books'?db(s,'readonly',o=>o.get(k)):both('readonly',(b,f,out)=>{b.get(k).onsuccess=e=>{const o=e.target.result;out(o);if(o?.cov&&!o.cover)f.get(covKey(k)).onsuccess=x=>{o.cover=x.target.result||null;if(!o.cover)delete o.cov}}}),
+      all=async s=>{if(s==='books')await moveCovers();return db(s,'readonly',o=>o.getAll())},
+      put=(s,v,k)=>s!=='books'?db(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)):v.peek?Promise.resolve():both('readwrite',(b,f)=>lighten(v,b,f)),
+      rm=(s,k)=>s!=='books'?db(s,'readwrite',o=>o.delete(k)):both('readwrite',(b,f)=>{b.delete(k);f.delete(covKey(k))});
+const coverData=async b=>b.cover||(b.cov?await get('files',covKey(b.id)):null);
+let moving=null;
+function moveCovers(){ // eski yozuvlar (muqova ichida) bir marta, 10 tadan ko'chiriladi; yarmida uzilsa, keyingi safar davom etadi
+  return moving||=(async()=>{
+    const MARK='kitobxonMuqova';try{if(localStorage[MARK]==='1')return}catch{}
+    const keys=await db('books','readonly',o=>o.getAllKeys());
+    for(let i=0;i<keys.length;i+=10){
+      if(keys.length>200&&i%50===0)say('Javon yengillashtirilmoqda (bir marta): '+i+' / '+keys.length,null,3e5);
+      await both('readwrite',(b,f)=>{for(const k of keys.slice(i,i+10))b.get(k).onsuccess=e=>{const o=e.target.result;if(o?.cover)lighten(o,b,f)}});
+    }
+    if(keys.length>200)$('#msg').hidden=true;
+    try{localStorage[MARK]='1'}catch{}
+  })().catch(()=>{}); // joy yetmasa, eskicha ishlayveradi
+}
 // javondagi yozuvning ayrim maydonlari bitta tranzaksiyada o'zgaradi (oradagi boshqa yozuv yo'qolmaydi); ochiq kitobning yozuvi (rec) ham yangilanadi
 const patch=(id,fn)=>{let set;return db('books','readwrite',s=>{const q=s.get(id);q.onsuccess=()=>{const o=q.result;if(o&&(set=fn(o)))s.put(Object.assign(o,set))};return q}).then(()=>{if(set&&rec?.id===id)Object.assign(rec,set);return set})};
 
@@ -1250,7 +1270,7 @@ async function upload(b,on){ // yangi kitobni serverga saqlaydi
   if(b.marks?.length)await call('PUT',bookPath(b.id,'/marks'),b.marks);on();
   if(f.size>MAX_UP)return; // server baribir qabul qilmaydi: har safar qayta yuborib trafik sarflanmaydi
   await call('PUT',bookPath(b.id,'/file'),new Blob([f],{type:'application/epub+zip'}),{ms:300000}).catch(e=>{e.file=1;throw e});on();
-  if(b.cover)await sendCover(b.id,b.cover);
+  const c=await coverData(b);if(c)await sendCover(b.id,c);
   return true;
 }
 async function sendCover(id,cover){ // muqovaga joy yetmasa, belgilab qo‘yiladi va qayta yuborilmaydi
@@ -1293,13 +1313,13 @@ async function syncRun(){
       on();await shelve(r,cover);changed=true}
     else if(r.last>l.last&&rec?.id!==r.id){const here=l.here||(l.pct&&l.last?posOf(l):undefined);const o=await get('books',r.id);on();await put('books',{...l,...posOf(r),here,...(o&&{lang:o.lang,wish:o.wish})});try{localStorage[posKey(r.id)]=JSON.stringify(posOf(r))}catch{}changed=true} // here: shu qurilmadagi joy, ochilganda so'rash uchun
     if(l&&JSON.stringify(l.marks||[])!==JSON.stringify(r.marks||[])){const g=mergeMarks(r.marks||[],l.marks||[]),o=rec?.id===r.id?rec:await get('books',r.id);on();o.marks=g;await put('books',o);if(o===rec&&!$('#reader').hidden)paintMarks();if(JSON.stringify(g)!==JSON.stringify(r.marks||[]))await call('PUT',bookPath(r.id,'/marks'),g).catch(()=>{})}
-    if(l?.cover&&!l.nocover&&!r.cover&&r.file&&r.can&&!healed.has(l.id)){healed.add(l.id);await sendCover(r.id,l.cover).catch(()=>{});on()} // muqova yuklashda uzilib qolgan
-    if(l&&r.cover&&(r.cover>1?l.cv!==r.cover:!l.cover))try{ // muqova almashtirilgan yoki keyin kelgan
+    if(l&&hasCover(l)&&!l.nocover&&!r.cover&&r.file&&r.can&&!healed.has(l.id)){healed.add(l.id);const c=await coverData(l);if(c)await sendCover(r.id,c).catch(()=>{});on()} // muqova yuklashda uzilib qolgan
+    if(l&&r.cover&&(r.cover>1?l.cv!==r.cover:!hasCover(l)))try{ // muqova almashtirilgan yoki keyin kelgan
       const c=await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).then(pack);on();const o=rec?.id===r.id?rec:await get('books',r.id);if(o){Object.assign(o,{cover:c,art:!!r.art,cv:r.cover});await put('books',o);changed=true}}catch{on()}
     if(l?.want!=null&&r.file){ // yuklash paytidagi tanlov (askShare): fayl serverga yetgach bajariladi, uzilsa keyingi safar qayta uriniladi
       let ok=true;adm.books=null;changed=true;if(r.can&&!!r.shared!==!!l.want)try{await call('PUT',libPath(r.id),{shared:!!l.want,lang:r.lang});r.shared=l.want;libList=null;if(l.want)say('Kitob Kutubxonada hammaga ko‘rinadi.')}catch(e){ok=!!e.status&&e.status<500&&e.status!==429&&e.status!==401;if(ok)say(e.message)}
       on();if(ok){const o=rec?.id===r.id?rec:await get('books',r.id);on();if(o){delete o.want;await put('books',o)}}}
-    if(l&&(!!l.can!==!!r.can||!!l.shared!==!!r.shared)){const o=rec?.id===r.id?rec:await get('books',r.id);on();if(o){o.can=!!r.can;o.shared=!!r.shared;await put('books',o);changed=true}}
+    if(l&&(!!l.can!==!!r.can||!!l.shared!==!!r.shared)){const set=await patch(r.id,()=>({can:!!r.can,shared:!!r.shared}));on();if(set){Object.assign(l,set);changed=true}}
     if(l&&l.last>r.last){on();await call('PUT',bookPath(r.id,'/pos'),posOf(l)).catch(()=>{})}
   }
   on();if(changed&&!$('#home').hidden)await home();
@@ -1325,13 +1345,29 @@ addEventListener('pagehide',()=>pushPos(true));
 /* ---------- Kutubxona ---------- */
 let covers=[];
 const CLOTH=['#2f4a63','#7a2f35','#5b4a2a','#3f3a5e','#2b5a5a','#8a4b26'];
+const cloth=b=>{let h=0;for(const x of b.title)h=(h*31+x.codePointAt(0))>>>0;return CLOTH[h%CLOTH.length]};
 function coverOf(b){
-  const c=el('div','cover'),u=b.cover&&URL.createObjectURL(unpack(b.cover));if(u)covers.push(u);
+  const c=el('div','cover');if(!b.cover&&b.cov){lazyCover(c,b);return c}
+  const u=b.cover&&URL.createObjectURL(unpack(b.cover));if(u)covers.push(u);
   if(u&&!b.art){c.style.backgroundImage=`url("${u}")`;return c}
-  c.classList.add('made');let h=0;for(const x of b.title)h=(h*31+x.codePointAt(0))>>>0;c.style.setProperty('--c',CLOTH[h%CLOTH.length]);
+  c.classList.add('made');c.style.setProperty('--c',cloth(b));
   c.append(auto(el('b','',b.title)));if(u){const i=el('i');i.style.backgroundImage=`url("${u}")`;c.append(i)}c.append(auto(el('small','',b.author||'')));
   return c;
 }
+/* Javondagi muqova ekranga yaqinlashganda o'qiladi, uzoqlashganda xotiradan chiqadi */
+const lazySee=new IntersectionObserver(es=>{for(const e of es){const c=e.target;if(!c.isConnected){lazySee.unobserve(c);coverDrop(c);continue}
+  c.near=e.isIntersecting;if(c.near)coverIn(c);else coverDrop(c)}},{rootMargin:'600px'});
+function lazyCover(c,b){c.bk=b;c.classList.toggle('made',!!b.art);if(b.art)coverText(c,b);lazySee.observe(c)}
+function coverText(c,b){c.style.setProperty('--c',cloth(b));c.append(auto(el('b','',b.title)),auto(el('small','',b.author||'')))}
+function coverDrop(c){if(!c.u)return;URL.revokeObjectURL(c.u);c.u='';const i=c.querySelector('i');if(i)i.remove();else c.style.backgroundImage=''}
+async function coverIn(c){
+  if(c.u||c.busy)return;c.busy=true;const b=c.bk,x=await coverData(b).catch(()=>null);c.busy=false;
+  if(!c.near||!c.isConnected)return;
+  if(!x){if(!b.art&&!c.firstChild?.matches?.('b')){c.classList.add('made');const k=[...c.children];c.replaceChildren();coverText(c,b);c.append(...k)}return}
+  const u=c.u=URL.createObjectURL(unpack(x));
+  if(b.art){const i=el('i');i.style.backgroundImage=`url("${u}")`;c.querySelector('b').after(i)}else c.style.backgroundImage=`url("${u}")`;
+}
+const coversOff=()=>{document.querySelectorAll('#home .cover').forEach(c=>{if(c.bk){lazySee.unobserve(c);coverDrop(c)}});covers.forEach(u=>URL.revokeObjectURL(u));covers=[]};
 const posKey=id=>'kitobxon:'+id, withPos=b=>{try{const p=JSON.parse(localStorage[posKey(b.id)]||'null');if(p&&p.last>=b.last)Object.assign(b,p)}catch{}return b};
 function picker(cls,text,plus){const l=el('label',cls);
   if(plus)l.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
@@ -1837,10 +1873,10 @@ async function home(){
   if(admRoute()||katRoute())return;
   pingPlace();
   katIn();$('#recent').hidden=true;if($('#msg button'))$('#msg').hidden=true;
-  whoBar();helpBar();if(cloud.on&&!cloud.token){covers.forEach(u=>URL.revokeObjectURL(u));covers=[];return loginView()}
+  whoBar();helpBar();if(cloud.on&&!cloud.token){coversOff();return loginView()}
   let books=[];try{books=(await all('books')).map(withPos)}catch{say('Brauzer kitoblarni saqlashga ruxsat bermadi. Oddiy (inkognito bo‘lmagan) oynada oching.')}
   books.sort((a,b)=>b.last-a.last);
-  covers.forEach(u=>URL.revokeObjectURL(u));covers=[];
+  coversOff();
   const b=books[0],d=el('div'),no=held();menuOff();
   if(b){ // oxirgi o'qilgan kitob
     const go=el('button','cta',b.pct?'Davom ettirish':'O‘qishni boshlash'),bar=el('div','bar'),i=el('i');go.onclick=()=>read(b.id);i.style.width=(b.pct||0)+'%';bar.append(i);
@@ -1876,7 +1912,7 @@ function askShare(title){ // sayt egasi: yangi kitob Kutubxonada hammaga ko'rins
     d.append(h,auto(el('p','',title)),el('p','','Hammaga faqat mualliflik huquqi muddati tugagan yoki tarqatishga ruxsatingiz bor kitobni ko‘rsating. Keyin “Boshqaruv → Umumiy kutubxona”da o‘zgartirishingiz mumkin.'),row);
     document.body.append(d);d.showModal();no.focus()});
 }
-async function newRec(id,b){const r={id,title:b.title,author:b.author,...await b.cover(),n:0,at:0,pct:0,last:Date.now()};r.cover=await pack(r.cover);return r} // javondagi yangi kitob yozuvi
+async function newRec(id,b){const r={id,title:b.title,author:b.author,lang:b.lang,...await b.cover(),n:0,at:0,pct:0,last:Date.now()};r.cover=await pack(r.cover);return r} // javondagi yangi kitob yozuvi
 async function keepBook(r,f){await put('files',await pack(f),r.id);await put('books',r);navigator.storage?.persist?.().catch(()=>{})}
 async function addFile(f){
   if(!f||(cloud.on&&!cloud.token))return;
