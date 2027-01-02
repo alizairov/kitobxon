@@ -17,3 +17,5 @@ CREATE INDEX IF NOT EXISTS users_seen ON users (seen);
 -- mavjud baza uchun: ALTER TABLE books ADD COLUMN dev TEXT DEFAULT '';
 -- kichik holat yozuvlari (masalan, KV dan R2 ga ko'chirish qayergacha kelgani)
 CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
+-- saytda o'tkazilgan vaqt, soniyada: har odamga kuniga bitta qator (sec jami, read shundan kitob ochiq turgani, at oxirgi yozuv)
+CREATE TABLE IF NOT EXISTS spent (user TEXT NOT NULL, day INTEGER NOT NULL, sec INTEGER NOT NULL DEFAULT 0, read INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, day)) WITHOUT ROWID;
