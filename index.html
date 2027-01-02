@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-zUiW0SwYsHJWSFZdptAGrxQNzsmvkkxKo6RRiXEjaDo='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-OFIB4u0F9YL9p0YfW7MzApwvrFSD5+pAsSBZ7mi+OdI='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -2692,9 +2692,11 @@ async function rdWeb(no,p){
   let x=u,sec=0;for(let n=0;n<5&&sec<40&&(x=webNext(x));n++){const a=webMake(x);sec+=a.d?a.d.pcm.length/a.d.sr:x.text.length/14} // taxminan 40 soniyalik ovoz oldindan tayyorlab boriladi
 }
 /* Gemini ovozi: bob matni katta bo'laklarda (taxminan 1-1,5 daqiqa) yaratiladi, gap va so'zlar undagi jimliklardan topiladi */
-const vo={map:new Map(),fail:new Map(),rest:0,why:'',told:false};
+const vo={map:new Map(),fail:new Map(),rest:0,why:'',told:false,st:null,on:null,keep:new Set()}; // st: boshlang'ich bo'lak, on: hozir chalinayotgani, keep: navbatdagilar
 const voRest=()=>vo.rest>Date.now();
 const report=why=>{if(cloud.token)call('POST','/log',{why}).catch(()=>{})};
+const voText=s=>s.map((o,k)=>o.text+(k<s.length-1&&s[k+1].b!==o.b?'\n\n':k<s.length-1?' ':'')).join('');
+const voHead=(s,k,max=300)=>{let n=0,z=k;while(z<s.length&&(z===k||n+s[z].text.length<=max))n+=s[z++].text.length+1;return s.slice(k,z)}; // k-gapdan ~max belgigacha, kamida bitta gap
 function voList(){ // bobdagi hamma gaplar va ular qaysi bo'lakda ekani (hammada bir xil chiqadi, saqlangani qayta ishlatiladi)
   const root=book.firstElementChild;if(vo.root===root&&vo.list)return vo.list;
   const list=[],chunks=[];let c=null;
@@ -2702,7 +2704,7 @@ function voList(){ // bobdagi hamma gaplar va ular qaysi bo'lakda ekani (hammada
     while(i!=null){const p=rdPiece(b,i,true);if(!p)break;const t=clean(p.text);
       if(!c||c.len+t.length>1300){c={s:[],len:0};chunks.push(c)}
       const o={b,from:p.from.i,z:p.z,text:t,c,k:c.s.length};c.s.push(o);c.len+=t.length+1;list.push(o);const n=l.find(m=>m.i>=p.z);i=n&&n.i>i?n.i:null}}
-  for(const x of chunks)x.text=x.s.map((o,k)=>o.text+(k<x.s.length-1&&x.s[k+1].b!==o.b?'\n\n':k<x.s.length-1?' ':'')).join('');
+  for(const x of chunks)x.text=voText(x.s);
   vo.root=root;vo.list=list;vo.chunks=chunks;return list;
 }
 const unlaw=u=>{u=~u&255;const e=u>>4&7,t=((u&15)<<3)+132<<e;return u&128?132-t:t-132};
@@ -2734,14 +2736,16 @@ function voAlign(pcm,rate,sent){ // gaplar chegarasi: kutilgan uzunlikka eng mos
   }else{let c=0;for(let k=1;k<N;k++){c+=w[k-1];T.push(first+c*per)}}
   const t=T.map(x=>x/100);t.push(Math.min(n,last+12)/100);t.ends=[...(T.ends||t.slice(1,-1)),last/100];return t;
 }
+function voDrop(k){const d=vo.map.get(k);if(!d)return;vo.map.delete(k);for(const c of d.by)c.ready=c.wait=null;URL.revokeObjectURL(d.url)} // o'chgan ovozni bo'lak ham unutadi
 function voGet(c){ // bo'lakni bir marta so'raydi
   if(c.ready||c.wait)return c.wait;if((vo.fail.get(c.text)||0)>Date.now())return null;
   c.wait=(async()=>{
-    const old=vo.map.get(c.text);if(old)return c.ready=old;
+    const old=vo.map.get(c.text);if(old){old.by.add(c);return c.ready=old}
     const tok=cloud.token,r=await fetch(SERVER+'/voice',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({text:c.text,...L.api}),signal:AbortSignal.timeout(150000)});
     if(!r.ok){if(r.status===501)vo.nokey=1;const j=await r.json().catch(()=>({}));if(j.code){if(!voRest())vo.told=false;vo.rest=restUntil(j);vo.why=j.error}throw Object.assign(Error('ovoz '+r.status),{status:r.status})}
     const d=voDecode(await r.json(),/fmt=(\w+)/.exec(r.headers.get('content-type')||'')?.[1]);d.t=voAlign(d.pcm,d.rate,c.s);d.pcm=null;
-    vo.map.set(c.text,d);if(vo.map.size>5){const k=vo.map.keys().next().value,o=vo.map.get(k);if(tts.a?.src!==o.url){vo.map.delete(k);URL.revokeObjectURL(o.url)}}
+    d.by=new Set([c]);vo.map.set(c.text,d); // 5 tadan oshsa eng eskisi o'chadi, chalinayotgan va navbatdagilar qoladi
+    if(vo.map.size>5)for(const [k,o] of vo.map)if(k!==c.text&&!vo.keep.has(k)&&tts.a?.src!==o.url){voDrop(k);break}
     return c.ready=d})();
   c.wait.catch(e=>{c.wait=null;vo.fail.set(c.text,Date.now()+(e.status===429?90000:300000));if(e.status!==429&&e.status!==501)report('gemini ovozi: '+e.message)});return c.wait;
 }
@@ -2786,15 +2790,35 @@ async function rdPack(no,p,d){
   if(no===rd.no){a.ontimeupdate=step;loop()}
 }
 const voOf=(b,i)=>voList().find(o=>o.b===b&&i>=o.from&&i<o.z);
+const voHas=o=>{const f=x=>x.b===o.b&&x.from===o.from;return vo.st?.s.find(f)||vo.st?.after?.s.find(f)}; // shu gap boshlang'ich bo'laklarda bormi
+function voMake(o,n){ // o gapdan boshlanadigan n-boshlang'ich bo'lak, katta bo'lakdan tashqariga chiqmaydi
+  const c={of:o.c,at:o.k,n};c.s=voHead(o.c.s,o.k).filter((y,k)=>!k||!rd.end||globalOf(y.b,y.from)<rd.end).map((y,k)=>({...y,c,k}));c.text=voText(c.s);
+  vo.keep.add(c.text);voGet(c);return c;
+}
+// Katta bo'lak 20-35 soniyada tayyor bo'ladi: kutib turmaslik uchun yoniga kichik (~300 belgi) boshlang'ich bo'lak ham so'raladi
+function voPick(o){ // shu gap qaysi tayyor ovozdan chalinadi; yo'q bo'lsa so'rab qo'yadi va null qaytaradi
+  vo.keep.add(o.c.text);voGet(o.c);let x=voHas(o);
+  const n=rd.jump?1:vo.on?.of?vo.on.n+1:0;rd.jump=false; // boshlash yoki sakrashda bitta; u tugaganda ham katta bo'lak kelmagan bo'lsa, yana bitta
+  if(n&&n<3&&!o.c.ready&&o.c.wait&&!voRest()&&(o.k||o.c.len>=350)&&!(x&&(x.c.ready||x.c.wait||n>1))){
+    vo.st=voMake(o,n);x=voHas(o)}
+  if(x?.c.ready&&(!o.c.ready||vo.on===x.c))return x; // boshlang'ich bo'lak boshlangan bo'lsa, oxirigacha o'sha chalinadi
+  return o.c.ready?o:null;
+}
 async function rdStudio(no,p,o){ // tayyor bo'lakdan kerakli gapni chaladi; ketma-ket gaplarda ovoz uzilmaydi
   const a=tts.a,d=o.c.ready,t0=d.t[o.k],t1=d.t[o.k+1],te=Math.max(t0+.2,d.t.ends[o.k]),span=Math.max(1,o.z-o.from),time=i=>t0+(i-o.from)/span*(te-t0);
   const start=p.from.i<=o.from?t0:Math.max(t0,time(p.from.i)-.06),stop=p.z>=o.z-1?t1:time(p.z)+.05,list=p.list;let last=null,end=false;
-  const nextC=vo.chunks[vo.chunks.indexOf(o.c)+1];if(nextC&&o.k>=o.c.s.length*.3)voGet(nextC);
+  const main=o.c.of||o.c,ci=vo.chunks.indexOf(main),[next,later]=ci<0?[]:vo.chunks.slice(ci+1,ci+3);let far=!!o.c.of;
+  const ahead=c=>{if(c&&rd.live&&!voRest()&&(!rd.end||globalOf(c.s[0].b,c.s[0].from)<rd.end))voGet(c)};
+  vo.on=o.c;vo.keep=new Set([main,next,later,vo.st,vo.st?.after].filter(Boolean).map(c=>c.text));ahead(next); // keyingisi darrov, undan keyingisi yarmida so'raladi
+  // 1-boshlang'ich bo'lak chalinayotganda katta bo'lak hali kelmagan bo'lsa, 2-si oldindan so'raladi: tugagach jimlik bo'lmasin
+  let spare=o.c.n!==1;
+  const more=()=>{spare=true;const c=o.c,y=c.of.s[c.at+c.s.length]||next?.s[0]; // bo'lak oxirida bo'lsa, keyingi bo'lakning boshi
+    if(y&&rd.live&&!voRest()&&!c.after?.ready&&!c.after?.wait&&!y.c.ready&&y.c.wait&&(y.k||y.c.len>=350)&&(!rd.end||globalOf(y.b,y.from)<rd.end))c.after=voMake(y,2)};
   const finish=()=>{if(end||no!==rd.no)return;end=true;cancelAnimationFrame(rd.raf);a.ontimeupdate=null;const flow=!rd.end&&o.k<o.c.s.length-1;if(!flow)a.pause();rd.i=p.z;rdNext(no,list.at(-1),flow)};
-  const step=()=>{if(end||no!==rd.no)return;const x=a.currentTime;if(x>=stop-.02)return finish();
+  const step=()=>{if(end||no!==rd.no)return;const x=a.currentTime;if(!far&&!a.paused&&x>=d.t[o.c.s.length]/2){far=true;ahead(later)}if(!spare&&!a.paused&&x>=d.t[o.c.s.length]*.4)more();if(x>=stop-.02)return finish();
     const c=o.from+(x-t0)/(te-t0)*span;let w=list[0];for(const m of list)if(m.i<=c+1)w=m;if(w&&w!==last){last=w;rdWord(w)}};
   const loop=()=>{if(end||no!==rd.no)return;step();rd.raf=requestAnimationFrame(loop)};
-  a.onended=finish;a.onerror=()=>{if(no!==rd.no)return;report('chalinmadi '+(a.error?.code||'')+' '+(a.error?.message||''));o.c.ready=null;vo.map.delete(o.c.text);vo.fail.set(o.c.text,Date.now()+3e5);rdSay()};a.ontimeupdate=step;
+  a.onended=finish;a.onerror=()=>{if(no!==rd.no)return;report('chalinmadi '+(a.error?.code||'')+' '+(a.error?.message||''));voDrop(o.c.text);o.c.ready=o.c.wait=null;vo.fail.set(o.c.text,Date.now()+3e5);rdSay()};a.ontimeupdate=step;
   try{
     if(a.src!==d.url){a.src=d.url;if(a.readyState<1)await new Promise((k,x)=>{a.addEventListener('loadedmetadata',k,{once:true});a.load();setTimeout(k,4000)});if(no!==rd.no)return}
     a.preservesPitch=true;a.playbackRate=cfg.rate;if(Math.abs(a.currentTime-start)>(a.paused?.05:.4))a.currentTime=start;
@@ -2864,7 +2888,7 @@ function rdPlay(){
   if(/^(ai|gem)$/.test(pref()))ttsUnlock();if(webOk())webUnlock();
   if(!canRead()){rdStop();return say(webNote()+L.noVoice+L.help)}
   if(!rd.b||rd.moved||rd.n!==cur||!book.contains(rd.b)){const p=wordAt(page?firstChar():0);if(!p)return say('Bu sahifada o‘qiladigan matn yo‘q.');Object.assign(rd,{b:p.b,i:p.i,end:0,moved:false,n:cur})}
-  hide();panel();rd.on=rd.live=true;rdView();
+  hide();panel();rd.on=rd.live=true;rd.jump=true;vo.on=null;rdView();
   if(!rd.lock)navigator.wakeLock?.request('screen').then(l=>{if(rd.live)rd.lock=l;else l.release()}).catch(()=>{});
   rdSay();
 }
@@ -2884,7 +2908,8 @@ function rdPiece(b,i,free){ // b abzatsning i-harfidan boshlanadigan gap
   return{f,from,z,text,at,list:same.filter(m=>m.i<z)};
 }
 async function rdAi(no,o){ // tayyor ovoz yo'q: Gemini bo'lagini kutadi, bo'lmasa qurilma ovoziga o'tadi
-  if(o?.c.wait){say('Ovoz tayyorlanyapti…');await Promise.race([o.c.wait.catch(()=>{}),new Promise(k=>setTimeout(k,45000))]);if(no!==rd.no)return;if(o.c.ready)return rdSay()}
+  const x=o&&voHas(o),w=[o?.c.wait,x?.c.wait].filter(Boolean); // katta va boshlang'ich bo'lakdan qaysi biri oldin kelsa
+  if(w.length){say('Ovoz tayyorlanyapti…');await Promise.race([Promise.any(w).catch(()=>{}),new Promise(k=>setTimeout(k,45000))]);if(no!==rd.no)return;if(o.c.ready||x?.c.ready)return rdSay()}
   if(voRest()){if(!vo.told){vo.told=true;say(vo.why+' Hozircha boshqa ovoz o‘qiydi.',keyBtn(),15000)}listVoices();return rdSay()} // chegara: qurilma yoki tayyor ovozga o'tiladi
   tts.off=true;tts.at=Date.now();listVoices();
   const key=vo.nokey&&!cloud.literary?'Bu ovoz uchun bepul Gemini kaliti kerak (Sozlamalar → Adabiy tarjima).':'';
@@ -2899,7 +2924,7 @@ function rdSay(){ // bitta gapni aytadi, tugagach keyingisiga o'tadi
     if(k.wait&&!k.seen){k.wait.then(()=>{k.seen=true;if(no===rd.no)rdSay()});return}
     if(webOk())return rdWeb(no,p)}
   if(L.web&&webWhy[web.off]&&!web.told&&(cfg[L.vk]||'ai')==='ai'){web.told=true;say(webWhy[web.off]+' Hozircha boshqa ovoz o‘qiydi.')}
-  if(useAi()){const o=voOf(rd.b,p.from.i);if(o){voGet(o.c);if(o.c.ready)return rdStudio(no,p,o)}if(!voRest()||o?.c.wait)return rdAi(no,o)}
+  if(useAi()){const o=voOf(rd.b,p.from.i);if(o){const x=voPick(o);if(x)return rdStudio(no,p,x)}if(!voRest()||o&&(o.c.wait||voHas(o)?.c.wait))return rdAi(no,o)}
   const {f,from,z,text,at,list}=p,v=voice();if(!v){rdStop();return say(voRest()?vo.why+(L.rtl?' '+L.noVoice:''):L.rtl?L.noVoice+L.help:L.noVoice)}
   const u=rd.u=new SpeechSynthesisUtterance(text);u.voice=v;u.lang=v.lang;u.rate=cfg.rate;
   const cps=L.cps,len=(a,b)=>L.bare(f.s.slice(a,b)).length,need=L.bare(text).length/cps*1000/cfg.rate,t0=performance.now();let marks=false,last=null;
@@ -2922,7 +2947,7 @@ async function rdNext(no,w,flow){
   for(let j=k;j<all.length;j++)if(wordsOf(all[j]).length){rd.b=all[j];rd.i=wordsOf(all[j])[0].i;rd.est=setTimeout(()=>{if(no===rd.no)rdSay()},flow?0:220);return}
   if(rd.end)return rdDone();
   while(cur+1<bk.spine.length){ // keyingi bob
-    await show(cur+1);if(no!==rd.no)return;const p=wordAt(0);if(p){Object.assign(rd,{b:p.b,i:p.i,n:cur});return void(rd.est=setTimeout(()=>{if(no===rd.no)rdSay()},700))}}
+    await show(cur+1);if(no!==rd.no)return;const p=wordAt(0);if(p){Object.assign(rd,{b:p.b,i:p.i,n:cur,jump:true});return void(rd.est=setTimeout(()=>{if(no===rd.no)rdSay()},700))}}
   rdStop();say('Kitob tugadi.');
 }
 addEventListener('pagehide',()=>{if(rd.on)quietVoice()});
