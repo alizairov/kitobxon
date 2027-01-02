@@ -32,7 +32,9 @@ s=s.replace('/*ORT*/','const ORT='+json.dumps(info,separators=(',',':'))+';')
 kn={'en':json.load(open('catalog/top.json'))['total'],'ar':len(json.load(open('catalog/ar.json'))['books'])}
 assert s.count('/*KATN*/')==1
 s=s.replace('/*KATN*/','const KAT_N='+json.dumps(kn,separators=(',',':'))+';')
-import hashlib,re
+import hashlib,re,glob
+# Michael o'qib qo'ygan boblar ro'yxati: qolgan boblarda 404 so'rov ketmaydi, shu qurilmadagi ovoz darrov taklif qilinadi
+json.dump(sorted(n for n in (os.path.basename(f)[:-5] for f in glob.glob('voice/michael/*.json')) if re.fullmatch('[0-9a-f]{16}',n)),open('voice/michael/index.json','w'),separators=(',',':'))
 # CSP: sahifadagi o'z skriptlari xeshi bilan ruxsat etiladi, kitobdan kelgan hech qanday skript ishlamaydi
 h=' '.join("'sha256-"+base64.b64encode(hashlib.sha256(m.encode()).digest()).decode()+"'" for m in re.findall(r'<script>(.*?)</script>',s,re.S))
 csp=("default-src 'none'; script-src 'self' 'wasm-unsafe-eval' "+h+"; worker-src 'self' blob:; style-src 'unsafe-inline'; "
