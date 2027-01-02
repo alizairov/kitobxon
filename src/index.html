@@ -598,13 +598,19 @@ let ticket=null,polling=0,loginWake=()=>{}; // havola oldindan olinadi: tugma od
 const saveTicket=()=>{try{if(ticket)localStorage.kitobxonLogin=JSON.stringify(ticket);else delete localStorage.kitobxonLogin}catch{}};
 const helpLine=(e,url)=>{const a=el('a','','Telegram botga yozing');a.href=url;a.target='_blank';a.rel='noopener';e.replaceChildren('Muammo, taklif yoki kitob bo‘yicha shikoyat: ',a);e.hidden=false};
 function helpBar(){const e=$('#help'),n=cloud.user?.bot;if(cloud.token&&/^\w+$/.test(n||''))helpLine(e,'https://t.me/'+n);else e.hidden=true} // bot nomi serverdan keladi
+// Botdagi "Saytga kirish" tugmasi (#kir=sir): boshqa brauzerda ochilsa ham kiradi. Sir manzil qatoridan darrov olib tashlanadi
+function kirIn(){const k=/^#kir=([0-9a-f]{64})$/.exec(location.hash)?.[1];if(!k)return false;
+  history.replaceState(history.state,'',location.pathname+location.search);if(!cloud.on||cloud.token)return false;
+  ticket={poll:k,used:1,at:Date.now()};saveTicket();return true}
+addEventListener('hashchange',()=>{if(kirIn())home()});
 function loginView(){
   const help=el('p','quiet');help.hidden=true;
   const d=el('div'),b=el('a','cta tg'),e=el('p','err'),h=el('p','how');e.setAttribute('role','alert');h.setAttribute('role','status');h.hidden=true;
   b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#2aabee"/><path d="M5.3 11.8l11.5-4.6c.6-.2 1 .1.8.9l-2 9.2c-.1.7-.5.8-1.1.5l-3-2.2-1.5 1.4c-.2.2-.3.3-.6.3l.2-3 5.6-5.1c.2-.2 0-.3-.4-.1l-6.9 4.4-3-.9c-.6-.2-.6-.6.4-.8z" fill="#fff"/></svg>';
   b.append('Telegram orqali kirish');b.target='_blank';b.rel='noopener';
   const run=++polling;let timer,busy=false,making=false,polls=0;
-  const show=()=>{b.href=ticket.link;helpLine(help,ticket.link.split('?')[0]);if(ticket.used){h.hidden=false;h.innerHTML='Telegram’da <b>START</b>, keyin <b>Ha, kiraman</b> tugmasini bosing.<br>Bot ko‘rsatadigan raqam: <b></b>';h.lastChild.textContent=ticket.code}};
+  const show=()=>{if(!ticket.link){h.hidden=false;h.textContent='Kirilmoqda…';return}b.href=ticket.link;helpLine(help,ticket.link.split('?')[0]);if(ticket.used){h.hidden=false;h.innerHTML='Telegram’da <b>START</b>, keyin <b>Ha, kiraman</b> tugmasini bosing.<br>Bot ko‘rsatadigan raqam: <b></b>';h.lastChild.textContent=ticket.code;
+    const m=/t\.me\/(\w+)\?start=(\w+)$/.exec(ticket.link);if(m){const a=el('a','','shu yerni bosing');a.href=`tg://resolve?domain=${m[1]}&start=${m[2]}`;h.append(el('br'),'Telegram ochilmadimi? ',a)}}};
   const fresh=async()=>{if(making)return;making=true;b.removeAttribute('href');try{const t=await call('POST','/auth/start');if(run!==polling)return;ticket={...t,at:Date.now()};e.textContent='';show()}catch(x){e.textContent=x.status?x.message:'Serverga ulanib bo‘lmadi. Internetni tekshirib, tugmani qayta bosing.'}finally{making=false}};
   const poll=async()=>{
     clearTimeout(timer);if(run!==polling||cloud.token||!ticket?.used||busy)return;busy=true;
@@ -2672,7 +2678,7 @@ try{const v=JSON.parse(sessionStorage[VIEW]||'null');if(v&&cloud.token){
     ev.forEach(e=>addEventListener(e,stop,{capture:true,passive:true}))}
 }}catch{}
 for(const t of ['pageshow','focus'])addEventListener(t,()=>loginWake());document.addEventListener('visibilitychange',()=>{if(!document.hidden)loginWake()}); // Telegram'dan qaytganda darrov tekshiradi
-(openId&&(!cloud.on||cloud.token)?read(openId):home()).then(async()=>{const key=location.hash==='#adabiy'; // havola orqali kalit oynasi ochiladi
+kirIn();(openId&&(!cloud.on||cloud.token)?read(openId):home()).then(async()=>{const key=location.hash==='#adabiy'; // havola orqali kalit oynasi ochiladi
   if(cloud.token){sync();if(key)await me().catch(()=>{})}
   if(key&&!ai.key&&(!cloud.on||(cloud.token&&cloud.checked&&!cloud.literary)))aiOpen()});
 }

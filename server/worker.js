@@ -117,36 +117,46 @@ async function start(req, env) {
 }
 async function check(req, env) {
   const h = await sha(String((await data(req, 1024)).poll || ''));
-  // poll almashtiriladi: kirish bir marta beriladi, qator esa muddati tugaguncha qoladi (botda "Ha" ikki marta bosilsa, "eskirgan" demaydi)
-  const r = await env.DB.prepare("UPDATE logins SET poll = 'x' || id WHERE poll = ? AND user IS NOT NULL AND expires > ? RETURNING user, name, username").bind(h, Date.now()).first();
-  if (r) return login({ id: r.user, name: r.name, preferred_username: r.username }, env);
-  if (!await env.DB.prepare('SELECT 1 FROM logins WHERE poll = ? AND expires > ?').bind(h, Date.now()).first()) throw new Bad(410, 'Kirish vaqti o‘tdi');
-  return { wait: 1 };
+  // Muddati tugaguncha qayta so'rasa ham beriladi: telefon Telegram'ga o'tganda sahifani muzlatadi va birinchi javob yo'lda yo'qolishi mumkin. Sir faqat shu brauzerda turadi
+  const r = await env.DB.prepare('SELECT user, name, username FROM logins WHERE poll = ? AND expires > ?').bind(h, Date.now()).first();
+  if (!r) throw new Bad(410, 'Kirish vaqti o‘tdi');
+  return r.user ? login({ id: r.user, name: r.name, preferred_username: r.username }, env) : { wait: 1 };
+}
+const nameOf = from => [from.first_name, from.last_name].filter(Boolean).join(' ');
+// Botdagi "Saytga kirish" tugmasi: shu odamning o'z suhbatiga boradigan, 15 daqiqalik tayyor kirish. Sayt qaysi brauzerda ochilsa, o'sha yerda kiradi
+async function enter(env, from) {
+  if (many('enter:' + from.id, 20, 600e3)) return {};
+  const key = random();
+  await env.DB.prepare('INSERT INTO logins (id, poll, code, user, name, username, expires) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .bind(random().slice(0, 32), await sha(key), '', String(from.id), nameOf(from), from.username || '', Date.now() + 900e3).run();
+  return { reply_markup: { inline_keyboard: [[{ text: '📖 Saytga kirish', url: env.APP_URL + '#kir=' + key }]] } };
 }
 async function bot(req, env) {
   if (!botReady(env) || req.headers.get('x-telegram-bot-api-secret-token') !== await hookKey(env)) throw new Bad(403, 'Ruxsat yo‘q');
   const u = await data(req, MB), q = u.callback_query, msg = u.message, from = (q || msg)?.from;
   if (!from || (q ? q.message?.chat : msg.chat)?.type !== 'private') return { ok: 1 };
   const chat = from.id, id = /^(?:\/start |ok:)([0-9a-f]{32})$/.exec((q ? q.data : msg.text) || '')?.[1];
-  const edit = text => tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text });
+  const edit = (text, more) => tg(env, 'editMessageText', { chat_id: chat, message_id: q.message.message_id, text, ...more });
+  const OK = '✅ Tayyor. Saytga qayting yoki pastdagi tugmani bosing: kutubxonangiz ochiladi.\n\nTugma 15 daqiqa ishlaydi. Uni hech kimga yubormang.';
   if (!id) {
     if (q) await tg(env, 'answerCallbackQuery', { callback_query_id: q.id });
     else {
       const text = String(msg.text || '').trim(), owner = text && !text.startsWith('/') ? await ownerId(env) : ''; // oddiy xabar sayt egasiga boradi
       await tg(env, 'sendMessage', { chat_id: chat, text: owner && String(chat) !== owner ? await complain(env, from, text, owner)
-        : 'Kitob o‘qish uchun saytni oching va "Telegram orqali kirish" tugmasini bosing:\n' + env.APP_URL });
+        : 'Kitob o‘qish uchun saytni oching va "Telegram orqali kirish" tugmasini bosing:\n' + env.APP_URL, ...(/^\/start\b/.test(text) ? await enter(env, from) : {}) });
     }
     return { ok: 1 };
   }
   const row = await env.DB.prepare('SELECT code, user FROM logins WHERE id = ? AND expires > ?').bind(id, Date.now()).first();
-  const done = !!q && row?.user === String(chat); // shu odam allaqachon tasdiqlagan
+  const done = row?.user === String(chat); // shu odam allaqachon tasdiqlagan
   const no = !done && (!row || row.user) ? 'Bu havola eskirgan. Saytda tugmani qaytadan bosing.' : '';
   if (q) {
     if (!no && !done) await env.DB.prepare('UPDATE logins SET user = ?, name = ?, username = ? WHERE id = ? AND user IS NULL')
-      .bind(String(chat), [from.first_name, from.last_name].filter(Boolean).join(' '), from.username || '', id).run();
+      .bind(String(chat), nameOf(from), from.username || '', id).run();
     await tg(env, 'answerCallbackQuery', { callback_query_id: q.id });
-    await edit(no || '✅ Tayyor. Brauzerdagi saytga qayting, kutubxonangiz ochildi.');
-  } else await tg(env, 'sendMessage', no ? { chat_id: chat, text: no } : { chat_id: chat,
+    await edit(no || OK, no ? {} : await enter(env, from));
+  } else if (done) await tg(env, 'sendMessage', { chat_id: chat, text: OK, ...await enter(env, from) }); // START ikkinchi marta bosildi
+  else await tg(env, 'sendMessage', no ? { chat_id: chat, text: no } : { chat_id: chat,
     text: `Sarvaraq saytiga kirasizmi?\n\nSaytdagi raqam: ${row.code}\nRaqam mos kelmasa yoki siz kirmayotgan bo‘lsangiz, tugmani bosmang.\n\n⚠️ Agar bu havolani sizga boshqa odam yuborgan bo‘lsa, bosmang: u sizning hisobingizga kirib oladi.`,
     reply_markup: { inline_keyboard: [[{ text: 'Ha, kiraman', callback_data: 'ok:' + id }]] } });
   return { ok: 1 };
@@ -1041,7 +1051,7 @@ async function route(req, env, ctx) {
   if (p[0] !== 'account') ctx.waitUntil?.(touch(env, me.id).catch(() => {}));
   if (p[0] === 'me' && m === 'GET') return profile(me, env);
   if (p[0] === 'auth' && p[1] === 'logout' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE hash = ?').bind(me.hash).run(); return { ok: 1 } }
-  if (p[0] === 'auth' && p[1] === 'logout-all' && m === 'POST') { await env.DB.prepare('DELETE FROM sessions WHERE user = ?').bind(me.id).run(); return { ok: 1 } }
+  if (p[0] === 'auth' && p[1] === 'logout-all' && m === 'POST') { await env.DB.prepare('DELETE FROM logins WHERE user = ?').bind(me.id).run(); await env.DB.prepare('DELETE FROM sessions WHERE user = ?').bind(me.id).run(); return { ok: 1 } }
   if (p[0] === 'account' && !p[1] && m === 'DELETE') return account(env, me);
   if (p[0] === 'translate' && m === 'POST') return translate(req, env, me, ctx);
   if (p[0] === 'explain' && m === 'POST') return explain(req, env, me);

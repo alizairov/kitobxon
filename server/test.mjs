@@ -355,10 +355,20 @@ const tests = {
     if (!await ok() || !await ok()) return 'ikkinchi bosish';
     if (!(await w.call('POST', '/auth/check', { body: { poll: s.poll } })).json.token) return 'kirmadi';
     if (!await ok()) return 'kirgandan keyin bosish';
-    if ((await w.call('POST', '/auth/check', { body: { poll: s.poll } })).status !== 410) return 'ikki marta kirdi';
+    const again = (await w.call('POST', '/auth/check', { body: { poll: s.poll } })).json.token; // birinchi javob yo'qolgan telefon
+    if (!again || (await w.call('GET', '/me', { token: again })).status !== 200) return 'javob yo‘qolsa qayta bermadi';
     if ((await w.call('POST', '/auth/check', { body: { poll: 'x' + id } })).status !== 410) return 'belgi bilan kirdi';
     if ((await tap({ id: 6, first_name: 'v' })).find(x => x.method === 'editMessageText').text.startsWith('✅')) return 'begonaga ✅';
-    if (!(await send({ message: { text: '/start ' + id, from, chat } }))[0].text.includes('eskirgan')) return '/start ishlatilgan havola';
+    if (!(await send({ message: { text: '/start ' + id, from: { id: 6, first_name: 'v' }, chat: { id: 6, type: 'private' } } }))[0].text.includes('eskirgan')) return 'begona /start';
+    const key = m => /^https:\/\/sarvaraq\.uz\/#kir=([0-9a-f]{64})$/.exec(m?.reply_markup?.inline_keyboard[0][0].url)?.[1];
+    const who = async k => { const t = (await w.call('POST', '/auth/check', { body: { poll: k } })).json.token; return t && (await w.call('GET', '/me', { token: t })).json.user.name };
+    const re = (await send({ message: { text: '/start ' + id, from, chat } }))[0]; if (!re.text.startsWith('✅') || await who(key(re)) !== 'u') return 'START ikkinchi marta';
+    const ed = (await tap()).find(x => x.method === 'editMessageText'), k = key(ed); if (await who(k) !== 'u') return 'tasdiqdan keyingi tugma';
+    const bare = (await send({ message: { text: '/start', from: { id: 7, first_name: 'yangi' }, chat: { id: 7, type: 'private' } } }))[0]; if (await who(key(bare)) !== 'yangi') return 'oddiy /start tugmasi';
+    if ((await tap({ id: 6, first_name: 'v' })).find(x => x.method === 'editMessageText').reply_markup) return 'begonaga tugma';
+    const t = (await w.call('POST', '/auth/check', { body: { poll: k } })).json.token; await w.call('POST', '/auth/logout-all', { token: t });
+    if ((await w.call('POST', '/auth/check', { body: { poll: k } })).status !== 410) return 'hamma joydan chiqqach ham kirdi';
+    w.db.prepare('UPDATE logins SET expires = 1').run(); if ((await w.call('POST', '/auth/check', { body: { poll: key(bare) } })).status !== 410) return 'muddati o‘tgan';
   },
   /* ---------- 6. Gemini ovozi ---------- */
   /* ---------- Umumiy kalit ---------- */
