@@ -621,7 +621,7 @@ const tests = {
     w.log.length = 0; const s2 = (await w.call('GET', '/admin/stats', { token: a })).json; if (s2.at !== s.at || w.log.some(q => /FROM daily|FROM library/.test(q))) return 'kesh ishlamadi';
     w.db.prepare('INSERT INTO voice (hash, bytes, at) VALUES (?, ?, ?)').run('h1', 50, 1);
     const j = (await w.call('GET', '/admin/space', { token: a })).json; // band joy: kitoblar + ovoz
-    if (j.library.size !== 600 || j.library.n !== 3 || j.voice.size !== 50 || j.voice.n !== 1 || j.used !== 650 || j.max !== 1024 ** 3 || j.r2 || j.db.max !== 500 * 1024 * 1024) return 'band joy ' + JSON.stringify(j);
+    if (j.library.size !== 600 || j.library.n !== 3 || j.voice.size !== 50 || j.voice.n !== 1 || j.used !== 650 || j.by.reduce((a, r) => a + r.size, 0) !== 600 || j.by.reduce((a, r) => a + r.n, 0) !== 3 || j.max !== 1024 ** 3 || j.r2 || j.db.max !== 500 * 1024 * 1024) return 'band joy ' + JSON.stringify(j);
     w.log.length = 0; const j2 = (await w.call('GET', '/admin/space', { token: a })).json; if (j2.at !== j.at || w.log.some(q => /FROM voice/.test(q))) return 'band joy keshi';
   },
   async 'faollik yozuvi soatiga bir marta; ustun va jadval bo‘lmasa ham sayt ishlaydi'() {
