@@ -1,12 +1,57 @@
 # taqiq.txt bo‘yicha katalogdan chiqarilgan kitoblar (tools/katalog_ar.py yozadi): id, nom, muallif. Xato chiqqan bo‘lsa, taqiq.txt dagi qatorni aniqlashtiring.
+hindawi:13042758	من العقيدة إلى الثورة (٥): الإيمان والعمل - الإمامة	حسن حنفي
+hindawi:13950949	من النقل إلى الإبداع (المجلد الثاني التحول): (٣) التراكم: تنظير الموروث قبل تمثُّل الوافد - تنظير الموروث - الإبداع الخالص	حسن حنفي
+hindawi:13961474	النبي إبراهيم والتاريخ المجهول	سيد القمني
+hindawi:16172737	من النقل إلى الإبداع (المجلد الثاني التحول): (٢) التأليف: تمثل الوافد - تمثل الوافد قبل تنظير الموروث - تمثل الوافد بعد تنظير الموروث	حسن حنفي
+hindawi:16479464	من النقل إلى الإبداع (المجلد الأول النقل): (١) التدوين: التاريخ – القراءة – الانتحال	حسن حنفي
+hindawi:26319263	رب الثورة: أوزيريس وعقيدة الخلود في مصر القديمة	سيد القمني
+hindawi:28173195	من العقيدة إلى الثورة (٢): التوحيد	حسن حنفي
+hindawi:28302064	الدولة الإسلامية والخراب العاجل	سيد القمني
+hindawi:30284964	عرب هذا الزمان: وطن بلا صاحب	حسن حنفي
 hindawi:37164035	نشوء فكرة الله	سلامة موسى
+hindawi:41373792	الهوية	حسن حنفي
+hindawi:41635814	رب الزمان: الكتاب وملف القضية	سيد القمني
+hindawi:46286097	الوحي والواقع: تحليل المضمون	حسن حنفي
+hindawi:46862959	من العقيدة إلى الثورة (٤): النبوة –‎ المعاد	حسن حنفي
+hindawi:49164181	الأسطورة والتراث	سيد القمني
+hindawi:57193724	من النقل إلى الإبداع (المجلد الثاني التحول): (١)	حسن حنفي
+hindawi:57405807	ذكريات: ١٩٣٥–٢٠١٨م	حسن حنفي
+hindawi:59290385	عقيدة الألوهة	أحمد زكي أبو شادي
+hindawi:61585791	انتكاسة المسلمين إلى الوثنية: التشخيص قبل الإصلاح	سيد القمني
+hindawi:61824292	من العقيدة إلى الثورة (٣): العَدل	حسن حنفي
+hindawi:63060951	جمال الدين الأفغاني: المئوية الأولى ١٨٩٧–١٩٩٧	حسن حنفي
+hindawi:69795368	النبي موسى وآخر أيام تل العمارنة (الجزء الأول): موسوعة تاريخية جغرافية إثنية دينية	سيد القمني
+hindawi:70963819	من النقل إلى الإبداع (المجلد الأول النقل): (٣) الشرح: التفسير – التلخيص – الجوامع	حسن حنفي
+hindawi:72063951	صحوتنا لا بارك الله فيها	سيد القمني
+hindawi:73626284	قصة الخلق: منابع سفر التكوين	سيد القمني
+hindawi:73681742	تأويل الظاهريات: الحالة الراهنة للمنهج الظاهرياتي وتطبيقه في ظاهرة الدين	حسن حنفي
+hindawi:73920283	ابن تيمية	محمد يوسف موسى
+hindawi:74068624	دراسات فلسفية (الجزء الأول): في الفكر الإسلامي المعاصر	حسن حنفي
+hindawi:74603536	حروب دولة الرسول (الجزء الأول)	سيد القمني
+hindawi:80404260	من النقل إلى الإبداع (المجلد الأول النقل): (٢) النص: الترجمة – المصطلح – التعليق	حسن حنفي
+hindawi:80746828	الحزب الهاشمي وتأسيس الدولة الإسلامية	سيد القمني
+hindawi:80948138	النسخ في الوحي: محاولة فهم	سيد القمني
+hindawi:81694941	التراث والتجديد: موقفنا من التراث القديم	حسن حنفي
+hindawi:92597516	الإسرائيليات	سيد القمني
+hindawi:95020529	دراسات فلسفية (الجزء الثاني): في الفلسفة الغربية الحديثة والمعاصرة	حسن حنفي
+hindawi:96182637	الدولة المسلمة للخلف دُر	سيد القمني
+hindawi:96837903	من العقيدة إلى الثورة (١): المقدمات النظرية	حسن حنفي
 openiti:0001Quran.Mushaf.QuranAnalysis001-ara1	القران	القرآن
 openiti:0157AbuMikhnafAzdi.WaqcatTaff.Masaha003027-ara1	وقعة الطف	أبو مخنف الكوفي
 openiti:0203CaliRida.RisalaDhahabiyya.Masaha002300-ara1	الرسالة الذهبية	علي الرضى
+openiti:0215AkhfashAwsat.MacaniQuran.Shamela0022371-ara1	معانى القرآن للأخفش [معتزلى]	أبو الحسن المجاشعي بالولاء، البلخي ثم البصري، المعروف بالأخفش الأوسط
 openiti:0220CaliIbnJacfar.Masail.Masaha001007BK1-ara1	مسائل علي بن جعفر و مستدركاتها	علي بن جعفر(ع)
 openiti:0274AhmadBarqi.Rijal.Masaha003535-ara1	رجال البرقي- الطبقات‌	ابو جعفر أحمد بن محمد البرقي
+openiti:0280CuthmanIbnSacidDarimi.NaqdImam.JK001333-ara1	نقض الإمام أبي سعيد عثمان بن سعيد	عثمان بن سعيد الدارمي
+openiti:0280CuthmanIbnSacidDarimi.RaddCalaJahmiyya.JK001435-ara1	الرد على الجهمية	عثمان بن سعيد الدارمي
+openiti:0280CuthmanIbnSacidDarimi.TarikhIbnMacin.ShamAY0034154-ara2	تأريخ ابن معين	عثمان بن سعيد الدارمي
+openiti:0290IbnAhmadIbnHanbal.Sunna.JK006833-ara1	السنة	أبو عبد الرحمان عبد الله بن أحمد بن محمد بن حنبل الشيباني
+openiti:0297IbnAbiShaybaAbuJacfar.Carsh.JK000315-ara1	العرش وما روي فيه	محمد بن عثمان ابن أبي شيبة العبسي أبو جعفر
 openiti:0310Nawbakhti.FiraqShica.JK001232-ara1	فرق الشيعة	الحسن بن موسى النوبختي
+openiti:0311AbuBakrKhallal.Sunna.JK000839-ara1	السنة	الخلال
+openiti:0311IbnKhuzaymaNaysaburi.Tawhid.JK009159-ara1	كتاب التوحيد	ابن خزيمة
 openiti:0320IbnMascudCayyashi.Tafsir.Masaha004648Vols-ara1	تفسير العيّاشي - الجزء1	محمد بن مسعود العياشى
+openiti:0329Barbahari.SharhSunna.JK000752-ara1	كتاب شرح السنة	الحسن بن علي بن خلف البربهاري أبو محمد
 openiti:0329IbnCumarKashshi.Rijal.Masaha005108Vols-ara1	رجال الكشي مع تعليقات الميرداماد - الجزء1	أبو عمرو محمد بن عمر بن عبد العزيز الكشي
 openiti:0329IbnYacqubKulayni.UsulMinKafi.Masaha000001Vols-ara1	الأصول من الكافي - الجزء1	الكليني
 openiti:0333IbnCuqdahKufi.FadailAmirMuminin.Masaha002871-ara1	فضائل أمير المؤمنين(ع)	ابن عقدة الكوفي
@@ -16,8 +61,19 @@ openiti:0336IbnHumamIskafi.MuntakhabAnwar.Masaha003292-ara1	منتخب الأن�
 openiti:0341MansurBiAllah.TathbitImama.LMN20201001-ara1	تثبيت الامامة	المنصور بالله
 openiti:0350IbnJahham.Tawil.Masaha000221-ara1	تأويل ما نزل من القرآن الكريم في النبي وآله (ص)	الماهيار البزّاز
 openiti:0352IbnIbrahimKufi.Tafsir.Tafsir05045-ara1	تفسير فرات الكوفي	فرات الكوفي
+openiti:0369AbuShaykhIsbahani.Tafkir.ShamAY0033877-ara1	تكفير المعين والفرق بين قيام الحجة وفهم الحجة	أبو الشيخ الحافظ الاصبهاني
+openiti:0369IbnShaqilaHanbali.Munazara.ShamAY0035745-ara1	مناظرة ابن شاقلا الحنبلي	ابن شاقلا الحنبلي
+openiti:0371AhmadJurjani.IctiqadAimmatHadith.JK000356-ara1	اعتقاد أئمة الحديث	الإسماعيلي
+openiti:0378IbnSalihQahtani.QasidaNuniyya.JK001201-ara1	نونية القحطاني	عبد الله بن محمد الأندلسي أبو محمد
 openiti:0381IbnBabawayhSaduq.Musadaqa.Masaha004673-ara1	مصادقة الإخوان	ابن بابويه، الشيخ الصدوق
 openiti:0381IbnBabawayhSaduq.SilsilatMutunFiqhiyya.Masaha000626-ara1	سلسلة المتون الفقهية	ابن بابويه، الشيخ الصدوق
+openiti:0387IbnBattaCukbari.IbanaCanSharica.JK001487-ara1	الإبانة عن شريعة الفرقة الناجية	ابن بطة العكبري
+openiti:0387IbnBattaCukbari.IbanaKubra.Shamela0008206-ara1	الإبانة الكبرى لابن بطة	ابن بطة العكبري
+openiti:0387IbnBattaCukbari.IbtalHiyal.JK000181-ara1	إبطال الحيل	ابن بطة العكبري
+openiti:0387IbnBattaCukbari.SabcunaFiJihad.JK010195-ara1	سبعون حديثا في الجهاد	ابن بطة العكبري
+openiti:0388AbuSulaymanKhattabi.GhunyaCanKalam.ShamAY0033606-ara1	الغنية عن الكلام وأهله	الخطابي
+openiti:0395IbnMandaMuhammad.RaddCalaJahmiyya.JK000248-ara1	الرد على الجهمية لابن منده	ابن منده
+openiti:0395IbnMandaMuhammad.Tawhid.Shamela0008210-ara1	التوحيد ومعرفة أسماء الله عز وجل وصفاته على الاتفاق والتفرد لابن منده	أبو عبد الله محمد بن إسحاق بن محمد بن يحيى بن منده العبدي
 openiti:0406SharifRadi.Diwan.JK007608-ara1	ديوان الشريف الرضي	الشريف الرضي
 openiti:0413ShaykhMufid.Cawis.Masaha000981-ara1	العويص ـ جوابات المسائل النيسابورية	الشيخ المفيد
 openiti:0413ShaykhMufid.JawabatAhlMawsil.Masaha000980-ara1	الرد على أصحاب العدد ـ جوابات أهل الموصل	الشيخ المفيد
@@ -28,9 +84,12 @@ openiti:0415QadiCabdJabbar.SharhSahibIbnCabbad.JMIHE02-ara1	شرح عبد الج
 openiti:0415QadiCabdJabbar.TanzihQuran.ShamAY0034106-ara1	تنزيه القرآن عن المطاعن	القاضي عبد الجبار
 openiti:0415QadiCabdJabbar.TathbitDalailNubuwwa.Shamela0009789-ara1	تثبيت دلائل النبو	القاضي عبد الجبار
 openiti:0420AbuQasimBusti.Maratib.Masaha002490-ara1	كتاب المراتب في فضائل أمير المؤمنين و سيد الوصيين(ع)	أبو القاسم إسماعيل بن أحمد البستي
+openiti:0428AbuCaliHashimi.Caqida.ShamAY0035744-ara1	عقيدة الإمام أبي علي الهاشمي الحنبلي	محمد بن أحمد بن أبي موسى الشريف، أبو علي الهاشمي البغدادي
 openiti:0436SharifMurtada.Diwan.ShamAY0037891-ara1	ديوان الشريف المرتضى	الشريف المرتضى
 openiti:0436SharifMurtada.MuqnicFiGhayba.Masaha000428-ara1	المقنع في الغيبة والزيادة المكملة له	الشريف المرتضى
 openiti:0436SharifMurtada.TanzihAnbiya.Masaha004743-ara1	تنزيه الأنبياء عليهم السلام	الشريف المرتضى
+openiti:0438IbnYusufJuwayni.RisalaFiIthbat.JK001045-ara1	رسالة في إثبات الاستواء والفوقية ومسألة الحرف والصوت في القرآن المجيد	أبو محمد عبد الله بن يوسف الجويني
+openiti:0444IbnSacidSijzi.RisalaFiRadd.Shamela0011213-ara1	رسالة السجزي إلى أهل زبيد في الرد على من أنكر الحرف والصوت	عبيد الله بن سعيد بن حاتم السجزي الوائلي البكري، أبو نصر
 openiti:0447AbuSalahHalabi.Kafi.Masaha000582-ara1	الكافي في الفقه	الشيخ أيي الصلاح الحلبي
 openiti:0448SallarIbnCabdCaziz.MarasimCalawiyya.Masaha000984-ara1	المراسم العلوية و الأحكام النبوية	الفقيه سلار
 openiti:0449AbuFathKarajiki.RisalaCalawiyya.Masaha002027-ara1	الرسالة العلوية في فضل أمير المؤمنين(ع) على سائر البرية	أبو الفتح الكراجكي
@@ -64,23 +123,46 @@ openiti:0456IbnHazm.TafsirAlfazFiUsul.JK009347-ara1	تفسير ألفاظ تجر
 openiti:0456IbnHazm.Talkhis.JK009349-ara1	التلخيص لوجوه التخليص	ابن حزم
 openiti:0456IbnHazm.TaqribLiHaddMantiq.JK009305-ara1	التقريب لحد المنطق	ابن حزم
 openiti:0456IbnHazm.TawqHamama.Shamela0010518-ara1	طوق الحمامة في الألفة والألاف	ابن حزم
+openiti:0458AbuYaclaIbnFarra.IbtalTawilat.Shamela0022921-ara1	إبطال التأويلات لأخبار الصفات	ابن الفراء
 openiti:0460ShaykhTusi.RasailCashar.Masaha001023-ara1	الرسائل العشر (للشيخ الطوسي)	الشيخ الطوسي
 openiti:0460ShaykhTusi.Tibyan.Tafsir04039-ara1	التبيان الجامع لعلوم القرآن	الشيخ الطوسي
+openiti:0481AnsariHarawi.DhammKalam.JK001006-ara1	ذم الكلام وأهله	أبو اسماعيل الهروي
 openiti:0481IbnBarrajTarabulusi.JawahirFiqh.Masaha001052-ara1	جواهر الفقه - العقائد الجعفرية	القاضي ابن البراج
 openiti:0481IbnBarrajTarabulusi.Muhadhdhib.Masaha000722Vols-ara1	المهذب - الجزء1	القاضي ابن البراج
+openiti:0489IbnHasanBaqillaniBaghdadi.IctiqadQadiri.Shamela0026421-ara1	الاعتقاد القادري	أبو طاهر أحمد بن الحسن بن أحمد بن الحسن بن خداداد الكرجي، الباقلاني، البغدادي
 openiti:0500CabdWahidTamimiAmidi.GhurarHikam.Masaha004580-ara1	غرر الحكم ودرر الكلم	عبد الواحد التميمي الآمدي
+openiti:0507IbnQaysarani.HujjaCalaTarikMahajja.ShamAY0033885-ara1	الحجة على تارك المحجة - ت السدحان	أبو الفضل محمد بن طاهر بن علي بن أحمد المقدسي الشيباني، المعروف بابن القيسراني
+openiti:0507IbnQaysarani.MasalatCuluwwWaNuzul.JK000853-ara1	العلو والنزول	محمد بن طاهر المقدسي أبو الفضل
 openiti:0508FattalNaysaburi.TasmiyatManQutila.Masaha001956-ara1	تسمية من قتل مع الحسين(ع)	فتال النيشابوري
+openiti:0510AbuKhattabKalwadhani.ManzumaDaliya.ShamAY0035409-ara1	المنظومة الدالية في السنة	أبو الخطاب الكلوذاني
+openiti:0524IbnTumart.Caqida.ALCorpus00028-ara1	العقيدة	ابن تومرت
+openiti:0526IbnAbiYacla.Ictiqad.Shamela0022852-ara1	الاعتقاد	ابن أبي يعلى
 openiti:0538JarAllahZamakhshari.Kashshaf.JK001496-ara1	الكشاف	جار الله الزمخشري
 openiti:0548IbnHasanTabarsi.NathrLaali.Masaha004584-ara1	نثر اللآلئ - أحاديث الإمام علي(ع)	الشيخ ابو علي الفضل بن الحسن الطبرسي
 openiti:0548IbnHasanTabarsi.TafsirMajmacBayan.Tafsir04003-ara1	مجمع البيان في تفسير القرآن	الطبرسي
+openiti:0569IbnAhmadCattarHamadhani.Futya.JK001050-ara1	فتيا وجوابها في ذكر الاعتقاد	أبو العلاء الحسن بن أحمد العطار الهمذاني
 openiti:0573IbnHibatAllahQutbDinRawandi.SalwatHazin.Masaha001028-ara1	سلوة الحزين	القطب الراوندي
+openiti:0600CabdGhaniMaqdisi.Caqida.Shamela0011279-ara1	عقيدة الحافظ تقي الدين عبد الغني بن عبد الواحد المقدسي	عبد الغني المقدسي
+openiti:0600CabdGhaniMaqdisi.IqtisadFiIctiqad.Shamela0007546-ara1	الاقتصاد في الاعتقاد	عبد الغني المقدسي
+openiti:0600CabdGhaniMaqdisi.TawhidLiLlah.JK001277-ara1	كتاب التوحيد لله عز وجل	عبد الغني المقدسي
+openiti:0620IbnQudamaMaqdisi.DhammTawil.JK000335-ara1	ذم التأويل	ابن قدامة المقدسي
+openiti:0620IbnQudamaMaqdisi.HikayatMunazara.JK000328-ara1	حكاية المناظرة في القرآن مع بعض أهل البدعة	ابن قدامة المقدسي
+openiti:0620IbnQudamaMaqdisi.IthbatSifatCuluww.JK000337-ara1	إثبات صفة العلو	ابن قدامة المقدسي
+openiti:0620IbnQudamaMaqdisi.LumcatIctiqad.JK000352-ara1	لمعة الاعتقاد	ابن قدامة المقدسي
+openiti:0620IbnQudamaMaqdisi.RisalaFiQuran.Shamela0011218-ara1	رسالة في القرآن وكلام الله	ابن قدامة المقدسي
+openiti:0620IbnQudamaMaqdisi.TahrimNazar.JK000941-ara1	تحريم النظر في كتب الكلام	ابن قدامة المقدسي
+openiti:0638IbnCarabi.Diwan.JK007629-ara1	ديوان محيي الدين بن عربي	ابن عربي الشيخ الأكبر
+openiti:0638IbnCarabi.FutuhatMakkiyya.JK009237-ara1	الفتوحات المكية	ابن عربي الشيخ الأكبر
 openiti:0656IbnAbiHadid.FalakDair.Shamela0010550-ara1	الفلك الدائر على المثل السائر (مطبوع بآخر الجزء الرابع من المثل السائر)	ابن أبي الحديد
 openiti:0664IbnTawus.TarafMinAnbaWaManaqib.Masaha002301-ara1	طرف من الأنباء و المناقب	السيد علي بن موسى بن طاووس
 openiti:0664IbnTawus.Tashrif.Masaha001922-ara1	التشريف بالمنن في التعريف بالفتن	السيد علي بن موسى بن طاووس
 openiti:0672NasirDinTusi.JawahirFaraid.Masaha001043-ara1	جواهر الفرائض	نصير الدين الطوسي
 openiti:0672NasirDinTusi.TafsirIsharat.Shamela0006534BK2-ara1	الاشارات والتنبيهات	نصير الدين الطوسي
 openiti:0672NasirDinTusi.TajridMantiq.JK010709-ara1	تجريد المنطق	نصير الدين الطوسي
+openiti:0676Nawawi.IctiqadSalafFiHuruf.Shamela0011137-ara1	جزء فيه ذكر اعتقاد السلف في الحروف والأصوات	النووي
 openiti:0705IbnYusufHilli.CudadQawiyya.Masaha001072-ara1	العدد القوية لدفع المخاوف اليومية	رضي الدين الحلي
+openiti:0711IbnIbrahimCimadDinWasiti.NasihaFiSifatRabb.JK000325-ara1	النصيحة في صفات الرب جل وعلا	الواسطي، ابن شيخ الحزامية، ابن شيخ الحزامين
+openiti:0724IbnCattar.IctiqadKhalis.Sham19Y0014088-ara1	الاعتقاد الخالص من الشك والانتقاد	ابن العطار
 openiti:0726CallamaHilli.IdahIshtibah.Masaha003516-ara1	إيضاح الاشتباه‌	العلامة الحلي
 openiti:0726CallamaHilli.IrshadAdhhan.Masaha000749Vols-ara1	إرشاد الأذهان إلى أحكام الإيمان - الجزء1	العلامة الحلي
 openiti:0726CallamaHilli.NihayatWusul.Masaha004768Vols-ara1	نهاية الوصول إلى علم الأصول - الجزء1	العلامة الحلي
@@ -197,6 +279,17 @@ openiti:0728IbnTaymiyya.WasiyyaKubra.ShamAY0034401-ara1	الوصية الكبر�
 openiti:0728IbnTaymiyya.WasiyyaSughra.ShamAY0034367-ara1	الوصية الجامعة لخير الدنيا والآخرة	ابن تيمية
 openiti:0728IbnTaymiyya.ZiyaratQubur.JK000355-ara1	زيارة القبور	ابن تيمية
 openiti:0728IbnTaymiyya.ZuhdWaWarac.JK000077-ara1	الزهد والورع والعبادة	ابن تيمية
+openiti:0744IbnCabdHadi.CuqudDurriyya.JK000363-ara1	العقود الدرية من مناقب شيخ الإسلام أحمد بن تيمية	ابن عبد الهادي
+openiti:0744IbnCabdHadi.Ikhtiyarat.Sham19Y0147673-ara1	اختيارات شيخ الإسلام ابن تيمية (طبع في مجلد يجمع 3 كتب من اختيارات شيخ الإسلام - سلسلة آثار شيخ الإسلام ابن تيمية وما لحقها من أعمال «11»)	ابن عبد الهادي
+openiti:0745MuayyadYahyaIbnHamzaCalawi.AtwaqHamama.Shamela0012791-ara1	أطواق الحمامة في حمل الصحابة على السلامة	يحيى بن حمز العلوي، المؤيد بالله
+openiti:0745MuayyadYahyaIbnHamzaCalawi.TirazLiAsrar.Shamela0023788-ara1	الطراز لأسرار البلاغة وعلوم حقائق الإعجاز	يحيى بن حمز العلوي، المؤيد بالله
+openiti:0748Dhahabi.Carsh.Shamela0007350-ara1	العرش	الذهبي
+openiti:0748Dhahabi.Culuww.Shamela0006463-ara1	العلو	الذهبي
+openiti:0748Dhahabi.MukhtasarCuluww.Shamela0007318-ara1	مختصر العلو للعلي الغفار	الذهبي
+openiti:0748Dhahabi.MuntaqaMinMinhajIctidal.JK001173-ara1	المنتقى من منهاج الاعتدال في نقض كلام أهل الرفض والاعتزال	الذهبي
+openiti:0748Dhahabi.Nubdha.LMN20201019-ara1	نبذة من سيرة شيخ الاسلام تقي الدين ابن تيمية	الذهبي
+openiti:0748Dhahabi.TarjamatIbnTaymiyya.ShamAY0034384-ara1	ترجمة ابن تيمية (من ذيل تأريخ الاسلام)	الذهبي
+openiti:0749IbnCaliSirajDinBazzar.AclamCaliyya.JK000369-ara1	الأعلام العلية في مناقب ابن تيمية	البزار
 openiti:0751IbnQayyimJawziyya.AclamMuwaqqicin.JK000094-ara1	إعلام الموقعين عن رب العالمين	ابن القيم الجوزية
 openiti:0751IbnQayyimJawziyya.AhkamAhlDhimma.JK000103-ara1	أحكام أهل الذمة	ابن القيم الجوزية
 openiti:0751IbnQayyimJawziyya.AmthalFiQuran.JK000869-ara1	الأمثال في القرآن الكريم	ابن القيم الجوزية
@@ -242,8 +335,16 @@ openiti:0751IbnQayyimJawziyya.TuruqHukmiyya.JK000104-ara1	الطرق الحكم�
 openiti:0751IbnQayyimJawziyya.WabilSayyib.JK000069-ara1	الوابل الصيب من الكلم الطيب	ابن القيم الجوزية
 openiti:0751IbnQayyimJawziyya.ZadMacad.JK000105-ara1	زاد المعاد	ابن القيم الجوزية
 openiti:0767BurhanDinIbnQayyim.IkhtiyaratIbnTaymiyya.Sham19Y0147674-ara1	اختيارات شيخ الإسلام ابن تيمية (طبع في مجلد يجمع 3 كتب من اختيارات شيخ الإسلام - سلسلة آثار شيخ الإسلام ابن تيمية وما لحقها من أعمال «11»)	البرهان ابن قيم الجوزية
+openiti:0774IbnKathir.TalkhisIstighatha.JK000383BK1-ara1	تلخيص كتاب الاستغاثة	ابن كثير
 openiti:0774IbnMuhammadShamsDinIbnMawsili.MukhtasarSawaciqMursala.Shamela0008363-ara1	مختصر الصواعق المرسلة على الجهمية والمعطلة	محمد بن أبي بكر بن أيوب بن سعد شمس الدين ابن قيم الجوزية
+openiti:0776JamalDinSurramarri.NahjRashad.Sham19Y0013637-ara1	نهج الرشاد في نظم الاعتقاد	جمال الدين السرمري
+openiti:0778BadrDinBacli.ManhajQawim.Shamela0009859-ara1	المنهج القويم في اختصار «اقتضاء الصراط المستقيم لشيخ الإسلام ابن تيمية»	محمد بن علي بن أحمد بن عمر بن يعلى، أبو عبد الله، بدر الدين البعلي
+openiti:0778BadrDinBacli.MatnTashil.ShamAY0037375-ara1	متن التسهيل عبدالله بن صالح الفوزان	محمد بن علي أسباسلار البعلي
+openiti:0778BadrDinBacli.MukhtasarFatawaMisriyya.JK000235-ara1	مختصر الفتاوى المصرية لابن تيمية	بدر الدين أبو عبد الله محمد بن علي الحنبلي البعلي
+openiti:0778BadrDinBacli.MukhtasarSarim.ShamAY0038465-ara1	مختصر الصارم المسلول لابن تيمية	محمد بن علي بن أحمد بن عمر بن يعلى، أبو عبد الله، بدر الدين البعلي
+openiti:0778BadrDinBacli.ShifaCalil.ShamAY0038464-ara1	شفاء العليل في اختصار إبطال التحليل	محمد بن علي بن أحمد بن عمر بن يعلى، أبو عبد الله، بدر الدين البعلي
 openiti:0786ShahidAwwal.Nafaliyya.Masaha001077-ara1	النفلية	الشهيد الأول
+openiti:0789IbnMuhibbSamit.SifatRabbCalamin.Sham19Y0132403-ara1	صفات رب العالمين لابن المحب الصامت - ج 2	شمس الدين ابن المحب الصامت (712 ه - 789 ه)
 openiti:0792SadrDinIbnAbiCizzAdhraci.Ittibac.JK001042-ara1	الاتباع	صدر الدين ابن أبي العز الحنفي
 openiti:0792SadrDinIbnAbiCizzAdhraci.SharhCaqidaTahawiyya.JK000146-ara1	شرح العقيدة الطحاوية	ابن أبي العز الحنفي
 openiti:0792SadrDinIbnAbiCizzAdhraci.Tafsir.Shamela0001426-ara1	تفسير ابن أبي العز	صدر الدين محمد بن علاء الدين علي بن محمد ابن أبي العز الحنفي، الأذرعي الصالحي الدمشقي
@@ -251,7 +352,11 @@ openiti:0792SadrDinIbnAbiCizzAdhraci.Tanbih.Sham19Y0018259-ara1	التنبيه �
 openiti:0800IbnAbiHasanDaylami.GhurarAkhbar.Masaha002310-ara1	غرر الأخبار و درر الآثار في مناقب أبي الأئمة الأطهار(ع)	الشيخ حسن الديلمي
 openiti:0800IbnAbiHasanDaylami.IrshadQulub.Masaha000146Vols-ara1	إرشاد القلوب - الجزء2	الحسن الديلمي
 openiti:0803BahaDinNiliNajafi.SururAhlIman.Masaha002219-ara1	سرور أهل الإيمان في علامات ظهور صاحب الزمان (عج)	علي بن عبد الكريم النيلي
+openiti:0840IbnWazirYamani.CawasimWaQawasim.Shamela0029677-ara1	العواصم والقواصم في الذب عن سنة أبي القاسم	ابن الوزير
+openiti:0840IbnWazirYamani.ItharHaqq.JK000966-ara1	إيثار الحق على الخلق في رد الخلافات إلى المذهب الحق من أصول التوحيد	ابن الوزير
+openiti:0840IbnWazirYamani.RawdBasim.Shamela0036427-ara1	الروض الباسم في الذب عن سنة أبي القاسم - صلى الله عليه وسلم -	ابن الوزير
 openiti:0840QattanHilli.MacalimDin.Masaha001127Vols-ara1	معالم الدين في فقه آل ياسين - الجزء1	شمس الدين محمد القطان الحلي
+openiti:0842IbnNasirDinDimashqi.RaddWafir.JK000366-ara1	الرد الوافر على من زعم بأن من سمى ابن تيمية شيخ الاسلام كافر	ابن ناصر الدين
 openiti:0855IbnTayyFaqacani.Masail.Masaha001126-ara1	مسائل ابن طي - المسائل الفقهية	علي بن علي بن محمد الفقعاني
 openiti:0855IbnTayyFaqacani.Sultan.Masaha002040-ara1	السلطان المفرج عن أهل الإيمان فيمن رأى صاحب الزمان(عج)	علي بن علي بن محمد الفقعاني
 openiti:0900MuflihSaymari.KashfIltibas.Masaha001120-ara1	كشف الالتباس عن موجز أبي العباس	المفلح بن حسن الصيمري
@@ -266,7 +371,31 @@ openiti:0965ShahidThani.HashiyatMukhtasarNafic.Masaha001157-ara1	حاشية ال
 openiti:0965ShahidThani.Istiqsa.Masaha001130Vols-ara1	استقصاء الاعتبار في شرح الاستبصار - الجزء1	الشيخ البهائي
 openiti:0965ShahidThani.KashfRiba.Masaha004651-ara1	كشف الريبة	الشهيد الثاني
 openiti:0965ShahidThani.MaqasidCaliyya.Masaha001147-ara1	المقاصد العلية في شرح الرسالة الألفية	الشهيد الثاني
+openiti:1071IbnFaqihFussaBacliDimashqi.CaynWaAthar.JK000923-ara1	العين والأثر في عقائد أهل الأثر	عبد الباقي المواهبي الحنبلي
+openiti:1100YahyaIbnHusaynZaydi.SawarimYaqin.ShamAY0035743-ara1	صوارم اليقين لقطع شكوك القاضي أحمد بن سعد الدين	يحيى المنصور بالله
+openiti:1100ZiyadahIbnYahyaRasi.BahthSarih.Shamela0007565-ara1	البحث الصريح في أيما هو الدين الصحيح	زيادة بن يحيى النصب الراسي (كان حيا: ق 11هـ)
+openiti:1163MuhammadHayatSindi.FathGhufur.JK010138-ara1	فتح الغفور في وضع الأيدي على الصدور	محمد حياة السندي
 openiti:1173IbnCaliMusawiTustari.TadhyilSulafatCasr.Shamela0009085-ara1	تذييل سلافة العصر	عبد الله بن علي نور الدين بن نعمة الله الموسوي الجزائري التستري
+openiti:1182IbnIsmacilSancani.IftiraqUmma.JK000357-ara1	افتراق الأمة	الصنعاني
+openiti:1182IbnIsmacilSancani.InsafFiHaqiqatAwliya.JK001032-ara1	الإنصاف في حقيقة الأولياء وما لهم من الكرامات والألطاف	الصنعاني
+openiti:1182IbnIsmacilSancani.IrshadNuqqad.JK000296-ara1	إرشاد النقاد إلى تيسير الاجتهاد	الصنعاني
+openiti:1182IbnIsmacilSancani.IsbalMatar.Shamela0002241-ara1	إسبال المطر على قصب السكر (نظم نخبة الفكر في مصطلح أهل الأثر)	محمد بن إسماعيل بن صلاح بن محمد الحسني، الكحلاني ثم الصنعاني، أبو إبراهيم، عز الدين، المعروف كأسلافه بالأمير
+openiti:1182IbnIsmacilSancani.IstifaAqwal.Shamela0029877-ara1	استيفاء الأقوال في تحريم الإسبال على الرجال	محمد بن إسماعيل بن صلاح بن محمد الحسني، الكحلاني ثم الصنعاني، أبو إبراهيم، عز الدين، المعروف كأسلافه بالأمير
+openiti:1182IbnIsmacilSancani.ManzumatBulughMaram.ShamAY0033186-ara1	منظومة بلوغ المرام من أدلة الأحكام	الصنعاني
+openiti:1182IbnIsmacilSancani.ManzumatNukhbatFikar.ShamAY0037304-ara1	منظومة نخبة الفكر	الصنعاني
+openiti:1182IbnIsmacilSancani.RafcAstar.JK000327-ara1	رفع الأستار لإبطال أدلة القائلين بفناء النار	محمد بن إسماعيل الأمير الصنعاني
+openiti:1182IbnIsmacilSancani.RafcIltibas.ShamAY0033200-ara1	رفع الالتباس عن تنازع الوصي والعباس	محمد بن إسماعيل بن صلاح بن محمد الحسني، الكحلاني ثم الصنعاني، أبو إبراهيم، عز الدين، المعروف كأسلافه بالأمير
+openiti:1182IbnIsmacilSancani.RisalaLatifa.Sham19Y0017848-ara1	رسالة لطيفة في شرح حديث أنت ومالك لأبيك - سلسلة لقاء العشر الأواخر بالمسجد الحرام (28)	الصنعاني
+openiti:1182IbnIsmacilSancani.SubulSalam.JK000123-ara1	سبل السلام شرح بلوغ المرام من أدلة الأحكام	الأمير الصنعاني
+openiti:1182IbnIsmacilSancani.Tahbir.Sham19Y0014309-ara1	التحبير لإيضاح معاني التيسير	الصنعاني
+openiti:1182IbnIsmacilSancani.Tanwir.Sham19Y0122096-ara1	التنوير شرح الجامع الصغير	الصنعاني
+openiti:1182IbnIsmacilSancani.TathirIctiqad.JK011796-ara1	تطهير الاعتقاد من أدران الإلحاد	الصنعاني
+openiti:1182IbnIsmacilSancani.TawdihAfkar.JK000995-ara1	توضيح الأفكار لمعاني تنقيح الأنظار	محمد بن إسماعيل الأمير الحسني الصنعاني
+openiti:1182IbnIsmacilSancani.ThamaratNazar.JK000988-ara1	ثمرات النظر في علم الأثر	محمد بن إسماعيل الأمير الحسني الصنعاني
+openiti:1182IbnIsmacilSancani.UsulFiqh.JK000169-ara1	أصول الفقه المسمى إجابة السائل شرح بغية الآمل	الصنعاني
+openiti:1188ShamsDinSaffarini.DurraMudiyya.JK001229-ara1	العقيدة السفارينية (الدرة المضية في عقد أهل الفرقة المرضية)	محمد بن أحمد بن سالم بن سليمان السفاريني
+openiti:1188ShamsDinSaffarini.LawaihAnwar.Sham19Y0016618-ara1	لوائح الأنوار السنية ولواقح الأفكار السنية «شرح قصيدة ابن أبي داود الحائية في عقيدة أهل الآثار السلفية»	محمد بن أحمد بن سالم السفاريني الحنبلي
+openiti:1188ShamsDinSaffarini.LawamicAnwar.Shamela0008353-ara1	لوامع الأنوار البهية وسواطع الأسرار الأثرية لشرح الدرة المضية في عقد الفرقة المرضية	شمس الدين، أبو العون محمد بن أحمد بن سالم السفاريني الحنبلي
 openiti:1206IbnCabdWahhab.AdabMashyIlaSalat.JK006883-ara1	آداب المشي إلى الصلاة	محمد بن عبد الوهاب
 openiti:1206IbnCabdWahhab.AhadithFiFitan.JK006898-ara1	أحاديث في الفتن والحوادث	محمد بن عبد الوهاب
 openiti:1206IbnCabdWahhab.AhkamTamanniMawt.JK006884-ara1	أحكام تمني الموت	محمد بن عبد الوهاب
@@ -302,17 +431,29 @@ openiti:1206IbnCabdWahhab.Tawhid.JK006870-ara1	كتاب التوحيد	محمد 
 openiti:1206IbnCabdWahhab.ThalathatUsul.JK006872-ara1	ثلاثة الأصول	محمد بن عبد الوهاب
 openiti:1206IbnCabdWahhab.UsulDin.Shamela0000350-ara1	أصول الدين الإسلامي مع قواعده الأربع	محمد بن عبد الوهاب بن سليمان التميمي النجدي
 openiti:1206IbnCabdWahhab.UsulIman.JK000799-ara1	أصول الإيمان	محمد بن عبد الوهاب
+openiti:1218IbnMuhammadIbnSacud.RisalaMuhimma.Shamela0011226-ara1	رسالة مهمة للإمام المجاهد العلامة عبد العزيز بن محمد بن سعود	الإمام عبد العزيز بن محمد بن سعود
+openiti:1218SalihFulani.IqazHimam.JK000041-ara1	إيقاظ الهمم	الفلاني
+openiti:1218SalihFulani.QatfThamar.Shamela0010730-ara1	قطف الثمر في رفع أسانيد المنصنفات في الفنون والأثر	صالح بن محمد بن نوح بن عبد الله العمري المعروف بالفلاني المالكي
+openiti:1225IbnGhannamMalikiNajdi.CiqdThamin.Shamela0008514-ara1	العقد الثمين في شرح أحاديث أصول الدين	حسين بن غنام (أو ابن أبي بكر بن غنام) النجدي الأحسائي المالكي
+openiti:1225IbnNasirNajdi.FawakihCidhab.JK010001-ara1	الفواكه العذاب في الرد على من لم يحكم السنة والكتاب	حمد بن ناصر الحنبلي
+openiti:1225IbnNasirNajdi.MajmucatRasail.Shamela0011380-ara1	مجموعة الرسائل والمسائل والفتاوى	حمد بن ناصر بن عثمان بن معمر النجدي التميمي الحنبلي
+openiti:1225IbnNasirNajdi.RasailFiqhiyya.Shamela0011276-ara1	عدة رسائل في مسائل فقهية (مطبوع ضمن مجموعة الرسائل والمسائل النجدية، الجزء الثاني)	حمد بن ناصر بن عثمان بن معمر النجدي التميمي الحنبلي
+openiti:1225IbnNasirNajdi.RasailWaFatawa.Shamela0011210-ara1	رسائل وفتاوى الشيخ حمد بن ناصر بن عثمان بن معمر (مطبوع ضمن مجموعة الرسائل والمسائل النجدية، الجزء الثاني)	حمد بن ناصر بن عثمان بن معمر النجدي التميمي الحنبلي
+openiti:1225IbnNasirNajdi.TuhfaMadaniyya.JK001254-ara1	التحفة المدنية في العقيدة السلفية	حمد آل معمر
 openiti:1233SulaymanSibtIbnCabdWahhab.AwthaqCuraIman.ShamAY0035451-ara1	أوثق عرى الإيمان	سليمان بن عبد الله آل الشيخ
 openiti:1233SulaymanSibtIbnCabdWahhab.Dalail.Shamela0012827-ara1	الدلائل في حكم موالاة أهل الإشراك	سليمان بن عبد الله بن محمد بن عبد الوهاب
 openiti:1233SulaymanSibtIbnCabdWahhab.TawdihCanTawhid.Shamela0007597-ara1	التوضيح عن توحيد الخلاق في جواب أهل العراق وتذكرة أولي الألباب في طريقة الشيخ محمد بن عبد الوهاب	سليمان بن عبد الله بن محمد بن عبد الوهاب
 openiti:1233SulaymanSibtIbnCabdWahhab.Taysir.JK000116-ara1	تيسير العزيز الحميد في شرح كتاب التوحيد	سليمان بن عبد الله
 openiti:1242IbnMuhammadIbnCabdWahhabNajdi.JawabAhlSunna.Shamela0011146-ara1	جواب أهل السنة النبوية في نقض كلام الشيعة والزيدية (مطبوع ضمن الرسائل والمسائل النجدية، الجزء الرابع، القسم الأول)	أبو سليمان عبد الله بن محمد بن عبد الوهاب بن سليمان التميمي النجدي
 openiti:1242IbnMuhammadIbnCabdWahhabNajdi.KalimatNafica.Shamela0008532-ara1	الكلمات النافعة في المكفرات الواقعة	أبو سليمان عبد الله بن محمد بن عبد الوهاب بن سليمان التميمي النجدي
+openiti:1244IbnHamadAlMucammar.MinhatQaribMujib.Shamela0010895-ara1	منحة القريب المجيب في الرد على عباد الصليب	عبد العزيز بن حمد بن ناصر بن عثمان آل معمر
+openiti:1246IbnCabdGhaniDihlawi.RisalatTawhid.JK000360-ara1	رسالة التوحيد	الدهلوي
 openiti:1255Shawkani.AdabTalab.JK006955-ara1	أدب الطلب ومنتهى الأدب	الشوكاني
 openiti:1255Shawkani.AdillaRadiyya.JK000199-ara1	الأدلة الرضية	الشوكاني
 openiti:1255Shawkani.BadrTalic.JK000998-ara1	البدر الطالع بمحاسن من بعد القرن السابع	العلامة محمد بن علي الشوكاني
 openiti:1255Shawkani.BahthMusaffir.Shamela0007566-ara1	البحث المسفر عن تحريم كل مسكر ومفتر	محمد بن علي بن محمد بن عبد الله الشوكاني اليمني
 openiti:1255Shawkani.DarariMudiyya.JK000175-ara1	الدراري المضية شرح الدرر البهية	الشوكاني
+openiti:1255Shawkani.DurarBahiyya.ShamAY0034280-ara1	الدرر البهية في المسائل الفقهية	الواحدي
 openiti:1255Shawkani.FathQadir.JK000465-ara1	فتح القدير الجامع بين فني الرواية والدراية من علم التفسير	الشوكاني
 openiti:1255Shawkani.FathRabbaniMinFatawa.Shamela0036543-ara1	الفتح الرباني من فتاوى الإمام الشوكاني	محمد بن علي بن محمد بن عبد الله الشوكاني اليمني
 openiti:1255Shawkani.FawaidMajmuca.JK001091-ara1	الفوائد المجموعة في الأحاديث الموضوعة	الشوكاني
@@ -328,7 +469,15 @@ openiti:1255Shawkani.SharhSudur.Shamela0005208-ara1	شرح الصدور بتحر
 openiti:1255Shawkani.TuhafFiMadhahibSalaf.JK000870-ara1	التحف في مذاهب السلف	الشوكاني
 openiti:1255Shawkani.TuhfatDhakirin.JK001012-ara1	تحفة الذاكرين بعدة الحصن الحصين من كلام سيد المرسلين	محمد بن علي بن محمد الشوكاني
 openiti:1255Shawkani.WilayatAllah.Shamela0006886-ara1	ولاية الله والطريق إليها	محمد بن علي بن محمد بن عبد الله الشوكاني اليمني
+openiti:1276IbnAhmadRibaciSancani.FathGhaffar.Shamela0006610-ara1	فتح الغفار الجامع لأحكام سنة نبينا المختار	الحسن بن أحمد بن يوسف بن محمد بن أحمد الرباعي الصنعاني
+openiti:1280MullaCimranFarisi.Qasida.JK009380-ara1	قصيدة أنا المقر بأنني وهابي	الملا عمران بن رضوان الشافعي اللنجي الفارسي
 openiti:1281IbnShawkani.FiSulukIslami.JK010250-ara1	في السلوك الإسلامي القويم	ابن الشوكاني ، أحمد بن محمد
+openiti:1282Ababutayn.DahdShubuhat.Shamela0011181-ara1	دحض شبهات على التوحيد من سوء الفهم لثلاثة أحاديث	عبد الله بن عبد الرحمن بن عبد العزيز بن عبد الرحمن بن عبد الله بن سلطان بن خميس الملقب بـ&quot;أبابطين&quot;
+openiti:1282Ababutayn.IntisarLiHizbAllah.Shamela0007554-ara1	الانتصار لحزب الله الموحدين والرد على المجادل عن المشركين	عبد الله بن عبد الرحمن بن عبد العزيز بن عبد الرحمن بن عبد الله بن سلطان بن خميس الملقب بـ&quot;أبابطين&quot;
+openiti:1282Ababutayn.Kufr.ShamAY0033875-ara1	الكفر الذي لا يعذر صاحبه بالجهل	عبد الله بن عبد الرحمن بن عبد العزيز بن عبد الرحمن بن عبد الله بن سلطان بن خميس الملقب ب"أبابطين"
+openiti:1282Ababutayn.RaddCalaBurda.Shamela0007620-ara1	الرد على البردة	عبد الله بن عبد الرحمن بن عبد العزيز بن عبد الرحمن بن عبد الله بن سلطان بن خميس الملقب بـ&quot;أبابطين&quot;
+openiti:1282Ababutayn.RasailWaFatawa.Shamela0011212-ara1	رسائل وفتاوى العلامة عبد الله بن عبد الرحمن أبي بطين (مطبوع ضمن مجموعة الرسائل والمسائل النجدية، الجزء الثاني)	عبد الله بن عبد الرحمن بن عبد العزيز بن عبد الرحمن بن عبد الله بن سلطان بن خميس الملقب بـ&quot;أبابطين&quot;
+openiti:1282Ababutayn.TasisTaqdis.Shamela0011079-ara1	تأسيس التقديس في كشف تلبيس داود بن جرجيس	عبد الله بن عبد الرحمن بن عبد العزيز بن عبد الرحمن بن عبد الله بن سلطان بن خميس الملقب بـ&quot;أبابطين&quot;
 openiti:1285IbnHasanAlShaykh.BayanKalimatTawhid.Shamela0011074-ara1	بيان كلمة التوحيد والرد على الكشميري عبد المحمود (مطبوع ضمن الرسائل والمسائل النجدية، الجزء الرابع، القسم الأول)	عبد الرحمن بن حسن بن محمد بن عبد الوهاب بن سليمان التميمي
 openiti:1285IbnHasanAlShaykh.BayanMahabba.Shamela0011073-ara1	بيان المحجة في الرد على اللجة (مطبوع ضمن الرسائل والمسائل النجدية، الجزء الرابع، القسم الأول)	عبد الرحمن بن حسن بن محمد بن عبد الوهاب بن سليمان التميمي
 openiti:1285IbnHasanAlShaykh.FathMajid.Shamela0002386-ara1	فتح المجيد شرح كتاب التوحيد	عبد الرحمن بن حسن بن محمد بن عبد الوهاب بن سليمان التميمي
@@ -342,25 +491,140 @@ openiti:1285IbnHasanAlShaykh.RasailWaFatawa.Shamela0011211-ara1	رسائل وف�
 openiti:1285IbnHasanAlShaykh.TawhidWaQurratCuyunMuwahhidin.Shamela0011334-ara1	كتاب التوحيد وقرة عيون الموحدين في تحقيق دعوة الأنبياء والمرسلين	عبد الرحمن بن حسن بن محمد بن عبد الوهاب بن سليمان التميمي
 openiti:1293CabdLatifAlShaykh.BarahinIslamiyya.Shamela0007567-ara1	البراهين الإسلامية في رد الشبهة الفارسية	عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب آل الشيخ
 openiti:1293CabdLatifAlShaykh.CuyunRasailwaAjwiba.Shamela0011379-ara1	مجموعة الرسائل والمسائل النجدية لبعض علماء نجد الأعلام (الجزء الثالث)	عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب آل الشيخ
+openiti:1293CabdLatifAlShaykh.Ijaza.Sham19Y0017847-ara1	إجازة الشيخ العلامة عبد اللطيف بن عبد الرحمن آل الشيخ ل «الشيخ أحمد بن عيسى النجدي، والشيخ راشد بن عيسى المالكي البحريني» - سلسلة لقاء العشر الأواخر بالمسجد الحرام (27)	عبد اللطيف آل الشيخ
 openiti:1293CabdLatifAlShaykh.Ithaf.Shamela0007520-ara1	الإتحاف فى الرد على الصحاف	عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب آل الشيخ
 openiti:1293CabdLatifAlShaykh.MinhajTasisWaTaqdis.Shamela0012094-ara1	منهاج التأسيس والتقديس في كشف شبهات داود بن جرجيس	عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب آل الشيخ
 openiti:1293CabdLatifAlShaykh.MisbahZalam.Shamela0030868-ara1	مصباح الظلام في الرد على من كذب الشيخ الإمام ونسبه إلى تكفير أهل الإيمان والإسلام	عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب آل الشيخ
 openiti:1293CabdLatifAlShaykh.TuhfatTalib.Shamela0011082-ara1	تحفة الطالب والجليس في كشف شبه داود بن جرجيس	عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب آل الشيخ
+openiti:1300CabdHadiIbnMuhammadCujayli.TahqiqTajrid.Shamela0012001-ara1	تحقيق التجريد في شرح كتاب التوحيد	عبد الهادي [هادي] بن محمد بن عبد الهادي [هادي] بن بكري بن محمد بن مهدي بن موسى بن جعثم بن عجيل (العجيلي)
+openiti:1307Qannawji.AbjadCulum.JK000676-ara1	أبجد العلوم	القنوجي
+openiti:1307Qannawji.BulghaIlaUsulLugha.Shamela0035073-ara1	البلغة إلى أصول اللغة	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1307Qannawji.FathBayan.Shamela0037458-ara1	فتح البيان في مقاصد القرآن	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1307Qannawji.HittaFiDhikr.Shamela0010717-ara1	الحطة في ذكر الصحاح الستة	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1307Qannawji.HusnUswa.JK000961-ara1	حسن الأسوة بما ثبت من الله ورسوله في النسوة	السيد محمد صديق حسن خان الفتوحي
+openiti:1307Qannawji.LuqtatCajlan.Shamela0010739-ara1	لقطة العجلان مما تمس إلى معرفته حاجة الإنسان	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1307Qannawji.NashwatSakran.Shamela0028173-ara1	نشوة السكران من صهباء تذكار الغزلان	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1307Qannawji.NaylMaram.Shamela0009759-ara1	نيل المرام من تفسير آيات الأحكام	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1307Qannawji.QatfThamar.JK000113-ara1	قطف الثمر في بيان عقيدة أهل الأثر	صديق حسن خان
+openiti:1307Qannawji.RawdaNadiyya.JK007064-ara1	الروضة الندية	صديق حسن خان
+openiti:1307Qannawji.Rihla.Sham19Y0017101-ara1	رحلة الصديق إلى البلد العتيق	صديق حسن خان
+openiti:1307Qannawji.TajMukallal.ShamAY0032275-ara1	التاج المكلل من جواهر مآثر الطراز الآخر والأول	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القِنَّوجي
+openiti:1307Qannawji.Yaqza.Shamela0006879-ara1	يقظة أولي الاعتبار مما ورد في ذكر النار وأصحاب النار	أبو الطيب محمد صديق خان بن حسن بن علي ابن لطف الله الحسيني البخاري القنوجي
+openiti:1317KhayrDinAlusi.AyatBayyinat.Shamela0006457-ara1	الآيات البينات في عدم سماع الأموات على مذهب الحنفية السادات	نعمان بن محمود بن عبد الله، أبو البركات خير الدين، الآلوسي
+openiti:1317KhayrDinAlusi.FajrSatic.ShamAY0035955-ara1	الفجر الساطع على الصحيح الجامع	الشبيهي
+openiti:1317KhayrDinAlusi.FathAllahHamid.Sham19Y0011326-ara1	فتح الله الحميد المجيد في شرح كتاب التوحيد	حامد بن محسن
+openiti:1317KhayrDinAlusi.Hiba.ShamAY0036128-ara1	الحباء في الإيصاء	نعمان بن محمود بن عبد الله، أبو البركات خير الدين، الألوسي
+openiti:1317KhayrDinAlusi.JalaCaynayn.Shamela0009943-ara1	جلاء العينين في محاكمة الأحمدين	نعمان بن محمود بن عبد الله، أبو البركات خير الدين، الآلوسي
+openiti:1319IshaqAlShaykh.UrjuzaMufida.ShamAY0035461-ara1	الأرجوزة المفيدة في مسائل التوحيد	إسحاق بن عبد الرحمن بن حسن آل الشيخ
+openiti:1323MuhammadCabduh.RisalatTawhid.JK001276-ara1	رسالة التوحيد	محمد عبده
+openiti:1326IbnMuhammadHindiSahsayani.SiyanatInsan.Shamela0012027-ara1	صيانة الإنسان عن وسوسة الشيخ دحلان	محمد بشير بن محمد بدر الدين السهسواني الهندي
+openiti:1327AhmadIbrahimCisa.RaddCalaShubuhat.Shamela0007625-ara1	الرد على شبهات المستعينين بغير الله	أحمد بن إبراهيم بن حمد بن محمد بن حمد بن عبد الله بن عيسى
+openiti:1327AhmadIbrahimCisa.TawdihMaqasid.JK000098-ara1	شرح قصيدة ابن القيم	أحمد بن إبراهيم
+openiti:1329MuhammadAshrafCazimabadi.CawnMacbud.JK000264-ara1	عون المعبود شرح سنن أبي داود	محمد شمس الحق العظيم آبادي
+openiti:1332IbnMuhammadJamalDinQasimi.IslahMasajid.Shamela0010541-ara1	إصلاح المساجد من البدع والعوائد	محمد جمال الدين بن محمد سعيد بن قاسم الحلاق القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.JarhWaTacdil.Shamela0036616-ara1	الجرح والتعديل	محمد جمال الدين بن محمد سعيد بن قاسم الحلاق القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.MahasinTawil.Tafsir02102-ara1	محاسن التأويل	محمد جمال الدين القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.Mash.JK010343-ara1	المسح على الجوربين	القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.MawcizatMuminin.JK001197-ara1	موعظة المؤمنين من إحياء علوم الدين	القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.QawacidTahdith.Shamela0009993-ara1	قواعد التحديث من فنون مصطلح الحديث	محمد جمال الدين بن محمد سعيد بن قاسم الحلاق القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.RisalaFiShay.Shamela0037486-ara1	رسالة في الشاي والقهوة والدخان	محمد جمال الدين بن محمد سعيد بن قاسم الحلاق القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.SirrIstighfar.Sham19Y0014014-ara1	سر الاستغفار عقب الصلوات	محمد جمال الدين بن محمد سعيد بن قاسم الحلاق القاسمي
+openiti:1332IbnMuhammadJamalDinQasimi.Tabaqat.ShamAY0034654-ara1	طبقات مشاهير الدمشقيين من أهل القرن الرابع عشر الهجري	محمد جمال الدين القاسمي (1283 - 1332ه)
+openiti:1332IbnMuhammadJamalDinQasimi.ThamaratTasaruc.Sham19Y0017748-ara1	ثمرة التسارع إلى الحب في الله تعالى وترك التقاطع	محمد جمال الدين بن محمد سعيد بن قاسم الحلاق القاسمي
+openiti:1332QutbAtfayyish.TaysirTafsir.Tafsir09050-ara1	تيسير التفسير	اطفيش
+openiti:1342MahmudShukriAlusi.AkhbarShica.ShamAY0035891-ara1	أخبار الشيعة وأحوال رواتها	الألوسي، محمود شكري
+openiti:1342MahmudShukriAlusi.FaslKhitab.Shamela0009637-ara1	فصل الخطاب في شرح مسائل الجاهلية (مطبوع مع رسالة قطف الثمر لصديق حسن خان)	أبو المعالي محمود شكري بن عبد الله بن محمد بن أبي الثناء الألوسي
+openiti:1342MahmudShukriAlusi.GharaibFiqhiyya.ShamAY0035689-ara1	غرائب فقهية عند الشيعة الإمامية	الألوسي، محمود شكري
+openiti:1342MahmudShukriAlusi.GhayatAmani.Shamela0012034-ara1	غاية الأماني في الرد على النبهاني	أبو المعالي محمود شكري بن عبد الله بن محمد بن أبي الثناء الألوسي
+openiti:1342MahmudShukriAlusi.MaDallaCalayhiQuran.JK001137-ara1	ما دل عليه القرآن مما يعضد الهيئة الجديدة القويمة بالبرهان	الآلوسي
+openiti:1342MahmudShukriAlusi.MukhtasarTuhfaIthnaCashariyya.Shamela0036091-ara1	مختصر التحفة الاثني عشرية	
+openiti:1342MahmudShukriAlusi.SabbCadhab.Shamela0009775-ara1	صب العذاب على من سب الأصحاب	أبو المعالي محمود شكري بن عبد الله بن محمد بن أبي الثناء الألوسي
+openiti:1342MahmudShukriAlusi.Suyuf.Shamela0096337-ara1	السيوف المشرقة ومختصر الصواقع المحرقة	نصير الدين محمد الشهير بخواجه نصر الله الهندي المكي
+openiti:1349IbnSahmanKhathcami.BayanMubdi.Shamela0007568-ara1	البيان المبدي لشناعة القول المجدي	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.DiyaShariq.Shamela0007664-ara1	الضياء الشارق في رد شبهات الماذق المارق	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.Futyayan.JK009136-ara1	فتييان تتعلقان بتكفير الجهمية	إبراهيم بن عبد اللطيف آل الشيخ و عبدالله بن عبد اللطيف آل الشيخ و سليمان بن سحمان الخثعمي
+openiti:1349IbnSahmanKhathcami.IqamatHujja.Shamela0007516-ara1	إقامة الحجة والدليل وإيضاح المحجة والسبيل	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.IrshadTalib.ShamAY0036572-ara1	إرشاد الطالب إلى أهم المطالب	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.KashfAwham.JK001025-ara1	كشف الأوهام والإلتباس عن تشبيه بعض الأغبياء من الناس	سليمان بن سحمان الفزعي الخثعمي
+openiti:1349IbnSahmanKhathcami.KashfGhayahib.Shamela0011353-ara1	كشف غياهب الظلام عن أوهام جلاء الأوهام وبراءة الشيخ محمد بن عبد الوهاب عن مفتريات هذا الملحد الكذاب	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.KashfShubhatayn.Shamela0011352-ara1	كشف الشبهتين	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.MinhajAhlHaqq.Shamela0012091-ara1	منهاج أهل الحق والاتباع في مخالفة أهل الجهل والابتداع	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.NazamIkhtiyarat.Shamela0003940-ara1	نظم اختيارات شيخ الإسلام ابن تيمية	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.SawaciqMursala.Shamela0007663-ara1	الصواعق المرسلة الشهابية على الشبه الداحضة الشامية	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349IbnSahmanKhathcami.TamayyuzSidq.JK006834-ara1	تميز الصدق من المين في محاورة الرجلين	سليمان بن سحمان الفزعي الخثعمي
+openiti:1349IbnSahmanKhathcami.TanbihDhawiAlbab.Shamela0011123-ara1	تنبيه ذوي الألباب السليمة عن والوقوع في الألفاظ المبتدعة الوخيمة	سليمان بن سحمان بن مصلح بن حمدان بن مصلح بن حمدان بن مسفر بن محمد بن مالك بن عامر الخثعمي , التبالي , العسيري , النجدي
+openiti:1349SacdCatiqNajdi.Ijazatan.ShamAY0033537-ara1	إجازتان للمحدث سعد بن حمد النجدي	سعد بن حمد بن عتيق النجدي (1349 ه)
+openiti:1350SalihLahidan.WujubCadl.Shamela0031475-ara1	وجوب العدل وتحريم الظلم على الناس كافة	صالح بن محمد اللحيدان
+openiti:1350SultanCaliShahGanabadhi.TafsirBayanSacada.Tafsir04042-ara1	تفسير بيان السعادة في مقامات العبادة	الجنابذي
+openiti:1353IbnCabdRahimMubarakfuri.TuhfatAhwadhi.JK000201-ara1	تحفة الأحوذي	المباركفوري
+openiti:1354RashidRida.Khilafa.ShamAY0009682-ara1	الخلافة	محمد رشيد بن علي رضا بن محمد شمس الدين بن محمد بهاء الدين بن منلا علي خليفة القلموني الحسيني
+openiti:1354RashidRida.WahyMuhammadi.ShamAY0001202-ara1	الوحي المحمدي	محمد رشيد بن علي رضا بن محمد شمس الدين بن محمد بهاء الدين بن منلا علي خليفة القلموني الحسيني
 openiti:1373MuhammadHusaynKashifGhita.TahrirMajalla.Masaha002999Vols-ara1	تحرير المجلة	محمد الحسين آل كاشف الغطا
+openiti:1376CabdRahmanSacdi.TaysirKarimRahman.Tafsir10098-ara1	تفسير تيسير الكريم الرحمن في تفسير كلام المنان	عبد الرحمن بن ناصر بن السعدي
 openiti:1386SayyidQutb.FiZilalQuran.Tafsir07053-ara1	في ظلال القرآن	سيد قطب
 openiti:1389AghaBuzurgTihrani.TASHAnwarSatica.JK000951-ara1	طبقات أعلام الشيعة/ الأنوار الساطعة في المائة السابعة	آقا بزرگ تهراني
 openiti:1389AghaBuzurgTihrani.TASHNawabighRuwat.JK001204-ara1	طبقات أعلام الشيعة نوابغ الرواة في راوية الكتاب	آقا بزرگ تهراني
 openiti:1389AghaBuzurgTihrani.TabaqatAclamShica.Masaha0003164Vols-ara1	طبقات أعلام الشيعة	آقا بزرگ تهراني
+openiti:1389MuhammadAlShaykh.FatawaWaRasail.Shamela0008476-ara1	فتاوى ورسائل سماحة الشيخ محمد بن إبراهيم بن عبد اللطيف آل الشيخ	محمد بن إبراهيم بن عبد اللطيف آل الشيخ
+openiti:1393MuhammadAminShanqiti.AdwaBayan.Tafsir07055-ara1	أضواء البيان في تفسير القرآن	الشنقيطي
+openiti:1396MuhammadBahjaBaytar.RihlaNajdiyyaHijaziyya.Masaha003970-ara1	رحلتان إلى الحجاز ونجد	محمد بهجة البيطار
 openiti:1402SayyidTabatabai.TafsirMizan.Tafsir04056-ara1	الميزان في تفسير القرآن	سيد طباطبائي، علامة طباطبائي
 openiti:1405CabdRahmanAlShaykh.Mashahir.Shamela0011575-ara1	مشاهير علماء نجد وغيرهم	عبد الرحمن بن عبد اللطيف بن عبد الله بن عبد اللطيف بن عبد الرحمن بن حسن بن محمد بن عبد الوهاب
+openiti:1414SalimIbadi.IscafAcyan.Shamela0000490-ara1	إسعاف الأعيان في أنساب أهل عمان	سالم بن حمود بن شامس بن خميس السيابي الإباضي
+openiti:1415CabdRazzaqCafifi.MudhakkiratTawhid.Sham19Y0030863-ara1	مذكرة التوحيد	عبد الرزاق عفيفي
+openiti:1420IbnBaz.FatawaNurCalaDarb.Shamela0000107-ara1	فتاوى نور على الدرب	عبد العزيز بن عبد الله بن باز
+openiti:1420IbnBaz.MajmucFatawa.Shamela0021537-ara1	مجموع فتاوى العلامة عبد العزيز بن باز رحمه الله	عبد العزيز بن عبد الله بن باز
 openiti:1420MuhammadNasirDinAlbani.DacifAdabMufrad.Shamela0001346-ara1	ضعيف الأدب المفرد للإمام البخاري	محمد بن إسماعيل بن إبراهيم بن المغيرة البخاري، أبو عبد الله
 openiti:1420MuhammadNasirDinAlbani.SahihAdabMufrad.Shamela0001341-ara1	صحيح الأدب المفرد للإمام البخاري	محمد بن إسماعيل بن إبراهيم بن المغيرة البخاري، أبو عبد الله
 openiti:1420MuhammadNasirDinAlbani.SahihWaDacifSunanTirmidhi.Shamela0000782-ara1	صحيح وضعيف سنن الترمذي	محمد ناصر الدين الألباني
 openiti:1421MuhammadCuthaymin.FatawaArkanIslam.Shamela0009924-ara1	فتاوى أركان الإسلام	محمد بن صالح بن محمد العثيمين
 openiti:1421MuhammadCuthaymin.FatawaNurCalaDarb.Shamela0002300-ara1	فتاوى نور على الدرب	محمد بن صالح بن محمد العثيمين
 openiti:1421MuhammadCuthaymin.MajmucFatawa.Shamela0012293-ara1	مجموع فتاوى ورسائل فضيلة الشيخ محمد بن صالح العثيمين	محمد بن صالح بن محمد العثيمين
+openiti:1422CabdCazizSalman.IqazUliHimam.ShamAY0035000-ara1	إيقاظ أولي الهمم العالية إلى اغتنام الأيام الخالية	الواحدي
+openiti:1422CabdCazizSalman.MajmucatQasaid.Sham19Y0038155-ara1	مجموعة القصائد الزهديات	عبد العزيز السلمان
+openiti:1422MuqbilWadici.RijalHakim.Shamela0029742-ara1	رجال الحاكم في المستدرك	مقبل بن هادي بن مقبل بن قائدة الهمداني الوادعي
+openiti:1422MuqbilWadici.TarajimRijal.Shamela0029879-ara1	تراجم رجال الدارقطني في سننه الذين لم يترجم لهم في التقريب ولا في رجال الحاكم	مقبل بن هادي بن مقبل بن قائدة الهمداني الوادعي
+openiti:1425IbrahimIbnCubaydAlCabdMuhsin.TadhkiraUliNahy.Sham19Y0145210-ara1	تذكرة أولي النهى والعرفان بأيام الله الواحد الديان وذكر حوادث الزمان	إبراهيم بن عبيد آل عبد المحسن «من علماء أهل القصيم»
+openiti:1429BakrIbnCabdAllah.TabaqatNassabin.Shamela0001592-ara1	طبقات النسابين	بكر بن عبد الله أبو زيد بن محمد بن عبد الله بن بكر بن عثمان بن يحيى بن غيهب بن محمد
+openiti:1442CabdRahmanCabdKhaliq.LamahatMinHayatIbnTaymiyya.ShamAY0035828-ara1	لمحات من حياة شيخ الإسلام ابن تيمية	عبد الرحمن عبد الخالق
+openiti:1450AbuBakrJazairi.AysarTafasir.Tafsir10066-ara1	أيسر التفاسير	أبو بكر الجزائري
+openiti:1450AhmadBinHamadKhalili.JawahirTafasir.Tafsir06051-ara1	جواهر التفسير	الخليلي
+openiti:1450AhmadFarid.MinAclamSalaf.Sham19Y0037370-ara1	من أعلام السلف	أحمد فريد
+openiti:1450BashirJawadQaysi.RayIbnTaymiyyaFiTafasir.ShamAY0034376-ara1	رأي شيخ الإسلام ابن تيمية في التفاسير المطبوعة	بشير جواد القيسي
 openiti:1450CabdAllahGhunayman.MukhtasarMinhajSunna.Shamela0021512-ara1	مختصر منهاج السنة	تقي الدين أبو العباس أحمد بن عبد الحليم بن عبد السلام بن عبد الله بن أبي القاسم بن محمد ابن تيمية الحراني الحنبلي الدمشقي
+openiti:1450CabdKarimKhudayr.SharhAlfiyyatTabsira.Shamela0023769-ara1	شرح ألفية العراقي	أبو الفضل زين الدين عبد الرحيم العراقي
+openiti:1450CabdKarimKhudayr.SharhArbacinaNawawi.Shamela0023423-ara1	شرح الأربعين النووية	أبو زكريا محيي الدين يحيى بن شرف النووي
+openiti:1450CabdKarimKhudayr.SharhBulughMaram.Shamela0022644-ara1	شرح بلوغ المرام	ابن حجر العسقلاني، أبو الفضل أحمد بن علي
+openiti:1450CabdKarimKhudayr.SharhCumdatAhkam.Shamela0022645-ara1	شرح عمدة الأحكام	عبد الغني المقدسي
+openiti:1450CabdKarimKhudayr.SharhIkhtisarCulumHadith.Shamela0023361-ara1	شرح اختصار علوم الحديث	الإمام ابن كثير
+openiti:1450CabdKarimKhudayr.SharhKitabFitan.Shamela0021741-ara1	شرح كتاب الفتن من صحيح البخاري	محمد بن إسماعيل البخاري، أبو عبد الله
+openiti:1450CabdKarimKhudayr.SharhKitabHajj.Shamela0023422-ara1	شرح كتاب الحج من صحيح مسلم	الإمام مسلم بن الحجاج أبو الحسن القشيري النيسابوري
+openiti:1450CabdKarimKhudayr.SharhKitabSiyam.Shamela0023745-ara1	شرح كتاب الصيام من عمدة الفقه	أبو محمد موفق الدين، ابن قدامة المقدسي
 openiti:1450CabdKarimKhudayr.SharhKitabTawhid.Shamela0021709-ara1	شرح كتاب التوحيد	محمد بن عبد الوهاب بن سليمان التميمي النجدي
+openiti:1450CabdKarimKhudayr.SharhMuharrir.Shamela0006366-ara1	شرح المحرر في الحديث	شمس الدين محمد بن أحمد بن عبد الهادي
+openiti:1450CabdKarimKhudayr.SharhMuqaddimatSunanIbnMaja.Shamela0027247-ara1	شرح مقدمة سنن ابن ماجه	ابن ماجة - وماجة اسم أبيه يزيد - أبو عبد الله محمد بن يزيد القزويني
+openiti:1450CabdKarimKhudayr.SharhMuqaddimatTafsirSuyuti.Shamela0025851-ara1	شرح مقدمة التفسير (النقاية) للسيوطي	عبد الرحمن بن أبي بكر، جلال الدين السيوطي
+openiti:1450CabdKarimKhudayr.SharhMuwattaMalik.Shamela0012399-ara1	شرح الموطأ	مالك بن أنس الأصبحي المدني
+openiti:1450CabdKarimKhudayr.SharhNukhbatFikr.Shamela0025955-ara1	شرح نخبة الفكر	ابن حجر العسقلاني، أبو الفضل أحمد بن علي
+openiti:1450CabdKarimKhudayr.SharhSunanTirmidhi.Shamela0023777-ara1	شرح سنن الترمذي	محمد بن عيسى بن سورة، أبو عيسى الترمذي
+openiti:1450CabdKarimKhudayr.TacliqCalaTafsirJalalayn.Shamela0023842-ara1	التعليق على تفسير الجلالين	جلال الدين المحلي (محمد بن أحمد)، وجلال الدين السيوطي (عبد الرحمن بن أبي بكر) الشافعيان
+openiti:1450CabdKarimKhudayr.TacliqCalaTafsirQurtubi.Shamela0026047-ara1	التعليق على تفسير القرطبي	أبو عبد الله محمد بن أحمد، شمس الدين القرطبي
+openiti:1450CaliIbnNayifShuhud.MashahirAclamMuslimin.ShamAY0035792-ara1	مشاهير أعلام المسلمين	علي بن نايف الشحود
+openiti:1450CaliIbnNayifShuhud.MuyassarFiHaya.ShamAY0035791-ara1	الميسر في حياة الخلفاء الراشدين	علي بن نايف الشحود
+openiti:1450CulamaNajd.DurarSaniyya.Shamela0003055-ara1	الدرر السنية في الأجوبة النجدية	علماء نجد الأعلام
+openiti:1450HazimKhanfar.HashiyaCuthayminiyya.Sham19Y0017500-ara1	الحاشية العثيمينية على زاد المستقنع	أبو البهاء، حازم خنفر
+openiti:1450KhalidRibat.JamicIbnHanbalCaqida.Sham19Y0020879-ara1	الجامع لعلوم الإمام أحمد - العقيدة	خالد الرباط، سيد عزت عيد، محمد أحمد عبد التواب [بمشاركة الباحثين بدار الفلاح]
+openiti:1450LajnaDaima.Fatawa.Shamela0008381-ara1	فتاوى اللجنة الدائمة - المجموعة الأولى	اللجنة الدائمة للبحوث العلمية والإفتاء
+openiti:1450Maghrawi.MawsucatMawaqifSalaf.Shamela0037325-ara1	موسوعة مواقف السلف في العقيدة والمنهج والتربية (أكثر من 9000 موقف لأكثر من 1000 عالم على مدى 15 قرنا)	أبو سهل محمد بن عبد الرحمن المغراوي
+openiti:1450MarzuqZahrani.SharhManzumaTabriziyya.Sham19Y0035312BK2-ara1	شرح المنظومة التبريزية	مرزوق الزهراني
+openiti:1450MawqicIslam.Fatawa.Shamela0000894-ara1	فتاوى واستشارات موقع الإسلام اليوم	علماء وطلبة علم
 openiti:1450MuhammadHadiYusufi.MawsucatTarikhIslam.ShamAY0037152-ara1	موسوعة التاريخ الإسلامي	الشيخ محمد هادي اليوسفي الغروي
+openiti:1450MuhammadIbnIbrahimHamad.Tawba.ShamAY0035131-ara1	التوبة وظيفة العمر	الواحدي
+openiti:1450MuhammadIsmacilMuqaddam.CuluwwHimma.ShamAY0001760-ara1	علو الهمة	محمد بن أحمد بن إسماعيل المقدم
+openiti:1450MultipleAuthors.KutubSitta.PV2024060602-ara1	الكتب الستة	أبو داود السجستاني
+openiti:1450MultipleAuthors.MaqalatMawqicDorar.Sham19Y0095660-ara1	مقالات موقع الدرر السنية	مجموعة من المؤلفين
+openiti:1450MutamarImamRida.MustadrakMasail.Masaha001007BK2-ara1	مستدركات مسائل علي بن جعفر	مؤتمر الامام رضى
 openiti:1450NasirMakarimShirazi.AmthalFiTafsir.Masaha000554Vols-ara1	الأمثل في تفسير كتاب الله المنزل - الجزء1	الشيخ ناصر مكارم الشيرازي
 openiti:1450SalihFawzan.MajmucFatawa.Shamela0008612-ara1	مجموع فتاوى فضيلة الشيخ صالح بن فوزان	صالح بن فوزان بن عبد الله الفوزان
+openiti:1450WalidHusayn.AhadithWaAtharIbnTaymiyya.ShamAY0034377-ara1	الأحاديث والآثار التي تكلم عليها شيخ الإسلام ابن تيمية	وليد الحسين
+openiti:1450WalidUmawi.MucjamAshabIbnTaymiyya.Shamela0021524-ara1	معجم أصحاب شيخ الإسلام ابن تيمية	وليد بن حسني بن بدوي بن محمد الأموي
