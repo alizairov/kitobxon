@@ -1659,8 +1659,10 @@ const arCount=(text,list)=>arFit(arWords(text),list).filter(x=>x&&x.u).length; /
 const arFull=(text,list)=>arCount(text,list)===arWords(text).length;
 /*ARFIT-END*/
 // arabcha bo'lakda tarjima bor-u, biror so'zining tahlili yetishmasa, u yana so'raladi (ko'pi bilan ikki marta); qaysi javob to'liqroq bo'lsa, o'sha qoladi
-const lacks=(g,q)=>{const r=ready.get(g.k+g.a+q);return !r||(!!g.ar&&(r.r||0)<3&&!arFull(q,r.w))};
-const fuller=(g,q,neu)=>{if(!g.ar)return neu;const old=ready.get(g.k+g.a+q),r=(old?.r||0)+1;return old&&arCount(q,old.w)>arCount(q,neu.w)?{...old,r}:{...neu,r}};
+// zaxira modeldan kelgan tarjima (alt) ham vaqtincha: 6 soatdan keyin Gemini'dan yana so'rab ko'riladi
+const lacks=(g,q)=>{const r=ready.get(g.k+g.a+q);return !r||((r.r||0)<3&&(r.alt?Date.now()-(r.at||0)>216e5:!!g.ar&&!arFull(q,r.w)))};
+const fuller=(g,q,neu)=>{const old=ready.get(g.k+g.a+q);if(!g.ar&&!neu.alt&&!old?.alt)return neu;const more={r:(old?.r||0)+1,...(neu.alt?{at:Date.now()}:{})};
+  if(old&&!old.alt&&(neu.alt||(g.ar&&arCount(q,old.w)>arCount(q,neu.w))))return{...old,r:more.r};return{...neu,...more}};
 const RULES_AR=`Sen mumtoz arab tilini madrasada puxta o'rgangan nahv (sintaksis) ustasi va falsafiy, diniy matnlarni o'zbek tiliga (lotin yozuvida) aniq o'giradigan tajribali tarjimonsan. Senga arabcha kitobdan ketma-ket olingan parchalar beriladi.
 TARJIMA ("t"):
 - Aniq va to'liq tarjima qil: har bir istiloh, sifat, qayd, shart va mantiqiy qadam tarjimada bo'lsin. Hech qachon qisqartirma, xulosa qilma, umumlashtirma, yumshatma va erkin bayon qilib berma. O'zingdan izoh qo'shma.
@@ -1704,7 +1706,7 @@ async function aiAsk(list,lite,g=L){
     if(rest.t>Date.now())throw Error('limit');
     let r;try{r=await call('POST','/translate',{list,lite,id:rec.tid||rec.id,title:bk.title,author:rec.author,chapter:where,...g.api},{ms:100000})}
     catch(e){if(e.code){rest.t=restUntil(e);say(e.message+' Hozircha oddiy tarjima ko‘rsatiladi.',keyBtn(),15000)}throw Error('limit')}
-    let got=0;r.list.forEach((t,i)=>{if(t){store(g.k+g.a+list[i],fuller(g,list[i],{t,ipa:'',dict:[],p:r.phrases?.[i]||[],...(r.words?.[i]?.length?{w:r.words[i]}:{})}));got++}});if(!got)throw Error('limit');return refresh();
+    let got=0;r.list.forEach((t,i)=>{if(t){store(g.k+g.a+list[i],fuller(g,list[i],{t,ipa:'',dict:[],p:r.phrases?.[i]||[],...(r.words?.[i]?.length?{w:r.words[i]}:{}),...(r.alt?.[i]?{alt:1}:{})}));got++}});if(!got)throw Error('limit');return refresh();
   }
   const good=x=>list[x.i]&&String(x.t||'').trim(),str={type:'STRING'},obj=(properties,required)=>({type:'OBJECT',properties,required});
   const item=obj({i:{type:'INTEGER'},t:str,p:{type:'ARRAY',items:obj({e:str,u:str},['e','u'])}},['i','t']);
@@ -1763,10 +1765,10 @@ const up=box.top-16,down=innerHeight-box.bottom-20,need=card.scrollHeight+4,belo
     if(!r){
       const prev=await before(o.a),next=clean(whole.slice(o.b,o.b+500)),body={title:bk.title,author:rec.author||'',chapter:where,before:prev,passage:q,after:next,simple:!!simple,...L.api};
       r=cloud.literary?await call('POST','/explain',body,{ms:100000}):await aiCall(false,explainOf(L)+(simple?EXSIMPLE:''),exText(body),EXSCHEMA,x=>x&&String(x.meaning||'').trim(),L.ar);
-      store(k,r);
+      if(!r.alt)store(k,r); // zaxira model izohi qurilmada saqlanmaydi: keyin yaxshirog'i keladi
     }
     if(my!==expNo)return;
-    const out=[el('p','',r.meaning)];if(String(r.link||'').trim())out.push(el('h3','','Oldingi voqea bilan bog‘liqligi'),el('p','',r.link));
+    const out=[el('p','',r.meaning)];if(r.alt)out.push(el('small','mt','zaxira model izohi'));if(String(r.link||'').trim())out.push(el('h3','','Oldingi voqea bilan bog‘liqligi'),el('p','',r.link));
     const words=(r.words||[]).filter(x=>x.en&&x.uz).slice(0,L.ar?5:3);if(words.length){const d=el('dl');for(const x of words){const v=el('div');v.append(auto(el('dt','',x.en)),' — ',el('dd','',x.uz));d.append(v)}out.push(el('h3','','Iboralar'),d)}
     if(!simple){const b=el('button','again','Yanada soddaroq tushuntir');b.onclick=()=>explain(o,box,true);out.push(b)}
     frame(...out);
@@ -1968,7 +1970,7 @@ function arPhrase(h){
 }
 const arWord=(e,v,c)=>{e.textContent=v;e.className=c?'ar '+c:'ar';e.lang='ar';e.dir='rtl';return e};
 // arabchada adabiy tarjima kelmagan bo'lsa, mashina tarjimasi ekani bildirib qo'yiladi
-const rough=(p,yes)=>{if(L.ar&&yes)p.append(el('small','mt','mashina tarjimasi'));return p};
+const rough=(p,yes,alt)=>{if(alt)p.append(el('small','mt','zaxira model tarjimasi'));else if(L.ar&&yes)p.append(el('small','mt','mashina tarjimasi'));return p};
 const noLit=t=>!pieces(t,0,t.length).map(([a,b])=>t.slice(a,b).trim()).filter(Boolean).every(q=>cached(L.a,q));
 function pairOf(h){ // tarjimon yetib kelmaguncha: fe'l + off/up/out/away... juftligi
   if(L.code!=='en')return null;const f=flat(h.key),l=f.words,k=l.findIndex(x=>x.i===h.pos);if(k<0)return null;
@@ -1989,7 +1991,7 @@ function open(h){
       tip.replaceChildren(...k);place(h.box)},
     fail(){tip.replaceChildren(el('span','',FAIL));place(h.box)},
     sent(p){foot.replaceChildren(p)}};
-  const marked=(g,m)=>{const p=el('p');if(m)p.append(g.t.slice(0,m[0]),el('mark','',g.t.slice(m[0],m[0]+m[1])),g.t.slice(m[0]+m[1]));else p.append(g.t);return rough(p,g!==cached(L.a,h.text))};
+  const marked=(g,m)=>{const p=el('p');if(m)p.append(g.t.slice(0,m[0]),el('mark','',g.t.slice(m[0],m[0]+m[1])),g.t.slice(m[0]+m[1]));else p.append(g.t);return rough(p,g!==cached(L.a,h.text),g.alt)};
   let W=cached('w:',h.w),S=h.only?null:sentence(h.text),PH=null,shown=null;
   const draw=()=>{
     const w=W||cached('q:',h.w),g=S;let best=w?.t,m=null;
