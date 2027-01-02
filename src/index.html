@@ -1004,12 +1004,12 @@ function katAll(){ // katta ro'yxat faqat kerak bo'lganda yuklanadi (arabchada b
   kat.ap=katJson('all.json').then(j=>{if(kat.lang!==lang){kat.keep[lang].all=j.books;return}kat.all=j.books;if(kat.q||katOn())katDraw(kat.n);else if(kat.g!=null){kat.l=katList();katCount();katTail();katWatch()}},()=>{if(kat.lang!==lang)return;kat.aerr=true;kat.ap=null;katTail()});
 }
 function katLang(lang){ // har tilning ro'yxati, janri va qidiruvi o'zida saqlanadi
-  if(lang===kat.lang)return;const f=['top','all','genres','ap','g','q'];clearTimeout(kat.t);
+  if(lang===kat.lang||lang==='ar'&&!cloud.user?.owner)return;const f=['top','all','genres','ap','g','q'];clearTimeout(kat.t);
   kat.keep[kat.lang]=Object.fromEntries(f.map(k=>[k,kat[k]]));Object.assign(kat,kat.keep[lang]||{top:null,all:null,genres:[],ap:null,g:null,q:''},{lang,err:false,aerr:false,lv:0,sz:0,src:'',era:0,by:'pop'});
   if(kat.ap&&!kat.all)kat.ap=null;
   $('#kq').value=kat.q;katTabs();katChips();katFlt();katDraw();scrollTo(0,0);if(!kat.top)katTop();
 }
-function katTabs(){$$('#klang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===kat.lang));$('#kq').dir=isAr()?'auto':'ltr'}
+function katTabs(){$('#klang').hidden=!cloud.user?.owner;$$('#klang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===kat.lang));$('#kq').dir=isAr()?'auto':'ltr'}
 $$('#klang button').forEach(b=>b.onclick=()=>katLang(b.dataset.l));
 function katList(){
   const {lv,sz,by,src,era}=kat,ok=b=>(!lv||levelOf(b)===lv)&&(!sz||b[4]>=SIZES[sz][1]&&b[4]<SIZES[sz][2])&&(!src||String(b[0]).startsWith(src+':'))&&(!era||b[5]===(era===1?1:0)),l=katFind();

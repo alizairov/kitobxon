@@ -672,6 +672,7 @@ async function catalog(me, full) {
   const [, kind, id] = CATALOG.exec(/^\d+$/.test(full || '') ? 'gutenberg:' + full : full || '') || []; // faqat raqam: Gutenberg (eski sahifalar shunday so'raydi)
   const src = SOURCES[kind];
   if (!src || !src.id.test(id)) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
+  if (kind !== 'gutenberg' && !me.owner) throw new Bad(403, 'Arabcha katalog hozircha faqat sayt egasi uchun'); // boshlanishida faqat egaga; ochish uchun shu qatorni olib tashlang
   if (many('catalog:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
   for (const kinds of src.mirrors(id)) {
     let big = false, broken = false;

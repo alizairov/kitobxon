@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-L6UdswGiknPlt/vnFu4xl150u2BFsYIJnBtsBzGUPKA='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-I/wkl1IvIhEUdffxZfVT+Np+TU9SOrIjbf5CL3nncP4='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -1263,12 +1263,12 @@ function katAll(){ // katta ro'yxat faqat kerak bo'lganda yuklanadi (arabchada b
   kat.ap=katJson('all.json').then(j=>{if(kat.lang!==lang){kat.keep[lang].all=j.books;return}kat.all=j.books;if(kat.q||katOn())katDraw(kat.n);else if(kat.g!=null){kat.l=katList();katCount();katTail();katWatch()}},()=>{if(kat.lang!==lang)return;kat.aerr=true;kat.ap=null;katTail()});
 }
 function katLang(lang){ // har tilning ro'yxati, janri va qidiruvi o'zida saqlanadi
-  if(lang===kat.lang)return;const f=['top','all','genres','ap','g','q'];clearTimeout(kat.t);
+  if(lang===kat.lang||lang==='ar'&&!cloud.user?.owner)return;const f=['top','all','genres','ap','g','q'];clearTimeout(kat.t);
   kat.keep[kat.lang]=Object.fromEntries(f.map(k=>[k,kat[k]]));Object.assign(kat,kat.keep[lang]||{top:null,all:null,genres:[],ap:null,g:null,q:''},{lang,err:false,aerr:false,lv:0,sz:0,src:'',era:0,by:'pop'});
   if(kat.ap&&!kat.all)kat.ap=null;
   $('#kq').value=kat.q;katTabs();katChips();katFlt();katDraw();scrollTo(0,0);if(!kat.top)katTop();
 }
-function katTabs(){$$('#klang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===kat.lang));$('#kq').dir=isAr()?'auto':'ltr'}
+function katTabs(){$('#klang').hidden=!cloud.user?.owner;$$('#klang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===kat.lang));$('#kq').dir=isAr()?'auto':'ltr'}
 $$('#klang button').forEach(b=>b.onclick=()=>katLang(b.dataset.l));
 function katList(){
   const {lv,sz,by,src,era}=kat,ok=b=>(!lv||levelOf(b)===lv)&&(!sz||b[4]>=SIZES[sz][1]&&b[4]<SIZES[sz][2])&&(!src||String(b[0]).startsWith(src+':'))&&(!era||b[5]===(era===1?1:0)),l=katFind();
