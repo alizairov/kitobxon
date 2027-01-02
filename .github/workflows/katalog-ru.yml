@@ -1,13 +1,11 @@
 name: Ruscha katalog (Vikiteka)
-# ru.wikisource'dan ruscha asarlar ro'yxati (tools/ru/vikiteka.py); natija shu tarmoqqa commit qilinadi
+# ru.wikisource'dan ruscha asarlar ro'yxati (tools/ru/vikiteka.py); natija shu tarmoqqa commit qilinadi. Faqat qo'lda ishga tushiriladi: 3,5 soatcha ishlaydi
 on:
   workflow_dispatch:
     inputs:
       limit:
         description: 'Tez tekshiruv: har turkumdan shuncha a’zo (bo‘sh: hammasi)'
         required: false
-  push:
-    paths: ['tools/ru/vikiteka.py', '.github/workflows/katalog-ru.yml']
 permissions:
   contents: write
 concurrency: {group: 'katalog-ru-${{ github.ref }}'}
