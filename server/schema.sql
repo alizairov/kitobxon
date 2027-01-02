@@ -12,6 +12,6 @@ CREATE TABLE IF NOT EXISTS voice (hash TEXT PRIMARY KEY, bytes INTEGER, at INTEG
 CREATE INDEX IF NOT EXISTS users_created ON users (created);
 -- kunlik faollar (egasining statistikasi)
 CREATE TABLE IF NOT EXISTS daily (day INTEGER NOT NULL, user TEXT NOT NULL, PRIMARY KEY (day, user)) WITHOUT ROWID;
--- mavjud bazada avval: ALTER TABLE users ADD COLUMN seen INTEGER; ALTER TABLE users ADD COLUMN kat INTEGER; (kat: katalog ochiq)
+-- mavjud bazada avval: ALTER TABLE users ADD COLUMN seen INTEGER; ALTER TABLE users ADD COLUMN kat INTEGER; (kat: 0 bo'lsa katalog shu odamga yopiq, qolganida ochiq)
 CREATE INDEX IF NOT EXISTS users_seen ON users (seen);
 -- mavjud baza uchun: ALTER TABLE books ADD COLUMN dev TEXT DEFAULT '';
