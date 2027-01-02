@@ -1,13 +1,11 @@
 """Katalog ro'yxati (catalog/top.json va all.json): Project Gutenberg'ning ochiq katalogidan (CSV, ma'lumotlari umumiy mulk).
 Kitob: [raqam, nom, muallif, janrlar biti, betlar (275 so'z), o'qish yengilligi]; oxirgi ikkitasi noma'lum bo'lsa yo'q.
 Yengillik: Flesch bali (katta = oson). She'r va pyesada -15, 1700-yildan oldingi muallifda -15: formula ularni oson deb adashadi; uzun kitobga -12 gacha, bolalarnikiga +3.
-tools/olchov.tsv (raqam, so'z soni, bal): CORGIS Classics to'plamidan (github.com/corgis-edu/corgis).
-Ishga tushirish: python3 tools/katalog.py catalogue.csv
-CSV: https://github.com/datasets/gutenberg-catalogue (data/catalogue.csv). TOP: gutenberg.org/browse/scores/top, 2027-01-02."""
+rdf.tsv (raqam, bal, 30 kunlik yuklanishlar, matn, EPUB va rasmsiz EPUB hajmi baytda): Gutenberg'ning rdf-files.tar.bz2 arxividan, tools/rdf.py yig'adi.
+Ishga tushirish: python3 tools/katalog.py catalogue.csv rdf.tsv
+CSV: https://github.com/datasets/gutenberg-catalogue (data/catalogue.csv)."""
 import csv, json, re, sys
 csv.field_size_limit(10**9)
-TOP = """1342 11 2701 84 1661 46 2600 100 1184 345 98 145 55 28054 1260 135 174 205 2680 45 2554 1400 36 1513 64317 1399 1232 5200 996 8492 7256 35 37106 120 74 2641 829 2148 10 768 236 1727 25344 76 43 164 1257 3207 3300 67979 4300 6593 514 158 16389 1497 10007 394 1952 1259 583 2591 2147 41 155 204 110 1998 5230 175 1228 2160 132 203 4085 6761 20203 5197 541 2413 18857 159 4276 146 16 844 6133 139 3296 128 34901 1080 161 558 4517 131 105 3600 7164
-48155 60 7213 708 1448 1450 157 2226 778 1441 7166 45109 216 284 29090""".split()
 C = 'Category: '
 G = [  # kalit, o'zbekcha nomi, Gutenberg bo'limlari
  ('novel', 'Romanlar', ['Novels']), ('adventure', 'Sarguzasht', ['Adventure']), ('crime', 'Detektiv', ['Crime, Thrillers and Mystery']),
@@ -36,23 +34,23 @@ def author(a):  # "Austen, Jane, 1775-1817; ..." -> "Jane Austen"
 def title(t):
     t = re.split(r'\s*[\r\n]+\s*', t.strip())[0]
     return re.sub(r'\s+', ' ', t)[:140].strip(' :;,')
-stat = {int(a): (int(b), int(c)) for a, b, c in (l.rstrip('\n').split('\t') for l in open('tools/olchov.tsv'))}
+stat, load = {}, {}
+for l in open(sys.argv[2]):
+    i, e, d, txt, _, ep = l.rstrip('\n').split('\t'); load[int(i)] = int(d)
+    size = max(1500, int(txt) - 19500) if txt else int(ep) * 1.35 if ep else 0  # 19500: litsenziya matni
+    if size and e: stat[int(i)] = (size / 6.35, float(e))  # so'z soni: bitta so'zga o'rtacha 6,35 bayt
 key = lambda b: (re.sub(r'\W+', '', re.split(r'[;:(]', b[1])[0].lower()).removeprefix('the'), b[2])
 old, hard = {}, sum(1 << i for i, g in enumerate(G) if g[0] in ('poetry', 'drama'))
 kids = sum(1 << i for i, g in enumerate(G) if g[0] == 'kids')
-rank = {int(x): i for i, x in enumerate(dict.fromkeys(TOP))}
-rows, big = [], {}
+rows = []
 src = [r for r in csv.DictReader(open(sys.argv[1], encoding='utf-8')) if r['type'] == 'Text' and r['language'] == 'en' and r['title'].strip()]
-for r in src:
-    if int(r['id']) in rank: big[author(r['authors'])] = 1  # mashhur muallifning boshqa asarlari ham oldinroqda
-big.pop('', 0)
 for r in src:
     i, s, a, t = int(r['id']), [x.strip() for x in r['bookshelves'].split(';')], author(r['authors']), title(r['title'])
     if a in ('Various', 'Anonymous', 'Unknown'): a = {'Various': 'Turli mualliflar'}.get(a, 'Muallifi noma’lum')
     old[i] = bool(re.search(r'BCE|, (?:active )?(?:approximately )?(?:\d{1,3}|1[0-6]\d\d)\??-', r['authors']))
     part = bool(re.search(r'\b(vol(ume)?|part|book|no|number|index|complete works|chapters?)\b\.?\s*[\divxlc]+|\bindex of\b|\bquotes and images\b', t, re.I))
-    sc = 4 * (C + 'Classics of Literature' in s) + 5 * ('Best Books Ever Listings' in s) + 3 * ('Harvard Classics' in s) + 3 * (a in big) + (i < 6000) - 6 * part
-    rows.append(((0, rank[i]) if i in rank else (1, -sc, i), [i, t, a, mask(s)]))
+    sc = 4 * (C + 'Classics of Literature' in s) + 5 * ('Best Books Ever Listings' in s) + 3 * ('Harvard Classics' in s) + (i < 6000) - 6 * part
+    rows.append(((-load.get(i, 0), -sc, i), [i, t, a, mask(s)]))
 rows.sort(key=lambda x: x[0])
 books, seen, late = [], set(), []
 for _, b in rows:  # bir asarning takror nashrlari oxiriga o'tadi

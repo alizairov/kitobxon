@@ -1055,7 +1055,7 @@ function katTail(){
   const t=$('#kbody .ktail');if(!t)return;const p=el('p','knote');
   if(!kat.all&&kat.aerr){p.textContent='Ro‘yxatning qolgani yuklanmadi. Internetni tekshiring.';const y=el('button','','Qayta urinish');y.onclick=katAll;p.append(el('br'),y)}
   else if(!kat.all&&(kat.q||katOn()||kat.ap))p.textContent='Yuklanmoqda…';
-  else if(kat.all&&kat.l.length&&(kat.lv||kat.sz||/short|long|easy|hard/.test(kat.by)))p.textContent='Daraja va hajm hozircha '+num3(kat.all.reduce((n,b)=>n+(b[4]?1:0),0))+' ta mashhur kitobda ma’lum.';
+  else if(kat.all&&kat.l.length&&(kat.lv||kat.sz||/short|long|easy|hard/.test(kat.by)))p.textContent=num3(kat.all.reduce((n,b)=>n+(b[4]?0:1),0))+' ta kitobning hajmi va darajasi noma’lum: ular '+(kat.lv||kat.sz?'filtrda chiqmaydi.':'ro‘yxat oxirida turadi.');
   else if(kat.all&&!kat.l.length&&(kat.lv||kat.sz)){p.textContent='Bu filtrga mos kitob topilmadi.';const y=el('button','','Filtrni tozalash');y.onclick=()=>$('#kflt button').click();p.append(el('br'),y)}
   else if(kat.all&&!kat.l.length){p.textContent='Bunday kitob topilmadi. Kitoblar inglizcha: nomi yoki muallifini inglizcha yozib ko‘ring.';
     if(kat.g!=null&&kat.g>=0){const y=el('button','','Barcha janrlardan qidirish');y.onclick=()=>katGo(null);p.append(el('br'),y)}}
