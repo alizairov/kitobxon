@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-OFIB4u0F9YL9p0YfW7MzApwvrFSD5+pAsSBZ7mi+OdI='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-AgQZZu63tsG96C8/Ihf18gkZG0nNbv0n7+TnHgGJMeM='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -612,7 +612,7 @@ const LANGS={
     web:{lang:'en',dir:'supertonic3',voice:'M1',steps:12}, // Michael o'qib qo'ymagan hamma boblar uchun
     cps:14, pause:/[,;:.!?—]/, test:'Hello! I will read this book to you.', testLang:'en-US',
     noVoice:'Brauzeringizda inglizcha ovoz topilmadi.', help:' Ilovani Chrome, Safari yoki Edge’da oching.'},
-  ar:{code:'ar',k:'ar:',a:'a3:',batch:[200,350],api:{lang:'ar'},rtl:true,ar:true,font:'Noto Naskh Arabic Variable',sample:'ا',
+  ar:{code:'ar',k:'ar:',a:'a3:',batch:[100,250],api:{lang:'ar'},rtl:true,ar:true,font:'Noto Naskh Arabic Variable',sample:'ا',
     bare:t=>t.replace(AR_MARKS,''), word:/[\p{L}\p{M}\p{N}\u00AD\u200C\u200D]+(?:['’\-‑][\p{L}\p{M}\p{N}\u00AD]+)*/gu, wc:/[\p{L}\p{M}\p{N}]/u, // so'z harakatlari bilan birga
     sentences(s){const o=[];let a=0;for(const m of s.matchAll(/[.!?؟…۔]+[»”’"')\]\uFD3E\uFD3F]*\s+|\n/g)){const z=m.index+m[0].length;o.push([a,z]);a=z}if(a<s.length)o.push([a,s.length]);return o},
     cuts:[/[؛;:!?؟.…][»”"')]*\s+|—|\)\s+/g,/[،,][»”"']*\s+/g], after:/[.!?؟…»’”"]/, before:/[«‘“"]/, verseEnd:/[.!?؟…»’”"')*\]\uFD3E\uFD3F]\s*$/, quote:['«','»',/^[«“"‘]+|[»”"’]+$/g],
@@ -1992,6 +1992,21 @@ async function before(a){ // parchadan oldingi matn; bob boshida bo'lsa, oldingi
   if(t.length<900&&cur>0)try{t=clean(html(await bk.text(bk.spine[cur-1])).body.textContent).slice(-1800)+'\n\n['+where+']\n'+t}catch{}
   return clean(t);
 }
+async function explainLive(body,show){ // izoh serverdan yozilgani sari keladi: o'quvchi butun javobni kutmay o'qiy boshlaydi
+  const tok=cloud.token,net=()=>{throw bad(NET)};
+  const r=await fetch(SERVER+'/explain',{method:'POST',headers:{'content-type':'application/json',authorization:'Bearer '+tok},body:JSON.stringify({...body,stream:1}),signal:AbortSignal.timeout(100000)}).catch(net);
+  if(r.status===401&&tok){if(cloud.token===tok)signedOut(true);throw Object.assign(bad('Hisobga qayta kiring.'),{status:401})}
+  if(!r.ok){const j=await r.json().catch(()=>({})),e=bad(j.error||'Server javob bermadi.');e.status=r.status;e.code=j.code;throw e}
+  if(!/event-stream/.test(r.headers.get('content-type')||'')||!r.body||!window.TextDecoderStream)return r.json().catch(net); // saqlangan javob bir yo'la keladi
+  const rd=r.body.pipeThrough(new TextDecoderStream()).getReader();let buf='',acc='';
+  for(;;){const {done,value}=await rd.read().catch(net);if(done)break;buf+=value;
+    for(let i;(i=buf.indexOf('\n\n'))>=0;){const line=buf.slice(0,i);buf=buf.slice(i+2);let j;try{j=JSON.parse(line.replace(/^data: /,''))}catch{continue}
+      if(j.done)return j.done;
+      if(j.err){const e=bad(j.err);e.status=j.status;e.code=j.code;throw e}
+      if(j.reset){acc='';continue}
+      if(j.d){acc+=j.d;const m=/"meaning"\s*:\s*"((?:[^"\\]|\\.)*)/.exec(acc);if(m)try{show(JSON.parse('"'+m[1]+'"'))}catch{}}}} // yarim kelgan belgi keyingi bo'lakda to'ladi
+  throw bad('Server javob bermadi.');
+}
 async function explain(o,box,simple){
   if(!aiOn()){ai.then=()=>explain(o,box);aiOpen();$('#aim').textContent='Tushuntirish uchun bepul kalit kerak.';return}
   hl('sent',rangeOf(o.a,o.b)); // qaysi gap tushuntirilayotgani ko'rinib turadi
@@ -2011,7 +2026,8 @@ const up=box.top-16,down=innerHeight-box.bottom-20,need=card.scrollHeight+4,belo
     let r=ready.get(k)||await get('tr',k).catch(()=>null);
     if(!r){
       const prev=await before(o.a),next=clean(whole.slice(o.b,o.b+500)),body={title:bk.title,author:rec.author||'',chapter:where,before:prev,passage:q,after:next,simple:!!simple,...L.api};
-      r=cloud.literary?await call('POST','/explain',body,{ms:100000}):await aiCall(false,explainOf(L)+(simple?EXSIMPLE:''),exText(body),EXSCHEMA,x=>x&&String(x.meaning||'').trim(),L.ar);
+      let live=null;const show=t=>{if(my!==expNo||!t)return;if(live)live.textContent=t;else frame(live=el('p','',t));if(!TOUCH)put()};
+      r=cloud.literary?await explainLive(body,show):await aiCall(false,explainOf(L)+(simple?EXSIMPLE:''),exText(body),EXSCHEMA,x=>x&&String(x.meaning||'').trim(),L.ar);
       if(!r.alt)store(k,r); // zaxira model izohi qurilmada saqlanmaydi: keyin yaxshirog'i keladi
     }
     if(my!==expNo)return;
