@@ -90,7 +90,7 @@ function prepare(text,lang){
 const seeded=s=>{let a=2166136261;for(let i=0;i<s.length;i++)a=Math.imul(a^s.charCodeAt(i),16777619); // bir xil matn har safar bir xil eshitiladi
   return()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
 async function synth(job){
-  const s=prepare(job.text,cfg.lang),n=s.length,T=(type,data,dims)=>new ort.Tensor(type,data,dims),alive=()=>{if(job.id<=drop)throw fail('drop','bekor')};
+  const s=prepare(job.text,job.lang||cfg.lang),n=s.length,T=(type,data,dims)=>new ort.Tensor(type,data,dims),alive=()=>{if(job.id<=drop)throw fail('drop','bekor')};
   const ids=T('int64',BigInt64Array.from({length:n},(_,i)=>BigInt(index[s.charCodeAt(i)])),[1,n]),mask=T('float32',new Float32Array(n).fill(1),[1,1,n]);
   const dur=(await nets.duration_predictor.run({text_ids:ids,style_dp:style.dp,text_mask:mask})).duration.data[0]/job.speed;
   const emb=(await nets.text_encoder.run({text_ids:ids,style_ttl:style.ttl,text_mask:mask})).text_emb;

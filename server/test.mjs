@@ -657,6 +657,16 @@ const tests = {
     net.gemini = [{ i: 0, t: 'o‘zimniki' }]; [t, c] = await tr('priv', 'hello'); if (t !== 'o‘zimniki' || c.length !== 1) return 'yopiq kitob keshdan o‘qidi';
     await w.call('PUT', '/library/pub', { token: a, body: { shared: false } }); [t, c] = await tr('pub', 'hello'); if (c.length !== 1) return 'yopilgan kitob';
   },
+  async 'har til o‘z ko‘rsatmasi va o‘z keshi bilan; noma’lum til inglizcha; ro‘yxat saytdagi bilan bir xil'() {
+    const w = await world({ GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1); await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+    const ask = async (path, body, answer) => { net.calls = []; net.gemini = answer; const r = await w.call('POST', path, { token: a, body }); const c = net.calls.filter(x => x.url.includes(':generateContent')); return r.status === 200 ? c[0]?.body || 'kesh' : 'status ' + r.status };
+    const tr = lang => ask('/translate', { id: 'pub', list: ['bir xil matn'], lang }, [{ i: 0, t: 'x' }]), ex = lang => ask('/explain', { title: 'k', passage: 'parcha', lang }, { meaning: 'm', link: '', words: [] });
+    for (const [lang, t, e] of [[undefined, 'Ingliz tilidagi', 'inglizcha kitob'], ['ru', 'Rus tilidagi', 'rus tilidagi kitobni'], ['tr', 'Turk tilidagi', 'turk tilidagi kitobni'], ['ar', 'mumtoz arab', 'mumtoz arab']]) {
+      if (!(await tr(lang)).includes(t)) return 'tarjima ' + lang; if (!(await ex(lang)).includes(e)) return 'tushuntirish ' + lang; if (await tr(lang) !== 'kesh' || await ex(lang) !== 'kesh') return 'kesh ' + lang }
+    if (!(await ex('uz')).includes("o'zbekcha kitob o'qiyotgan")) return 'o‘zbekcha';
+    for (const x of ['constructor', 'xx']) if (await tr(x) !== 'kesh') return 'noma’lum til: ' + x;
+    const til = f => readFileSync(join(here, f), 'utf8').match(/^const TIL=.*$/m)[0]; if (til('worker.js') !== til('../src/index.html')) return 'TIL ro‘yxati farq qiladi';
+  },
 };
 
 let bad = 0;
