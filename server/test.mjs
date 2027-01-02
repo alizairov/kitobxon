@@ -585,6 +585,25 @@ const tests = {
       let last; for (let i = 0; i < 31; i++) last = await get({ '-images-3.epub': epub(1) }); if (last.status !== 429) return 'chegara ' + last.status;
     } finally { globalThis.fetch = real }
   },
+  async 'katalogni egasi ochadi: boshqa odam oladi, begona yuklay olmaydi, yopilsa to‘xtaydi'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3), real = globalThis.fetch;
+    globalThis.fetch = async (u, o) => String(u).includes('gutenberg.') ? new Response(epub(1)) : real(u, o);
+    try {
+      const me = async t => (await w.call('GET', '/me', { token: t })).json.user, get = t => w.call('GET', '/catalog/11', { token: t });
+      const uid = (await w.call('POST', '/admin/users', { token: a, body: { q: 'u2' } })).json.users[0].uid, set = (t, cat) => w.call('PUT', '/admin/access', { token: t, body: { uid, cat } });
+      if ((await get(b)).status !== 403 || (await me(b)).cat || !(await me(a)).cat) return 'boshida ochiq';
+      if ((await set(b, true)).status !== 403 || (await set(c, true)).status !== 403) return 'o‘ziga ocha oldi';
+      if ((await set(a, true)).status !== 200 || !(await me(b)).cat || (await get(b)).status !== 200) return 'ochilmadi';
+      if ((await get(c)).status !== 403 || (await me(c)).cat || (await w.call('GET', '/admin/books', { token: b })).status !== 403) return 'ortiqcha ruxsat';
+      const put = async (t, x) => { await w.call('PUT', '/books/gutenberg:11', { token: t, body: { title: 'x' } }); return (await w.call('PUT', '/books/gutenberg:11/file', { token: t, raw: x })).status };
+      net.sent = [];
+      if (await put(c, epub(9)) !== 403) return 'begona yukladi';
+      if (await put(a, epub(1)) !== 200 || await put(b, epub(2)) !== 200) return 'ikkinchi odam ololmadi';
+      await Promise.all(w.waits); if (net.sent.length) return 'keraksiz xabar';
+      if ((await w.call('GET', '/books/gutenberg:11/file', { token: b })).buf[10] !== 1) return 'birinchi nusxa qoladi';
+      await set(a, false); if ((await get(b)).status !== 403 || (await me(b)).cat) return 'yopilmadi';
+    } finally { globalThis.fetch = real }
+  },
   /* ---------- 8. Tarjima keshi ---------- */
   async 'tarjima keshi faqat umumiy kutubxonadagi kitob uchun'() {
     const w = await world({ GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1); await add(w, a, 'pub', epub(1)); await add(w, a, 'priv', epub(2));

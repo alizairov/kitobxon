@@ -124,8 +124,10 @@ async function ownerId(env) {
 }
 const EXTRA = '(SELECT k.key FROM keys k WHERE k.user = u.id) AS key, ' +
   // key_from: shu odamga kalitini ulashgan hisob (egasi ruxsati bilan bazada qo'yiladi)
-  '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from';
-const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: (await sha('uid:' + u.id)).slice(0, 24), owner: !!u.owner, bot: env.BOT_NAME }, literary: !!(u.key || u.lent || await ownerKey(env)), own: !!u.key });
+  '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from, u.kat';
+const catOk = u => !!(u.owner || u.kat); // Katalog: sayt egasi va u ruxsat bergan odamlar (users.kat)
+const uidOf = async id => (await sha('uid:' + id)).slice(0, 24);
+const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: await uidOf(u.id), owner: !!u.owner, cat: catOk(u), bot: env.BOT_NAME }, literary: !!(u.key || u.lent || await ownerKey(env)), own: !!u.key });
 async function login(c, env) {
   const id = String(c.id || c.sub);
   await env.DB.prepare('INSERT INTO users (id, name, username, picture, created) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (id) DO UPDATE SET name = excluded.name, username = excluded.username')
@@ -468,7 +470,7 @@ async function share(env, me, id, body) { // yangi kitob avval faqat o'zida tura
       throw new Bad(507, `Bir kishi ${max} tagacha kitob yuklay oladi`);
     }
   }
-  if (had.hash !== hash) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
+  if (had.hash !== hash && !id.startsWith('gutenberg:')) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
   const old = await env.FILES.get(key, 'stream'); // oldingi yuklash yarmida uzilgan bo'lsa, fayl qayta yoziladi
   if (old) await old.cancel?.(); else await env.FILES.put(key, body);
 }
@@ -580,12 +582,18 @@ async function adminBooks(req, env, me, id, part) {
 }
 const list = async q => (await q.all()).results, ids = l => JSON.stringify(l.map(x => x.id));
 // foydalanuvchilar: sahifada 30 tadan. Faqat sonlar va vaqtlar; belgi matni, kalit, tarjima, o'qilgan joy berilmaydi
+async function adminAccess(req, env) { // katalogni odamga ochish yoki yopish
+  if (req.method !== 'PUT') throw new Bad(404, 'Topilmadi');
+  const q = await data(req, 1024), l = await list(env.DB.prepare('SELECT id FROM users'));
+  for (const u of l) if (await uidOf(u.id) === q.uid) { await env.DB.prepare('UPDATE users SET kat = ? WHERE id = ?').bind(q.cat ? 1 : null, u.id).run(); return { ok: 1 } }
+  throw new Bad(404, 'Foydalanuvchi topilmadi');
+}
 async function adminUsers(req, env) {
   if (req.method !== 'POST') throw new Bad(404, 'Topilmadi');
   const q = await data(req, 4096), size = 30, page = Math.max(0, Math.floor(+q.page || 0));
   const find = String(q.q || '').trim().replace(/^@/, '').slice(0, 60), like = '%' + find.replace(/[\\%_]/g, '\\$&') + '%';
   const where = find ? "WHERE name LIKE ?1 ESCAPE '\\' OR username LIKE ?1 ESCAPE '\\'" : '', args = find ? [like] : [];
-  const select = (cols, order) => list(env.DB.prepare(`SELECT id, name, username, created${cols} FROM users ${where} ORDER BY ${order} LIMIT ${size + 1} OFFSET ${page * size}`).bind(...args));
+  const select = (cols, order) => list(env.DB.prepare(`SELECT id, name, username, created, kat${cols} FROM users ${where} ORDER BY ${order} LIMIT ${size + 1} OFFSET ${page * size}`).bind(...args));
   let tracked = true, l;
   try { l = await select(', seen', q.sort === 'active' ? 'seen DESC, created DESC' : 'created DESC') } catch { tracked = false; l = await select('', 'created DESC') }
   const more = l.length > size; l = l.slice(0, size);
@@ -598,10 +606,10 @@ async function adminUsers(req, env) {
   const used = by(await list(env.DB.prepare("SELECT user, n FROM usage WHERE day = ?2 AND user IN (SELECT j.value || k.value FROM json_each(?1) j, json_each('[\"#t\",\"#e\",\"#g\"]') k)").bind(who, Math.floor(Date.now() / DAY))));
   const count = kind => id => Math.min(used.get(id + '#' + kind)?.n || 0, SHARED[kind][0]), // chegaradan keyingi urinishlar ko'rsatilmaydi
     t = count('t'), e = count('e'), g = count('g'), owner = await ownerId(env);
-  return { page, more, tracked, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: l.map(u => ({
-    uid: u.id === owner ? 'owner' : undefined, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
+  return { page, more, tracked, caps: { t: SHARED.t[0], e: SHARED.e[0], g: SHARED.g[0] }, users: await Promise.all(l.map(async u => ({
+    uid: u.id === owner ? 'owner' : await uidOf(u.id), cat: !!u.kat, name: u.name || '', username: u.username || '', created: u.created, seen: u.seen || null, read: shelf.get(u.id)?.read || null,
     books: shelf.get(u.id)?.books || 0, marks: shelf.get(u.id)?.marks || 0, uploads: up.get(u.id)?.n || 0, size: up.get(u.id)?.size || 0,
-    key: keyed.has(u.id), used: { t: t(u.id), e: e(u.id), g: g(u.id) } })) };
+    key: keyed.has(u.id), used: { t: t(u.id), e: e(u.id), g: g(u.id) } }))) };
 }
 const statsMemo = new WeakMap(); // og'ir so'rovlar bir necha daqiqa eslab qolinadi (server nusxasi xotirasida)
 async function adminStats(req, env) {
@@ -665,7 +673,7 @@ async function gutenberg(me, id) {
 }
 async function admin(req, env, me, what, id, part) {
   if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
-  if (what === 'gutenberg' && req.method === 'GET' && !part) return gutenberg(me, id);
+  if (what === 'access' && !id) return adminAccess(req, env);
   if (what === 'books') return adminBooks(req, env, me, id, part);
   if (what === 'users' && !id) return adminUsers(req, env);
   if (what === 'stats' && !id) return adminStats(req, env);
@@ -771,6 +779,8 @@ async function books(req, env, me, id, part, ctx) {
     throw new Bad(409, 'Belgilar boshqa qurilmadan o‘zgardi, qayta urinib ko‘ring');
   }
   if (part === 'file' || part === 'cover') {
+    const gut = id.startsWith('gutenberg:'); // bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
+    if (gut && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
     const mine = await env.DB.prepare('SELECT file, cover FROM books WHERE user = ? AND id = ? AND deleted = 0').bind(me.id, id).first();
     if (!mine) throw new Bad(404, 'Kitob topilmadi');
     if (m === 'PUT') {
@@ -780,7 +790,7 @@ async function books(req, env, me, id, part, ctx) {
       if (part === 'file') {
         if (h[0] !== 0x50 || h[1] !== 0x4b) throw new Bad(400, 'Bu EPUB emas');
         const added = await share(env, me, id, body);
-        if (added && !me.owner) ctx.waitUntil(announce(env, me, added.title).catch(e => console.log('announce', String(e).slice(0, 100))));
+        if (added && !me.owner && !gut) ctx.waitUntil(announce(env, me, added.title).catch(e => console.log('announce', String(e).slice(0, 100))));
       } else { // muqovani faqat kitobni yuklagan odam, bir marta qo'yadi
         const l = await env.DB.prepare('SELECT user, cover FROM library WHERE id = ?').bind(id).first();
         if (l && l.user === me.id && !l.cover) { // muqova ham umumiy va shaxsiy joydan oladi: chegara shu yozuvning o'zida tekshiriladi
@@ -829,6 +839,10 @@ async function route(req, env, ctx) {
   if (p[0] === 'key') return keys(req, env, me);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
+  if ((p[0] === 'catalog' || p[0] === 'admin' && p[1] === 'gutenberg') && m === 'GET') { // ikkinchisi: eski ochiq sahifalar
+    if (!catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
+    return gutenberg(me, p[0] === 'catalog' ? p[1] : p[2]);
+  }
   if (p[0] === 'admin') return admin(req, env, me, p[1], p[2], p[3]);
   throw new Bad(404, 'Topilmadi');
 }

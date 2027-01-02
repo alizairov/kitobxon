@@ -1,4 +1,7 @@
 """Katalog ro'yxati (catalog/top.json va all.json): Project Gutenberg'ning ochiq katalogidan (CSV, ma'lumotlari umumiy mulk).
+Kitob: [raqam, nom, muallif, janrlar biti, betlar (275 so'z), o'qish yengilligi]; oxirgi ikkitasi noma'lum bo'lsa yo'q.
+Yengillik: Flesch bali (katta = oson). She'r va pyesada -15, 1700-yildan oldingi muallifda -15: formula ularni oson deb adashadi; uzun kitobga -12 gacha, bolalarnikiga +3.
+tools/olchov.tsv (raqam, so'z soni, bal): CORGIS Classics to'plamidan (github.com/corgis-edu/corgis).
 Ishga tushirish: python3 tools/katalog.py catalogue.csv
 CSV: https://github.com/datasets/gutenberg-catalogue (data/catalogue.csv). TOP: gutenberg.org/browse/scores/top, 2027-01-02."""
 import csv, json, re, sys
@@ -33,6 +36,10 @@ def author(a):  # "Austen, Jane, 1775-1817; ..." -> "Jane Austen"
 def title(t):
     t = re.split(r'\s*[\r\n]+\s*', t.strip())[0]
     return re.sub(r'\s+', ' ', t)[:140].strip(' :;,')
+stat = {int(a): (int(b), int(c)) for a, b, c in (l.rstrip('\n').split('\t') for l in open('tools/olchov.tsv'))}
+key = lambda b: (re.sub(r'\W+', '', re.split(r'[;:(]', b[1])[0].lower()).removeprefix('the'), b[2])
+old, hard = {}, sum(1 << i for i, g in enumerate(G) if g[0] in ('poetry', 'drama'))
+kids = sum(1 << i for i, g in enumerate(G) if g[0] == 'kids')
 rank = {int(x): i for i, x in enumerate(dict.fromkeys(TOP))}
 rows, big = [], {}
 src = [r for r in csv.DictReader(open(sys.argv[1], encoding='utf-8')) if r['type'] == 'Text' and r['language'] == 'en' and r['title'].strip()]
@@ -42,13 +49,14 @@ big.pop('', 0)
 for r in src:
     i, s, a, t = int(r['id']), [x.strip() for x in r['bookshelves'].split(';')], author(r['authors']), title(r['title'])
     if a in ('Various', 'Anonymous', 'Unknown'): a = {'Various': 'Turli mualliflar'}.get(a, 'Muallifi noma’lum')
+    old[i] = bool(re.search(r'BCE|, (?:active )?(?:approximately )?(?:\d{1,3}|1[0-6]\d\d)\??-', r['authors']))
     part = bool(re.search(r'\b(vol(ume)?|part|book|no|number|index|complete works|chapters?)\b\.?\s*[\divxlc]+|\bindex of\b|\bquotes and images\b', t, re.I))
     sc = 4 * (C + 'Classics of Literature' in s) + 5 * ('Best Books Ever Listings' in s) + 3 * ('Harvard Classics' in s) + 3 * (a in big) + (i < 6000) - 6 * part
     rows.append(((0, rank[i]) if i in rank else (1, -sc, i), [i, t, a, mask(s)]))
 rows.sort(key=lambda x: x[0])
 books, seen, late = [], set(), []
 for _, b in rows:  # bir asarning takror nashrlari oxiriga o'tadi
-    k = (re.sub(r'\W+', '', re.split(r'[;:(]', b[1])[0].lower()).removeprefix('the'), b[2])
+    k = key(b)
     (late if k in seen else books).append(b); seen.add(k)
 dump = lambda f, x: open(f, 'w', encoding='utf-8').write(json.dumps(x, ensure_ascii=False, separators=(',', ':')))
 top = books[:1000]; rest = books[1000:]
@@ -56,8 +64,14 @@ for g in range(len(G)):  # har bo'limda kamida 30 ta
     have = sum(b[3] >> g & 1 for b in top)
     add = [b for b in rest if b[3] >> g & 1][:max(0, 30 - have)]; top += add; ids = {b[0] for b in add}; rest = [b for b in rest if b[0] not in ids]
 books = top + rest
+twin = {}
+for b in books + late:
+    if b[0] in stat and b[2]: twin.setdefault(key(b), stat[b[0]])  # shu asarning boshqa nashri: hajmi va tili deyarli bir xil
+for b in books + late:
+    s = stat.get(b[0]) or twin.get(key(b))
+    if s: b += [max(1, round(s[0] / 275)), max(0, min(100, round(s[1] - 15 * bool(b[3] & hard) - 15 * old[b[0]] + 3 * bool(b[3] & kids) - min(12, s[0] / 275 / 50))))]
 n = len(books) + len(late)
-dump('catalog/top.json', {'v': 1, 'total': n, 'genres': [[k, t] for k, t, _ in G], 'books': top})
+dump('catalog/top.json', {'v': 2, 'total': n, 'genres': [[k, t] for k, t, _ in G], 'books': top})
 dump('catalog/all.json', {'books': books + late})
 print(n, 'takror', len(late))
 for g, (k, t, _) in enumerate(G): print(t, sum(b[3] >> g & 1 for b in top), [b[1][:28] for b in top if b[3] >> g & 1][:5])
