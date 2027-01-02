@@ -1,17 +1,19 @@
 # Arabcha katalog: tanlov siyosati
 
 Talab: diniy kitoblar Hanafiy mazhabi va Moturidiy aqidasiga (Movarounnahrda tushunilgan Ahli sunna val-jamoa) zid bo‘lmasin.
-Ro‘yxatni o‘zgartirish: shu faylni o‘qing, `ruxsat.txt` / `taqiq.txt` ni tahrirlang, keyin `python3 tools/katalog_ar.py`.
+Ro‘yxatni o‘zgartirish: `taqiq.txt` ni tahrirlang, keyin `python3 tools/katalog_ar.py`.
 
 ## Qoidalar
 
-1. **Dunyoviy kitoblar** (adabiyot, falsafa, ilm-fan, tarix, til, tarjimayi hol, sayohat): keng kiritiladi.
-2. **Diniy kitoblar**: faqat quyidagi oq ro‘yxat doirasida. Nomida diniy so‘z bor kitob o‘z-o‘zidan chiqarib qo‘yiladi va `tekshirish.txt` ga yoziladi; egasi ma’qullasa, raqamini `ruxsat.txt` ga qo‘shing.
-3. Shubha bo‘lsa, kiritilmaydi.
+1. **Egasining qarori: “hammasini olamiz, keyin tozalaymiz”.** Diniy nomli kitoblar ham katalogga kiradi; faqat `taqiq.txt` chiqaradi. Chiqarilganlar `tekshirish.txt` da ko‘rinadi.
+2. **Shia, zaydiy va ibodiy kutubxonalar** (OpenITI'dagi `Shia…`, `Rafed…`, `Zaydiyya…`, `ShamIbadiyya…`, shia tegi bor yozuvlar) `openiti.py` darajasida chiqariladi.
+3. **Tozalash:** `taqiq.txt` ga muallif nomi, kitob id'si yoki `openiti:<muallif URI>.` qo‘shing.
 
-Muhim: avtomatik saralash faqat **nomga** qaraydi. Nomida diniy so‘z yo‘q esse yoki maqolalar to‘plami ichida bahsli fikr bo‘lishi mumkin; bunday kitobni `taqiq.txt` ga qo‘shing.
+Muhim: katalog hali tekshirilmagan. Boshqa to‘plamlar orqali kirgan bahsli mualliflar yoki asarlar qolgan bo‘lishi mumkin.
 
 ## Oq ro‘yxat
+
+Tozalashda mo‘ljal (endi avtomatik saralanmaydi):
 
 - **Hanafiy fiqhi:** Quduriy; Marg‘inoniy «al-Hidoya»; Kosoniy «Badoe’»; Saraxsiy «al-Mabsut»; Ibn Obidin; Haskafiy; Mulla Xusrav; Ibn Nujaym; Shurunbuloliy «Nurul izoh», «Maroqil falah»; Tahtoviy; Maydoniy «al-Lubob»; Mavsiliy «al-Ixtiyor».
 - **Aqida (Moturidiy, Ash’ariy):** Moturidiy «at-Tavhid», «Ta’vilot»; Nasafiy «al-Aqoid» va Taftazoniy sharhi; Abul Mu’in Nasafiy «Tabsiratul adilla»; Tahoviy «al-Aqida» (Ibn Abil Izz sharhisiz); Sobuniy «al-Bidoya»; Bayoziy; Bojuriy; Sanusiy; Juvayniy; Boqilloniy; G‘azzoliy; Roziy; Iyjiy; Laqqoniy «Javharatut tavhid»; Said Fuda, Said Ramazon Butiy kabi zamonaviy sunniy olimlar.

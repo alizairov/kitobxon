@@ -11,13 +11,94 @@
 ابن حزم
 الشوكاني
 الزمخشري|الكشاف
-عبد الجبار
+القاضي عبد الجبار
 الكليني
 الطوسي|الاستبصار
-المجلسي
+محمد باقر المجلسي
 الخميني
 الطباطبائي
 سيد قطب
 المودودي
 # nomiga ko'ra: diniy bahsli yoki dinga qarshi ruhdagi asarlar
 hindawi:37164035
+# OpenITI muallif URI'lari ("openiti:<URI>." — shu muallifning hamma kitobi). Shia (imomiy):
+openiti:0203CaliRida.
+openiti:0220CaliIbnJacfar.
+openiti:0310Nawbakhti.
+openiti:0350IbnJahham.
+openiti:0420AbuQasimBusti.
+openiti:0500CabdWahidTamimiAmidi.
+openiti:0145MufaddalIbnCumarJucfi.
+openiti:0157AbuMikhnafAzdi.
+openiti:0274AhmadBarqi.
+openiti:0290IbnHasanSaffar.
+openiti:0320IbnMascudCayyashi.
+openiti:0329IbnIbrahimQummi.
+openiti:0329IbnCumarKashshi.
+openiti:0329IbnYacqubKulayni.
+openiti:0333IbnCuqdahKufi.
+openiti:0334IbnHamdanKhusaybi.
+openiti:0336IbnHumamIskafi.
+openiti:0352IbnIbrahimKufi.
+openiti:0368AbuGhalibZurari.
+openiti:0380IbnIbrahimNucmani.
+openiti:0381IbnBabawayhSaduq.
+openiti:0400IbnJarirTabariSaghir.
+openiti:0400IbnMuhammadKhazzaz.
+openiti:0401IbnAyyashJawhari.
+openiti:0406SharifRadi.
+openiti:0413ShaykhMufid.
+openiti:0436SharifMurtada.
+openiti:0447AbuSalahHalabi.
+openiti:0448SallarIbnCabdCaziz.
+openiti:0449AbuFathKarajiki.
+openiti:0460ShaykhTusi.
+openiti:0481IbnBarrajTarabulusi.
+openiti:0508FattalNaysaburi.
+openiti:0548IbnHasanTabarsi.
+openiti:0573IbnHibatAllahQutbDinRawandi.
+openiti:0656IbnAbiHadid.
+openiti:0664IbnTawus.
+openiti:0672NasirDinTusi.
+openiti:0705IbnYusufHilli.
+openiti:0726CallamaHilli.
+openiti:0740IbnDawudHilli.
+openiti:0786ShahidAwwal.
+openiti:0800IbnAbiHasanDaylami.
+openiti:0803BahaDinNiliNajafi.
+openiti:0813RajabIbnMuhammadBursi.
+openiti:0840QattanHilli.
+openiti:0855IbnTayyFaqacani.
+openiti:0900MuflihSaymari.
+openiti:0910IbnAbiJumhurAhsai.
+openiti:0955MuhammadKarakiHairi.
+openiti:0965ShahidThani.
+openiti:1107QadiSacidQummi.
+openiti:1173IbnCaliMusawiTustari.
+openiti:1373MuhammadHusaynKashifGhita.
+openiti:1389AghaBuzurgTihrani.
+openiti:1402SayyidTabatabai.
+openiti:1450NasirMakarimShirazi.
+openiti:1450MuhammadHadiYusufi.
+# ismoiliy va zaydiy:
+openiti:0286DaciQarmatiCabdan.
+openiti:0300IbnSulaymanKufi.
+openiti:0322AbuHatimRazi.
+openiti:0341MansurBiAllah.
+openiti:0346JacfarBinMansurYaman.
+openiti:0361AbuYacqubSijistani.
+openiti:0363QadiNucman.
+openiti:0386AhmadIbnIbrahimNaysaburi.
+openiti:0411HamidDinKirmani.
+openiti:0470MuayyadFiDinShirazi.
+openiti:0557IbrahimBinHusaynHamidi.
+openiti:0612CaliIbnWalidYamani.
+openiti:0626IbnHanzalaWadici.
+openiti:0872CimadDinIdris.
+# mu'taziliy, Najd maktabi va zamonaviy salafiy:
+openiti:0415QadiCabdJabbar.
+openiti:1233SulaymanSibtIbnCabdWahhab.
+openiti:1242IbnMuhammadIbnCabdWahhabNajdi.
+openiti:1420MuhammadNasirDinAlbani.
+# harakatsiz, tekshirilmagan Qur’on matni (mushaf o‘rniga o‘tmaydi)
+openiti:0001Quran.

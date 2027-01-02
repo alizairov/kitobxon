@@ -627,6 +627,12 @@ const tests = {
       const putU = async (tk, x) => { await w.call('PUT', '/books/vikimanba:otkan-kunlar', { token: tk, body: { title: 'x' } }); return (await w.call('PUT', '/books/vikimanba:otkan-kunlar/file', { token: tk, raw: x })).status };
       if (await putU(a, epub(3)) !== 200 || await putU(a, epub(4)) !== 200) return 'o‘zbekcha katalog kitobi: qayta yig‘ilgan nusxa rad etilmasin';
       if ((await w.call('GET', '/books/vikimanba:otkan-kunlar/file', { token: a })).buf[10] !== 3) return 'o‘zbekcha katalog kitobi: birinchi nusxa qoladi';
+      const oi = '/books/openiti:0001AbuTalibCabdManaf.Diwan.JK007501-ara1', putO = async (tk, x) => { await w.call('PUT', oi, { token: tk, body: { title: 'x' } }); return (await w.call('PUT', oi + '/file', { token: tk, raw: x })).status };
+      if (await putO(c, epub(5)) !== 403) return 'openiti: begona yukladi';
+      if (await putO(a, epub(5)) !== 200 || await putO(a, epub(6)) !== 200) return 'openiti: qayta yig‘ilgan nusxa rad etilmasin';
+      if ((await w.call('GET', oi + '/file', { token: a })).buf[10] !== 5) return 'openiti: birinchi nusxa qoladi';
+      if ((await w.call('GET', '/catalog/openiti:0001AbuTalibCabdManaf.Diwan.JK007501-ara1', { token: a })).status !== 400) return 'openiti serverdan olinmaydi';
+      if ((await w.call('PUT', '/library/openiti:0001AbuTalibCabdManaf.Diwan.JK007501-ara1', { token: a, body: { shared: true } })).status !== 200) return 'openiti ulashilmadi';
       await set(a, false); if ((await get(b)).status !== 403 || (await me(b)).cat) return 'yopilmadi';
     } finally { globalThis.fetch = real }
   },

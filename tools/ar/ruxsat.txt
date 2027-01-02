@@ -1,7 +1,0 @@
-# Nomida diniy so'z bor, lekin kiritiladigan kitoblar (egasi ma'qullagani). Har qatorda bitta id, # dan keyin izoh.
-hindawi:86402625 # Jibron «an-Nabiy»: badiiy asar
-hindawi:36384826 # pyesalar to'plami
-hindawi:53813195 # pyesalar to'plami
-wikisource:الأربعون النووية # oq ro'yxat: Navaviy
-wikisource:أيها الولد # oq ro'yxat: G'azzoliy
-wikisource:متن العقيدة الطحاوية # oq ro'yxat: Tahoviy matni

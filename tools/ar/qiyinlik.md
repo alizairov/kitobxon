@@ -4,6 +4,8 @@
 
 **Hajm:** bet = so‘z / 250 (inglizchada 275; arabcha so‘z zichroq). O‘qish vaqti: daqiqasiga 130 so‘z.
 
+OpenITI kitoblari (`openiti:`) yuklab o‘lchanmaydi: beti metama’lumotdagi so‘z sonidan (`tok_length` / 250, `openiti.py`), darajasi noma’lum.
+
 **Qiyinlik:** arabcha uchun Flesch kabi tayyor o‘lchov yo‘q, shuning uchun bu **o‘zimiz tuzgan taxminiy baho**; insonlar bahosi bilan tekshirilmagan.
 
 | Belgi | Nima | Vazn |
