@@ -9,7 +9,7 @@ sys.path.insert(0, D)
 import vikiteka as V
 WS, WD, WP = 'https://ru.wikisource.org/w/api.php', 'https://www.wikidata.org/w/api.php', 'https://%s.wikipedia.org/w/api.php'
 UP, OL_TOP, SIZE = 'https://upload.wikimedia.org/wikipedia/', 700, 330
-BAD = re.compile(r'\.(djvu|pdf|svg)(/|$)|logo|icon|wikisource|nuvola|question|portrait|signature|autograph|подпись|портрет', re.I)  # skan beti, belgi va muallif surati muqova emas
+BAD = re.compile(r'\.(djvu|pdf|svg)(/|$)|logo|icon|wikisource|nuvola|question|portrait|signature|autograph|подпись|портрет|museum|музе|музей|будинок|(?<!и)здани|\bдом\b|house.of|building|monument|памятник|memorial|мемориал|statue|могил|grave|tomb|церков|church|улиц|street|plaque|opera|stage|сцена', re.I)  # skan beti, belgi va muallif surati muqova emas
 def call(api, params):
     time.sleep(1)  # Vikimedia tez-tez so'rovni cheklaydi
     return V.get(api, urllib.parse.urlencode({**params, 'format': 'json', 'formatversion': 2}).encode())  # maxlag berilmaydi: Vikidata doim kechikkan bo'ladi va so'rov rad etilaveradi
@@ -37,6 +37,27 @@ def pages(api, titles, params):
 def thumb(p):  # sahifaning erkin rasmi: havola yo'li yoki ''
     s = p.get('thumbnail', {}).get('source', '').split('?')[0].replace('https://thumb.wikimedia.org/', 'https://upload.wikimedia.org/')  # yangi manzil; yo'l eskisida ham ochiladi
     return s[len(UP):] if s.startswith(UP) and not BAD.search(urllib.parse.unquote(s)) and p['thumbnail'].get('width', 0) >= 150 else ''
+# qo'lda ko'rib, muqovaga yaramagan rasmlar (fayl nomi bo'lagi): muallif portretlari va boshqa narsaning surati
+DENY = ('Nikolai_Semyonovich_Leskov_1892', 'Turgenev_1870s', 'Chekhov_by_serov', 'Korolenko_1887', 'Mayakovsky_and_Fedor_Tarasov', 'Engraving_Fonvizin1', 'M_K_Morozova', 'Ovchu_Pirim', 'RIAN_archive_855177', 'Emiliya,_Mikhail_Lermontov')
+def fname(v):  # "w:commons/thumb/a/ab/Nom.jpg/330px-Nom.jpg" -> Nom.jpg
+    p = urllib.parse.unquote(v[2:].split('?')[0]).split('/')
+    return p[4] if p[1] == 'thumb' and len(p) > 4 else p[-1]
+def clean(out):
+    """yaroqsiz rasmlarni o'chiradi: nomi, DENY va Vikiombordagi turkumi/GPS belgisi bo'yicha"""
+    for t in [t for t, v in out.items() if v[0] == 'w']:
+        out[t] = out[t].split('?')[0]
+        if BAD.search(fname(out[t])) or any(d in fname(out[t]) for d in DENY): print('  chiqdi (nomi)', t, fname(out[t])[:80], flush=True); del out[t]
+    names = {fname(v) for t, v in out.items() if v[0] == 'w' and t not in CHECKED}; gone = set()
+    for part in V.batches(sorted(names)):
+        try: q = call('https://commons.wikimedia.org/w/api.php', {'action': 'query', 'titles': '|'.join('File:' + f for f in part), 'prop': 'imageinfo', 'iiprop': 'extmetadata', 'iiextmetadatafilter': 'Categories|GPSLatitude'}).get('query', {})
+        except Exception as e: print('XATO commons', str(e)[:120], flush=True); continue
+        back = {x['to']: x['from'] for x in q.get('normalized', [])}
+        for p in q.get('pages', []):
+            i = (p.get('imageinfo') or [{}])[0]; cats = str((i.get('extmetadata') or {}).get('Categories', {}).get('value', ''))
+            if V.is_place(i) or re.search(r'portrait (paint|photo)|portraits of', cats, re.I): gone.add(back.get(p['title'], p['title'])[5:].replace(' ', '_'))
+    for t in [t for t, v in out.items() if v[0] == 'w' and fname(v) in gone]: print('  chiqdi (turkumi)', t, fname(out[t])[:80], flush=True); del out[t]
+    CHECKED.update(out)
+CHECKED = set()
 norm = lambda t: re.sub(r'[^a-zа-я0-9]+', ' ', t.lower().replace('ё', 'е')).strip()
 def stage(books, out, with_ol):
     """bir bo'lak kitob uchun muqova qidiradi, topilganini out ga yozadi"""
@@ -103,11 +124,12 @@ def main():
     f = os.path.join(ROOT, 'catalog', 'ru-muqova.json')
     out = json.load(open(f, encoding='utf-8'))['c'] if os.path.exists(f) else {}
     have = {b[0][9:] for b in books}; out = {t: v for t, v in out.items() if t in have}
+    clean(out); save(out, 'eskilari tekshirildi')
     a = 0
     for n, size in enumerate((300, 1200, 3000, 5000, 10 ** 6)):  # boshidagi (eng ommabop) kitoblar oldin
         part = [b for b in books[a:a + size] if b[0][9:] not in out]; a += size
         if not part: continue
-        stage(part, out, n < 2)
+        stage(part, out, n < 2); clean(out)
         save(out, f'{min(a, len(books))}/{len(books)} kitob ko‘rildi; birinchi 100 tadan {sum(b[0][9:] in out for b in books[:100])} tasida bor')
         if a >= len(books): break
     for b in books[:40]: print(' ', b[0][9:], '->', out.get(b[0][9:], '—')[:110])
