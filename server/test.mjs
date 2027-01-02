@@ -537,6 +537,19 @@ const tests = {
     for (const t of [c, a]) { await w.call('PUT', '/books/priv', { token: t, body: { title: 'x' } }); if ((await w.call('GET', '/books/priv/file', { token: t })).status === 200) return '/books orqali berildi' }
     if ((await w.call('POST', '/library/priv', { token: c })).status !== 404) return 'yopiq kitob olindi';
   },
+  async 'ega kitob faylini tozalangan nusxaga almashtiradi; asl nusxa zaxirada, boshqalarga yopiq'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2);
+    await add(w, a, 'mine', epub(1)); const put = (t, raw, id = 'mine') => w.call('PUT', `/admin/books/${id}/file`, { token: t, raw });
+    const hash = w.db.prepare('SELECT hash FROM library WHERE id = ?').get('mine').hash;
+    if ((await put(b, epub(2))).status !== 403) return 'begona almashtirdi';
+    if ((await put(a, new Uint8Array([1, 2, 3, 4]))).status !== 400) return 'EPUB emas';
+    if ((await put(a, epub(2), 'yoq')).status !== 404) return 'yo‘q kitob';
+    for (const n of [2, 3]) { const r = await put(a, epub(n)); if (r.status !== 200) return 'almashmadi ' + r.status }
+    const r = w.db.prepare('SELECT hash, size FROM library WHERE id = ?').get('mine');
+    if (r.hash !== hash || r.size !== epub(3).byteLength) return 'yozuv ' + JSON.stringify(r);
+    if ((await w.call('PUT', '/books/mine/file', { token: a, raw: epub(1) })).status !== 200) return 'asl faylni qayta yuklash';
+    if ((await w.call('GET', '/admin/books/mine/file', { token: a })).status !== 200) return 'o‘qilmadi';
+  },
   async 'umumiy kutubxona faqat egaga: kim yuklagan, kim qancha o‘qigan; hammaga faqat ega ochadi'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3);
     await add(w, a, 'mine', epub(1)); await add(w, b, 'theirs', epub(2)); await add(w, b, 'gutenberg:5', epub(3));
