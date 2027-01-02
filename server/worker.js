@@ -856,6 +856,15 @@ async function sendFile(env, id, part) {
   const type = metadata?.type || '', safe = part === 'file' ? 'application/epub+zip' : /^image\/(png|jpe?g|gif|webp)$/.test(type) ? type : 'application/octet-stream';
   return new Response(value, { headers: { 'content-type': safe, 'x-content-type-options': 'nosniff', 'cache-control': 'private, no-store' } });
 }
+// Butunlay o'chirish navbati: genre ichida "purge" kaliti turgan kitob (egasi o'chirishni buyurgan) fayli, muqovasi va javon yozuvlari bilan o'chadi. Har ishga tushishda n tadan
+async function purge(env, n) {
+  const l = await list(env.DB.prepare("SELECT id FROM library WHERE instr(',' || COALESCE(genre, '') || ',', ',purge,') > 0 LIMIT ?").bind(n));
+  for (const { id } of l) {
+    await Promise.all(['file', 'cover', 'file.asl'].map(async k => store(env).delete(await libKey(id, k))));
+    await env.DB.batch([env.DB.prepare('DELETE FROM books WHERE id = ?').bind(id), env.DB.prepare('DELETE FROM library WHERE id = ?').bind(id)]);
+  }
+  return l.length;
+}
 const takeDown = (env, id) => env.DB.prepare('UPDATE library SET hidden = CASE hidden WHEN 0 THEN 2 WHEN 1 THEN 3 ELSE hidden END WHERE id = ?').bind(id).run();
 /* ---------- Faollik: oxirgi kirgan vaqt (users.seen) va kunlik faollar (daily). Bir odamga soatiga ko'pi bilan bir marta yoziladi.
    Ustun yoki jadval hali qo'shilmagan bo'lsa, xato jim o'tkaziladi va sayt eskidek ishlaydi ---------- */
@@ -1518,5 +1527,6 @@ export default {
   async scheduled(event, env, ctx) {
     await digest(env).catch(e => console.error('news', String(e))); // avval xabar: belgi yozilgach xabarlar murojaat chegarasiga urilmasin
     await moveJob(env, 8);
+    await purge(env, 40).catch(e => console.error('purge', String(e)));
   },
 };
