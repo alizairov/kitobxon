@@ -1,0 +1,32 @@
+name: Arabcha katalog o'lchovi
+# arabcha kitoblarning hajmi va qiyinligi (tools/ar/qiyinlik.md); natija shu tarmoqqa commit qilinadi
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/ar/**', 'tools/katalog_ar.py', '.github/workflows/katalog-ar.yml']
+permissions:
+  contents: write
+  pages: write   # GITHUB_TOKEN commiti saytni o'zi qayta chiqarmaydi, shuning uchun alohida so'raladi
+concurrency: {group: 'katalog-ar-${{ github.ref }}'}
+jobs:
+  olchov:
+    runs-on: ubuntu-latest
+    timeout-minutes: 345
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - run: |
+          python tools/katalog_ar.py
+          python -u tools/ar/olchov.py
+          python tools/katalog_ar.py
+      - name: Saqlash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "Claude" && git config user.email "noreply@anthropic.com"
+          git add catalog/ar.json tools/ar
+          git diff --cached --quiet && exit 0
+          git commit -qm "Arabcha katalog: kitoblarning hajmi va darajasi o‘lchandi"
+          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; [ $i = 5 ] && exit 1; sleep $((i*7)); done
+          if [ "$GITHUB_REF_NAME" = main ]; then gh api -X POST "repos/$GITHUB_REPOSITORY/pages/builds" || echo "::warning::Sayt qayta chiqarilmadi: keyingi commitda chiqadi"; fi

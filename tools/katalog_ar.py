@@ -1,8 +1,9 @@
 """Arabcha katalog ro'yxati (catalog/ar.json). Ma'lumot fayllari va tanlov qoidalari: tools/ar/ (policy.md).
-Kitob: [id, nom, muallif, janrlar biti, betlar (0: noma'lum), davr (1: klassik, 0: zamonaviy)]; id "hindawi:<raqam>" yoki "wikisource:<sahifa nomi>".
-top.json dan farqi: id satr (manba shu oldqo'shimchadan bilinadi), 6-element o'qish yengilligi emas, davr. Tartib: janr va mualliflar navbatma-navbat (tavsiya tartibi).
+Kitob: [id, nom, muallif, janrlar biti, betlar (0: noma'lum), davr (1: klassik, 0: zamonaviy), o'qish yengilligi (0–100, null: noma'lum)]; id "hindawi:<raqam>" yoki "wikisource:<sahifa nomi>".
+top.json dan farqi: id satr (manba shu oldqo'shimchadan bilinadi), 6-element davr, yengillik 7-elementda.
+"cut": daraja chegaralari [boshlang'ich, o'rta] — yengillik bo'yicha yuqori 30% boshlang'ich, quyi 30% yuqori daraja. Tartib: janr va mualliflar navbatma-navbat (tavsiya tartibi).
 Hindawi (Hindawi Foundation) kitoblari endi safahat.org da; EPUB: downloads.hindawi.org/books/<raqam>.epub. Yangi kitob qo'shish: tegishli txt ga "raqam|nom" qatori.
-Betlar: tools/ar/hajm.tsv (id<TAB>so'zlar soni) bo'lsa shundan hisoblanadi (275 so'z = 1 bet), bo'lmasa noma'lum.
+Betlar va yengillik: tools/ar/hajm.tsv dan (tools/ar/olchov.py yozadi, qiyinlik.md), yozuv bo'lmasa noma'lum.
 Ishga tushirish: python3 tools/katalog_ar.py"""
 import json, os, re
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ar')
@@ -28,7 +29,11 @@ def read():
         yield 'wikisource:' + t, t, a, g, e
 allow = {l.split('#')[0].strip() for l in lines('ruxsat.txt')}
 deny = [l.split('|') for l in lines('taqiq.txt')]
-words = dict(l.split('\t') for l in lines('hajm.tsv')) if os.path.exists(os.path.join(D, 'hajm.tsv')) else {}
+size = {}  # id -> (betlar, yengillik yoki None)
+if os.path.exists(os.path.join(D, 'hajm.tsv')):
+    for l in open(os.path.join(D, 'hajm.tsv'), encoding='utf-8'):
+        if l.strip() and not l.startswith('#'):
+            p = l.rstrip('\n').split('\t'); size[p[0]] = (int(p[2]), int(p[3]) if p[3] else None)
 books, review, seen = [], [], set()
 for i, title, author, genre, era in read():
     if i in seen: continue
@@ -36,7 +41,8 @@ for i, title, author, genre, era in read():
     # "muallif" yoki "muallif|nom qismi" yoki aniq id
     if any(i == d[0] or (d[0] in author and (len(d) == 1 or d[1] in title)) for d in deny): review.append(('taqiq', i, title, author)); continue
     if i not in allow and DIN.search(bare(title)): review.append(('diniy', i, title, author)); continue
-    books.append([i, title, author, genre, round(int(words.get(i, 0)) / 275), int(era == 'k')])
+    pages, ease = size.get(i, (0, None))
+    books.append([i, title, author, genre, pages, int(era == 'k'), ease])
 # tartib: har muallif/bo'limning navbatdagi kitobi, shunda ro'yxat boshi rang-barang bo'ladi
 turn, order = {}, []
 for n, b in enumerate(books):
@@ -47,8 +53,10 @@ used = [(k, t) for k, t in G if any(b[3] == k for b in books)]  # bo'sh janr tug
 bit = {k: 1 << n for n, (k, _) in enumerate(used)}
 for b in books: b[3] = bit[b[3]]
 root = os.path.dirname(os.path.dirname(D))
+ease = sorted(b[6] for b in books if b[6] is not None)
+cut = [ease[len(ease) * 7 // 10], ease[len(ease) * 3 // 10]] if ease else [80, 66]
 with open(os.path.join(root, 'catalog', 'ar.json'), 'w', encoding='utf-8') as f:
-    f.write(json.dumps({'v': 1, 'total': len(books), 'genres': [list(g) for g in used], 'books': books}, ensure_ascii=False, separators=(',', ':')))
+    f.write(json.dumps({'v': 2, 'cut': cut, 'total': len(books), 'genres': [list(g) for g in used], 'books': books}, ensure_ascii=False, separators=(',', ':')))
 with open(os.path.join(D, 'tekshirish.txt'), 'w', encoding='utf-8') as f:
     f.write('# Katalogga kirmagan kitoblar (tools/katalog_ar.py yozadi). Ma’qullanganini id bo‘yicha ruxsat.txt ga qo‘shing.\n')
     f.writelines(f'{why}\t{i}\t{t}\t{a}\n' for why, i, t, a in review)
