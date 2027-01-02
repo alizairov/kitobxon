@@ -215,7 +215,7 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
 @media(max-width:700px){#shelf{padding-block:30px 8px;gap:26px 18px;grid-template-columns:repeat(2,minmax(0,1fr))}#shelf .head{align-items:flex-start}.plus{height:44px;padding:0 16px 0 11px;font-size:15px;white-space:nowrap}#lib .grid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:26px 18px!important}.touch .hero .open{display:none}.touch .hero .wrap{min-height:0;padding-block:26px 30px}}
 
 /* ---------- Katalog (Gutenberg, arabcha manbalar va o'zbekcha Vikimanba): faqat sayt egasiga ---------- */
-#klang{display:flex;gap:4px;justify-self:end;grid-column:1/-1}#klang button{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:15px}#klang [aria-pressed=true]{background:var(--tip);border-color:var(--tip);color:var(--tipink);font-weight:600}@media(max-width:700px){#klang{justify-self:start}}
+#klang{display:flex;gap:4px;justify-self:end;grid-column:1/-1}#klang button{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:15px}#klang small{font-size:13px;opacity:.7;font-weight:400}#klang [aria-pressed=true]{background:var(--tip);border-color:var(--tip);color:var(--tipink);font-weight:600}@media(max-width:700px){#klang{justify-self:start}}
 .kc.ar{direction:rtl;text-align:right;font-family:"Noto Naskh Arabic Variable","Literata Variable",serif}.kc.ar>b,.kc.ar>span{font-family:"Noto Naskh Arabic Variable","Literata Variable",serif;line-height:1.7}.kc.ar>.ksrc{direction:ltr;font:13px "Figtree Variable",sans-serif;color:var(--soft);text-align:right}
 .kgrid.ar,.krow.ar{direction:rtl}#kd h2.ar,#kd p.ar{font-family:"Noto Naskh Arabic Variable","Literata Variable",serif;line-height:1.7}
 #katin{padding-top:32px}#recent[hidden]+#katin{padding-top:36px}#katin:not([hidden])+#shelf:not([hidden]){padding-top:32px}
@@ -1118,12 +1118,14 @@ async function uzBook(b,own,step){ // katalogdagi kitobni Vikimanbadan yig'ib, E
 /* ---------- Katalog: inglizcha (Project Gutenberg) va arabcha (Hindawi, Vikimanba) kitoblar, faqat sayt egasiga. Ro'yxatlar saytning o'z catalog/ papkasidan olinadi ----------
    Arabcha yozuv (catalog/ar.json): [id "manba:...", nom, muallif, janrlar biti, betlar (0: noma'lum), davr (1: klassik)]; inglizchada id raqam, 6-element o'qish yengilligi */
 const kat={lang:'en',keep:{},src:'',era:0,top:null,all:null,genres:[],err:false,aerr:false,ap:null,g:null,q:'',lv:0,sz:0,by:'pop',l:[],n:0,y:0,on:null,see:null,mine:new Set(),t:0}; // g: null - qatorlar, -1 - ommaboplar, 0.. - janr
+/*KATN*/
+const katN=l=>{if(l!=='uz')return KAT_N[l]||0;try{const n=JSON.parse(localStorage.kitobxonUz||'null')?.books?.length;if(n)return n}catch{}return 143}; // har tildagi kitoblar soni (o'zbekchasi: oxirgi yig'ilgan ro'yxatdan)
 const katOwner=()=>!!(cloud.on&&cloud.token&&(cloud.user?.owner||cloud.user?.cat)), isAr=()=>kat.lang==='ar', isUz=()=>kat.lang==='uz', uzB=b=>typeof b[0]==='string'&&b[0].startsWith('vikimanba:'), arB=b=>typeof b[0]==='string'&&!uzB(b), gid=b=>typeof b[0]==='string'?b[0]:'gutenberg:'+b[0], num3=n=>String(n).replace(/\B(?=(\d{3})+$)/g,' ');
 const katNorm=t=>t.normalize('NFD').replace(/\p{M}|['’‘ʻʼ]/gu,'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,' ').trim();
 function katIn(){ // bosh sahifadagi kirish tugmasi
   const box=$('#katin');box.hidden=!katOwner();if(box.hidden)return box.replaceChildren();if(box.firstChild)return;
   const b=el('button','kin');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500C4 4.700 4.700 4 5.500 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 5.500c0-.800-.700-1.500-1.500-1.500H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>';
-  const t=el('span');t.append(el('b','','Katalog'),el('span','',cloud.user.owner?'Inglizcha, arabcha va o‘zbekcha bepul kitoblar':'61 000 dan ortiq bepul inglizcha kitob'),...(cloud.user.owner?[el('small','','sizga va siz ruxsat berganlarga ko‘rinadi')]:[]));b.append(t,el('i','','›'));b.lastChild.setAttribute('aria-hidden','true');
+  const t=el('span');t.append(el('b','','Katalog'),el('span','',cloud.user.owner?'Inglizcha: '+num3(katN('en'))+' · arabcha: '+num3(katN('ar'))+' · o‘zbekcha: '+num3(katN('uz'))+' ta bepul kitob':num3(katN('en'))+' ta bepul inglizcha kitob'),...(cloud.user.owner?[el('small','','sizga va siz ruxsat berganlarga ko‘rinadi')]:[]));b.append(t,el('i','','›'));b.lastChild.setAttribute('aria-hidden','true');
   b.onclick=()=>{history.pushState({k:1},'','#katalog');Object.assign(kat,{g:null,q:'',lv:0,sz:0,src:'',era:0,by:'pop',y:0,on:null});home()};box.append(b);
 }
 function katRoute(){ // manzil #katalog bo'lsa va egasi bo'lsa, katalog ochiladi
@@ -1144,7 +1146,7 @@ function katShow(){
 const katJson=async f=>{const r=await fetch('catalog/'+f,{signal:AbortSignal.timeout(60000)});if(!r.ok)throw Error(r.status);const j=await r.json();if(!Array.isArray(j.books))throw Error('shakl');return j};
 let katT=null;
 function katTop(){if(katT)return;kat.err=false;katDraw();const lang=kat.lang,ar=lang==='ar',uz=lang==='uz';
-  katT=(uz?uzCatalog():katJson(ar?'ar.json':'top.json')).then(j=>{if(uz)kat.uzOwn=j.own;if(kat.lang!==lang)return;kat.top=j.books;kat.genres=j.genres||[];if(ar||uz)kat.all=j.books;katChips();katFlt()},()=>{if(kat.lang===lang)kat.err=true}).finally(()=>{katT=null;if(kat.lang!==lang&&!kat.top)return katTop();katDraw();if(kat.q||katOn())katAll()});
+  katT=(uz?uzCatalog():katJson(ar?'ar.json':'top.json')).then(j=>{if(uz){kat.uzOwn=j.own;katTabs()}if(kat.lang!==lang)return;kat.top=j.books;kat.genres=j.genres||[];if(ar||uz)kat.all=j.books;katChips();katFlt()},()=>{if(kat.lang===lang)kat.err=true}).finally(()=>{katT=null;if(kat.lang!==lang&&!kat.top)return katTop();katDraw();if(kat.q||katOn())katAll()});
 }
 function katAll(){ // katta ro'yxat faqat kerak bo'lganda yuklanadi (arabchada bitta fayl, katTop yuklaydi)
   if(kat.all||kat.ap||!kat.top||isAr()||isUz())return;kat.aerr=false;katTail();const lang=kat.lang;
@@ -1156,7 +1158,8 @@ function katLang(lang){ // har tilning ro'yxati, janri va qidiruvi o'zida saqlan
   if(kat.ap&&!kat.all)kat.ap=null;
   $('#kq').value=kat.q;katTabs();katChips();katFlt();katDraw();scrollTo(0,0);if(!kat.top)katTop();
 }
-function katTabs(){$('#klang').hidden=!cloud.user?.owner;$$('#klang button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.l===kat.lang));$('#kq').dir=isAr()?'auto':'ltr'}
+const KAT_L={en:'Inglizcha',ar:'Arabcha',uz:'O‘zbekcha'};
+function katTabs(){$('#klang').hidden=!cloud.user?.owner;$$('#klang button').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.l===kat.lang);const n=el('small','',num3(katN(b.dataset.l)));b.replaceChildren(KAT_L[b.dataset.l]+' ',n);b.setAttribute('aria-label',KAT_L[b.dataset.l]+', '+katN(b.dataset.l)+' ta kitob')});$('#kq').dir=isAr()?'auto':'ltr'}
 $$('#klang button').forEach(b=>b.onclick=()=>katLang(b.dataset.l));
 function katList(){
   const {lv,sz,by,src,era}=kat,ok=b=>(!lv||levelOf(b)===lv)&&(!sz||b[4]>=SIZES[sz][1]&&b[4]<SIZES[sz][2])&&(!src||String(b[0]).startsWith(src+':'))&&(!era||b[5]===(era===1?1:0)),l=katFind();

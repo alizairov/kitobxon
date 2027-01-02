@@ -28,6 +28,10 @@ open('tts/ort/ort-wasm-simd-threaded.mjs','w').write(j.replace(old,'maximum:glob
 info={'ort':json.load(open(ort+'package.json'))['version'],'wasm':os.path.getsize('tts/ort/ort-wasm-simd-threaded.wasm')}
 assert s.count('/*ORT*/')==1
 s=s.replace('/*ORT*/','const ORT='+json.dumps(info,separators=(',',':'))+';')
+# Katalogdagi kitoblar soni (kirish tugmasi va til yorliqlarida ko'rinadi)
+kn={'en':json.load(open('catalog/top.json'))['total'],'ar':len(json.load(open('catalog/ar.json'))['books'])}
+assert s.count('/*KATN*/')==1
+s=s.replace('/*KATN*/','const KAT_N='+json.dumps(kn,separators=(',',':'))+';')
 import hashlib,re
 # CSP: sahifadagi o'z skriptlari xeshi bilan ruxsat etiladi, kitobdan kelgan hech qanday skript ishlamaydi
 h=' '.join("'sha256-"+base64.b64encode(hashlib.sha256(m.encode()).digest()).decode()+"'" for m in re.findall(r'<script>(.*?)</script>',s,re.S))
