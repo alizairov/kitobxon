@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-Y4E+GkwLYQ8Xp88OuRaJReSKCpbdMCOeiVVJNcnsHvc='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-wSPO+3oWgoCHr3K04NY/fInpeKb6LUW6y8jhURK0s7E='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -1238,6 +1238,8 @@ addEventListener('drop',e=>{if(!e.dataTransfer.files.length)return;e.preventDefa
    Faqat 1956-yil va undan oldin vafot etgan (yoki mumtoz, jamoat mulkidagi) mualliflar kiradi: O'zbekistonda himoya muddati umr + 70 yil. ---------- */
 const UZ_API='https://wikisource.org/w/api.php?origin=*',UZ_PD=1956;
 const UZ_G=[['classic','Mumtoz adabiyot'],['modern','XX asr adabiyoti'],['novel','Romanlar'],['story','Hikoyalar'],['poetry','She’riyat'],['epic','Dostonlar'],['drama','Pyesalar'],['essay','Maqolalar'],['transl','Tarjimalar'],['kids','Bolalar uchun']];
+// Vikimanbada to'liq bo'lmagan matnlar kirmaydi: nashri tugallanmagan ("Bitmadi") asarlar va yirik dostonlarning faqat parchasi berilganlari
+const UZ_SKIP=new Set(['qozi-kaloni-shal-va-uning-bolalari','mahmudxoja-behbudiy-ii','bahrom-va-gulandom','xusrav-va-shirin','taashshuqnoma','gul-va-bulbul','sozlar-munozarasi','vomiq-va-uzro','yusuf-va-zulayho','shayboniynoma','latofatnoma','suhayl-va-guldursun','sabot-ul-ojizin','tohir-va-zuhra','qissai-sayfulmuluk','gulshan-ul-asror','maqsad-ul-atvor']);
 const BLOOM='https://bloom-parse-server-production.azurewebsites.net/parse/classes/',BLOOM_ID='R6qNTeumQXjJCMutAJYAwPtip1qBulkFyLefkCE5'; // Bloom Library'ning ochiq o'qish kaliti (saytining o'zida ham shu)
 const UZ_TOP=['otkan-kunlar','kecha-va-kunduz','alisher-navoiy-sherlar','zahiriddin-muhammad-bobur-sherlar','padarkush','abdulla-qodiriy-hikoyalar','abdulhamid-cholpon-sherlar','turkiy-guliston-yoxud-axloq','boborahim-mashrab-sherlar','uloqda','baxtsiz-kuyov','abdulhamid-cholpon-hikoyalar','furqat-sherlar','muqimiy-sherlar','usmon-nosir-sherlar','hamid-olimjon-asarlar','abdurauf-fitrat-asarlar','abdulla-avloniy-asarlar','muhammad-rizo-ogahiy-sherlar','lutfiy-sherlar','yorqin-oy','hamza-hakimzoda-niyoziy-sherlar','zavqiy-sherlar','jahon-otin-uvaysiy-sherlar','demon-iblis','bogchasaroy-fontani'];
 async function uzApi(p){
@@ -1283,7 +1285,7 @@ async function uzMake(){ // ro'yxatni Vikimanbadan yig'adi. Kitob: [id, nom, mua
   for(const t of ap){const w=aw.get(t);if(!w)continue;const d=parseInt(uzField(w,'deathyear'))||0,lic=(w.match(/\{\{\s*(PD[^}|]*)/)||[])[1]?.trim()||'';
     if(!(d?d<=UZ_PD:lic==='PD-old'))continue; // himoyadagi yoki sanasi noma'lum yangi mualliflar kirmaydi
     const name=(uzField(w,'firstname')+' '+uzField(w,'lastname')).trim()||t.slice(7);
-    A.push({key:t.slice(7),name,era:d>=1880?uzBit('modern'):uzBit('classic'),secs:uzSecs(w).map(s=>({h:s.h,l:s.l.map(x=>x[0]).filter(x=>len.has(x)||roots.has(x))})).filter(s=>s.l.length)})}
+    A.push({key:t.slice(7),name,era:d>=1880?uzBit('modern'):uzBit('classic'),secs:uzSecs(w).map(s=>({h:s.h,l:s.l.map(x=>x[0]).filter(x=>(len.has(x)||roots.has(x))&&!UZ_SKIP.has(uzSlug(x)))})).filter(s=>s.l.length)})}
   const W=[],own=new Set(),size=t=>(roots.get(t)||0)+(len.get(t)||0);
   for(const a of A)for(const s of a.secs)for(const t of s.l)if((roots.has(t)||size(t)>=18000)&&!own.has(t)){own.add(t);W.push({t,a,s:s.h})}
   const hd=await uzText(W.map(w=>w.t)),books=[],ids=new Set(),pages=b=>Math.max(1,Math.round(b/7/275));
@@ -1305,7 +1307,7 @@ async function uzMake(){ // ro'yxatni Vikimanbadan yig'adi. Kitob: [id, nom, mua
   const rank=b=>{const i=UZ_TOP.indexOf(b[0]);return i<0?UZ_TOP.length:i};
   books.sort((a,b)=>rank(a)-rank(b)||b[4]-a[4]);
   const kids=await uzBloom().catch(()=>[]); // bolalar kitoblari: bu manba ishlamasa ham, asosiy ro'yxat chiqadi
-  return {v:2,t:Date.now(),own:[...own],books:[...books.map(b=>['vikimanba:'+b[0],b[1],b[2],b[3],b[4],b[8]]),...kids]};
+  return {v:3,t:Date.now(),own:[...own],books:[...books.map(b=>['vikimanba:'+b[0],b[1],b[2],b[3],b[4],b[8]]),...kids]};
 }
 async function uzBloom(){ // Bloom Library'dagi o'zbekcha bolalar kitoblari: faqat Creative Commons litsenziyali, tayyor EPUB'i borlari. [id, nom, muallif, janr, bet, Bloom raqami, litsenziya]
   const get=async(c,q)=>{const r=await fetch(BLOOM+c+'?'+new URLSearchParams(q),{headers:{'X-Parse-Application-Id':BLOOM_ID},signal:AbortSignal.timeout(30000)});if(!r.ok)throw Error(r.status);return(await r.json()).results||[]};
@@ -1323,7 +1325,7 @@ async function uzBloom(){ // Bloom Library'dagi o'zbekcha bolalar kitoblari: faq
 }
 let uzP=null;
 function uzCatalog(){ // saqlangan ro'yxat 3 kun yaroqli; yangilab bo'lmasa, eskisi ishlatiladi
-  let old=null;try{old=JSON.parse(localStorage.kitobxonUz||'null');if(old?.v!==2||!Array.isArray(old.books))old=null}catch{}
+  let old=null;try{old=JSON.parse(localStorage.kitobxonUz||'null');if(old?.v!==3||!Array.isArray(old.books))old=null}catch{}
   const shape=j=>({genres:UZ_G,own:new Set(j.own),books:j.books.map(b=>[b[0],b[1],b[2],b[3],b[4],null,,,b[5]])});
   if(old&&Date.now()-old.t<3*864e5)return Promise.resolve(shape(old));
   return uzP||=uzMake().then(j=>{try{localStorage.kitobxonUz=JSON.stringify(j)}catch{}return shape(j)},e=>{if(old)return shape(old);throw e}).finally(()=>{uzP=null});
@@ -1366,7 +1368,7 @@ async function uzBook(b,own,step){ // katalogdagi kitobni Vikimanbadan yig'ib, E
         if(x.startsWith(t+'/')&&!subs.some(y=>y[0]===x))subs.push([x,[(m[2]||x.slice(t.length+1)).trim(),m[3].replace(/<[^>]*>|'{2,}/g,'').trim()].filter(Boolean).join('. ')])}
       groups.push({h:'',items:subs.length?subs:[[t,'']]})}
     else{const [k,sec]=s.slice(2).split('#'),w=at.get('Author:'+k);if(!w)continue;const name=(uzField(w,'firstname')+' '+uzField(w,'lastname')).trim()||k,g=many?{h:name,items:[]}:null;
-      for(const x of uzSecs(w)){if(sec!=null&&x.h!==sec)continue;const l=x.l.filter(i=>!own.has(i[0]));if(!l.length)continue;if(g)g.items.push(...l);else groups.push({h:src.length>1||sec==null?uzSec(x.h):'',items:l})}
+      for(const x of uzSecs(w)){if(sec!=null&&x.h!==sec)continue;const l=x.l.filter(i=>!own.has(i[0])&&!UZ_SKIP.has(uzSlug(i[0])));if(!l.length)continue;if(g)g.items.push(...l);else groups.push({h:src.length>1||sec==null?uzSec(x.h):'',items:l})}
       if(g?.items.length)groups.push(g)}
   }
   const items=groups.flatMap(g=>g.items),raw=await uzText(items.map(i=>i[0]));step?.(.1);
