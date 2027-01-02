@@ -14,7 +14,7 @@ TEXT = """Он ласково поманил к себе шпица и, когд
 — Время идёт быстро, а между тем здесь такая скука! — сказала она, не глядя на него."""
 
 # ilovadagidek gapma-gap o'qiladi
-SENTENCES = [s.strip() for s in re.split(r'(?<=[.!?])\s+(?!— и )|\n', TEXT) if s.strip()]
+SENTENCES = [s.strip() for s in re.split(r'(?<=[.!?])\s+(?!— [а-яё])|\n', TEXT) if s.strip()]
 
 def size_mb(path):
     if os.path.isfile(path): return round(os.path.getsize(path) / 1e6, 1)
