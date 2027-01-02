@@ -125,6 +125,7 @@ async function ownerId(env) {
 const EXTRA = '(SELECT k.key FROM keys k WHERE k.user = u.id) AS key, ' +
   // key_from: shu odamga kalitini ulashgan hisob (egasi ruxsati bilan bazada qo'yiladi)
   '(SELECT k.key FROM keys k WHERE k.user = u.key_from) AS lent, u.key_from, u.kat';
+const CAT_ID = /^(gutenberg|vikimanba):/; // katalogdan olingan kitoblar: inglizcha (Gutenberg) va o'zbekcha (Vikimanba, brauzerda yig'iladi)
 const catOk = u => !!(u.owner || u.kat); // Katalog: sayt egasi va u ruxsat bergan odamlar (users.kat)
 const uidOf = async id => (await sha('uid:' + id)).slice(0, 24);
 const profile = async (u, env) => ({ user: { name: u.name, username: u.username, uid: await uidOf(u.id), owner: !!u.owner, cat: catOk(u), bot: env.BOT_NAME }, literary: !!(u.key || u.lent || await ownerKey(env)), own: !!u.key });
@@ -470,7 +471,7 @@ async function share(env, me, id, body) { // yangi kitob avval faqat o'zida tura
       throw new Bad(507, `Bir kishi ${max} tagacha kitob yuklay oladi`);
     }
   }
-  if (had.hash !== hash && !id.startsWith('gutenberg:')) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
+  if (had.hash !== hash && !CAT_ID.test(id)) throw new Bad(409, 'Kutubxonada shu nomli boshqa kitob bor. Fayl nomini o‘zgartirib yuklang');
   const old = await env.FILES.get(key, 'stream'); // oldingi yuklash yarmida uzilgan bo'lsa, fayl qayta yoziladi
   if (old) await old.cancel?.(); else await env.FILES.put(key, body);
 }
@@ -779,7 +780,7 @@ async function books(req, env, me, id, part, ctx) {
     throw new Bad(409, 'Belgilar boshqa qurilmadan o‘zgardi, qayta urinib ko‘ring');
   }
   if (part === 'file' || part === 'cover') {
-    const gut = id.startsWith('gutenberg:'); // bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
+    const gut = CAT_ID.test(id); // bu nomdagi kitob hamma uchun bitta: uni faqat katalogi ochiq odam yuklaydi
     if (gut && m === 'PUT' && !catOk(me)) throw new Bad(403, 'Katalog siz uchun ochilmagan');
     const mine = await env.DB.prepare('SELECT file, cover FROM books WHERE user = ? AND id = ? AND deleted = 0').bind(me.id, id).first();
     if (!mine) throw new Bad(404, 'Kitob topilmadi');
