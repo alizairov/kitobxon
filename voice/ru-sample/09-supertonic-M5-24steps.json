@@ -1,0 +1,11 @@
+{
+ "engine": "Supertonic 3",
+ "voice": "M5",
+ "steps": 24,
+ "model_mb": 398.4,
+ "licence": "OpenRAIL-M (model), MIT (code)",
+ "audio_s": 46.7,
+ "compute_s": 12.3,
+ "rtf": 0.264,
+ "cpus": 4
+}
