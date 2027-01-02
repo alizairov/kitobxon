@@ -1,0 +1,10 @@
+{
+ "engine": "Piper",
+ "voice": "ru_RU-ruslan-medium",
+ "model_mb": 63.2,
+ "licence": "dataset: https://creativecommons.org/licenses/by-nc-sa/4.0/; engine piper1-gpl GPL-3.0",
+ "audio_s": 30.8,
+ "compute_s": 0.8,
+ "rtf": 0.025,
+ "cpus": 4
+}

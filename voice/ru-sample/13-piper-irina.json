@@ -1,0 +1,10 @@
+{
+ "engine": "Piper",
+ "voice": "ru_RU-irina-medium",
+ "model_mb": 63.2,
+ "licence": "dataset: Unknown; engine piper1-gpl GPL-3.0",
+ "audio_s": 42.3,
+ "compute_s": 1.0,
+ "rtf": 0.025,
+ "cpus": 4
+}
