@@ -19,3 +19,5 @@ CREATE INDEX IF NOT EXISTS users_seen ON users (seen);
 CREATE TABLE IF NOT EXISTS state (k TEXT PRIMARY KEY, v TEXT);
 -- saytda o'tkazilgan vaqt, soniyada: har odamga kuniga bitta qator (sec jami, read shundan kitob ochiq turgani, at oxirgi yozuv)
 CREATE TABLE IF NOT EXISTS spent (user TEXT NOT NULL, day INTEGER NOT NULL, sec INTEGER NOT NULL DEFAULT 0, read INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, day)) WITHOUT ROWID;
+-- token sarfi (egasining "Tokenlar" bo'limi): day Toshkent sutkasi, n so'rovlar, bad shundan muvaffaqiyatsizi, inp kirish, out chiqish, think o'ylash
+CREATE TABLE IF NOT EXISTS tokens (day INTEGER NOT NULL, svc TEXT NOT NULL, model TEXT NOT NULL, kind TEXT NOT NULL, src TEXT NOT NULL, n INTEGER NOT NULL DEFAULT 0, bad INTEGER NOT NULL DEFAULT 0, inp INTEGER NOT NULL DEFAULT 0, out INTEGER NOT NULL DEFAULT 0, think INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (day, svc, model, kind, src)) WITHOUT ROWID;
