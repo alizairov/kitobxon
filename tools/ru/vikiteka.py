@@ -156,7 +156,7 @@ def get(url, data=None):
         except (OSError, http.client.HTTPException, ValueError):
             if t == 6: raise
             after = ''
-        time.sleep(max(wait, int(after)) if after.isdigit() else wait)
+        time.sleep(min(90, max(wait, int(after)) if after.isdigit() else wait))  # Retry-After juda katta bo'lsa ham 90 soniyadan ortiq kutilmaydi
 
 def api(params):
     time.sleep(PAUSE)

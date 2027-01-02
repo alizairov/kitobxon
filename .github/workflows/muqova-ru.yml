@@ -1,28 +1,23 @@
 name: Ruscha kitoblar muqovasi
-# ochiq manbalardagi muqova rasmlariga havolalar (tools/ru/muqova.py); natija shu tarmoqqa commit qilinadi
+# ochiq manbalardagi muqova rasmlariga havolalar (tools/ru/muqova.py); natija bo'lak-bo'lak shu tarmoqqa commit qilinadi (main da sayt ham qayta chiqadi)
 on:
   workflow_dispatch:
   push:
-    branches-ignore: [main]
-    paths: ['tools/ru/muqova.py', '.github/workflows/muqova-ru.yml']
+    paths: ['tools/ru/muqova.py']
 permissions:
   contents: write
+  pages: write   # GITHUB_TOKEN commiti saytni o'zi qayta chiqarmaydi
 concurrency: {group: 'muqova-ru-${{ github.ref }}'}
 jobs:
   muqova:
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 340
     env:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: {python-version: '3.12'}
-      - run: python -u tools/ru/muqova.py
-      - name: Saqlash
-        run: |
-          git config user.name "Claude" && git config user.email "noreply@anthropic.com"
-          git add catalog/ru-muqova.json
-          git diff --cached --quiet && exit 0
-          git commit -qm "Ruscha kitoblar: muqova havolalari yig‘ildi"
-          for i in 1 2 3 4 5; do git pull -q --rebase && git push -q && break; [ $i = 5 ] && exit 1; sleep $((i*7)); done
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -u tools/ru/muqova.py
