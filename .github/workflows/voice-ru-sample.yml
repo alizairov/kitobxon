@@ -1,0 +1,41 @@
+name: Ruscha ovoz namunasi
+on:
+  push:
+    branches: [ovoz-ru]
+    paths: ['voice/sample_ru.py', '.github/workflows/voice-ru-sample.yml']
+permissions:
+  contents: read
+concurrency: {group: voice-ru-sample, cancel-in-progress: true}
+jobs:
+  synth:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [supertonic, piper, vosk]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.11'}
+      - name: Install
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ffmpeg
+          case ${{ matrix.engine }} in
+            supertonic) pip install -q supertonic==1.3.1 soundfile ;;
+            piper) pip install -q piper-tts huggingface_hub soundfile ;;
+            vosk) pip install -q vosk-tts soundfile ;;
+          esac
+      - name: Synthesize
+        timeout-minutes: 15
+        run: |
+          python voice/sample_ru.py ${{ matrix.engine }} out
+          ls -la out
+      - name: Commit results
+        run: |
+          mkdir -p voice/ru-sample && cp out/* voice/ru-sample/
+          git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add voice/ru-sample && git commit -qm "Ruscha ovoz namunasi: ${{ matrix.engine }}"
+          for i in 1 2 3 4 5; do git pull -q --rebase -X theirs && git push -q && exit 0; sleep $((i*7)); done; exit 1
