@@ -1,0 +1,10 @@
+{
+ "engine": "vosk-model-tts-ru-0.9-multi",
+ "voice": "speaker 4 (male)",
+ "model_mb": 936.8,
+ "licence": "Apache-2.0",
+ "audio_s": 33.3,
+ "compute_s": 13.8,
+ "rtf": 0.414,
+ "cpus": 4
+}
