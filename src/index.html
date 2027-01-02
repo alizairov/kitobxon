@@ -1676,14 +1676,29 @@ async function shrink(b,side,q){ // rasmni yengillashtiradi; foydasi bo'lmasa yo
     g.drawImage(m,0,0,w,h);m.close();if(!/jpe?g/i.test(b.type)){const d=g.getImageData(0,0,w,h).data;for(let i=3;i<d.length;i+=4)if(d[i]<255)return null}
     const o=await new Promise(f=>c.toBlob(f,'image/jpeg',q));c.width=c.height=0;return o&&o.size<b.size*.85?o:null}catch{return null}
 }
-async function slim(b,f){ // sayt ishlatmaydigan shriftlar olinadi, katta rasmlar o'qishga yetarli o'lchamga keltiriladi. Matnga tegilmaydi
-  let n=0;
-  for(const z of Object.values(b.zip.files)){if(z.dir)continue;
-    if(/\.(ttf|otf|woff2?)$/i.test(z.name)){b.zip.remove(z.name);n++;continue}
-    const t=/\.(jpe?g|png)$/i.exec(z.name);if(!t||(z._data?.compressedSize||0)<6e4)continue;
-    const o=await shrink(new Blob([await z.async('arraybuffer')],{type:/png/i.test(t[1])?'image/png':'image/jpeg'}),1400,.78);if(o){b.zip.file(z.name,await o.arrayBuffer(),{compression:'STORE'});n++}}
-  if(!n)return f;
-  try{const o=await b.zip.generateAsync({type:'blob',mimeType:'application/epub+zip',compression:'DEFLATE'}),x=await openEpub(o),same=x.spine.length===b.spine.length;x.close();return same&&o.size<f.size?o:f}catch{return f}
+/* Ishchi oqim: faylni o'qiydi, hash oladi, {go} kelsa yengillashtiradi: sayt ishlatmaydigan shriftlar olinadi, katta rasmlar o'qishga yetarli o'lchamga
+   keltiriladi, matnga tegilmaydi. Alohida oqimlarda bir necha kitob chinakam parallel tayyorlanadi va sahifa qotmaydi */
+function slimWorker(){
+  let buf;
+  const pic=async(b,side,q)=>{try{const m=await createImageBitmap(b),k=Math.min(1,side/Math.max(m.width,m.height)),w=Math.max(1,Math.round(m.width*k)),h=Math.max(1,Math.round(m.height*k)),c=new OffscreenCanvas(w,h),g=c.getContext('2d');
+    g.drawImage(m,0,0,w,h);m.close();if(b.type==='image/png'){const d=g.getImageData(0,0,w,h).data;for(let i=3;i<d.length;i+=4)if(d[i]<255)return null}
+    const o=await c.convertToBlob({type:'image/jpeg',quality:q});return o.size<b.size*.85?o.arrayBuffer():null}catch{return null}};
+  const slim=async(side,q,min)=>{const zip=await JSZip.loadAsync(buf);let n=0;
+    for(const z of Object.values(zip.files)){if(z.dir)continue;if(/\.(ttf|otf|woff2?)$/i.test(z.name)){zip.remove(z.name);n++;continue}
+      const t=/\.(jpe?g|png)$/i.exec(z.name);if(!t||(z._data?.compressedSize||0)<min)continue;
+      const o=await pic(new Blob([await z.async('arraybuffer')],{type:/png/i.test(t[1])?'image/png':'image/jpeg'}),side,q);if(o){zip.file(z.name,o,{compression:'STORE'});n++}}
+    if(!n)return buf;const o=await zip.generateAsync({type:'arraybuffer',compression:'DEFLATE'});return o.byteLength<buf.byteLength?o:buf};
+  self.onmessage=async({data:d})=>{
+    if(d.file){try{buf=await d.file.arrayBuffer();const h=[...new Uint8Array(await crypto.subtle.digest('SHA-256',buf))].map(v=>v.toString(16).padStart(2,'0')).join('');postMessage({hash:h})}catch{buf=null;postMessage({read:1})}return}
+    let o=buf,was=buf?.byteLength;
+    try{if(was>5e5)o=await slim(1400,.78,6e4);if(o.byteLength>d.max)o=await slim(1000,.55,2e4)}catch{o=buf}
+    const same=o===buf;buf=null;postMessage({out:o,same},[o])};
+}
+let slimUrl='';
+function slimPool(n){ // har biri bir vaqtda bitta kitob bilan ishlaydi
+  if(!slimUrl){const z=[...document.scripts].find(x=>/JSZip v3/.test(x.textContent.slice(0,600)));slimUrl=URL.createObjectURL(new Blob([z.textContent,';('+slimWorker+')()'],{type:'text/javascript'}))}
+  return Array.from({length:n},()=>{let w;const open=()=>{w=new Worker(slimUrl)};open();
+    return{ask:(m,ms=180000)=>new Promise((ok,no)=>{const t=setTimeout(()=>{w.terminate();open();no(Error('vaqt'))},ms);w.onmessage=e=>{clearTimeout(t);ok(e.data)};w.onerror=e=>{e.preventDefault();clearTimeout(t);w.terminate();open();no(Error('oqim'))};w.postMessage(m)}),end:()=>w.terminate()}});
 }
 function bulkBar(){
   const d=$('#bulk')||el('section');d.id='bulk';d.setAttribute('aria-label','Kitoblarni yuklash');const t=el('p'),i=el('i'),l=el('div','bl'),r=el('div','br');l.append(i);d.replaceChildren(t,l,r);document.body.append(d);
@@ -1691,8 +1706,8 @@ function bulkBar(){
 }
 async function bulkRun(items){ // items: {id,name,blob(),done?()}
   if(mass.on)return say('Yuklash ketyapti, tugashini kuting.');
-  mass.on=true;mass.off=false;const tok=cloud.token,all=items.length,bad=[],seen=new Set(),bar=bulkBar();let n=0,had=0,why='',halt=false;
-  const paint=()=>{try{sessionStorage.kitobxonRun=JSON.stringify([n+had+bad.length,all])}catch{}bar.set(n+had+bad.length,all,`Yuklanmoqda: ${num3(n+had+bad.length)} / ${num3(all)}`+(had?` · ${num3(had)} tasi saytda bor edi`:'')+(bad.length?` · ${bad.length} ta xato`:'')+'. Sahifani yopmang.')},RUN='kitobxonRun',tell=t=>call('POST','/log',{why:'yuklash '+t}).catch(()=>{});tell('boshlandi: '+all);
+  mass.on=true;mass.off=false;const tok=cloud.token,all=items.length,bad=[],seen=new Set(),bar=bulkBar();let n=0,had=0,why='',halt=false,part='';
+  const paint=()=>{try{sessionStorage.kitobxonRun=JSON.stringify([n+had+bad.length,all])}catch{}bar.set(n+had+bad.length,all,(part?part+' Jami':'Tekshirilmoqda')+`: ${num3(n+had+bad.length)} / ${num3(all)}`+(had?` · ${num3(had)} tasi saytda bor edi`:'')+(bad.length?` · ${bad.length} ta xato`:'')+'. Sahifani yopmang.')},RUN='kitobxonRun',tell=t=>call('POST','/log',{why:'yuklash '+t}).catch(()=>{});tell('boshlandi: '+all);
   const stop=el('button','','To‘xtatish');stop.onclick=()=>{halt=true;why='To‘xtatildi';stop.disabled=true};bar.acts(stop);paint();
   const warn=e=>{e.preventDefault();e.returnValue=''};addEventListener('beforeunload',warn);
   let lock;const wake=()=>{if(!document.hidden)navigator.wakeLock?.request('screen').then(x=>{if(mass.on)lock=x;else x.release()},()=>{})};wake();document.addEventListener('visibilitychange',wake);
@@ -1704,31 +1719,40 @@ async function bulkRun(items){ // items: {id,name,blob(),done?()}
       if(e.status&&e.status<500&&e.status!==429)throw e;
       if(k>=5||halt){quit(e.status?'Server javob bermayapti':'Internet uzildi');throw e}
       await new Promise(r=>setTimeout(r,[2,5,15,30,60][k]*1e3))}};
-  const fail=(x,m)=>{bad.push(x.name+(m?' ('+m+')':''));if(x.done)hold(x.id,m||'Kitob yuklanmadi.');paint()};
-  const send=async x=>{let b;
-    try{const f=await x.blob();b=await openEpub(f);const v=await b.cover(),c=v.cover&&(await shrink(v.cover,700,.82)||(v.cover.size<2e6?v.cover:null)),o=f.size>5e5?await slim(b,f):f;
-      if(o.size>MAX_UP)throw Object.assign(Error('24 MB dan katta'),{uz:1});
-      const j=new TextEncoder().encode(JSON.stringify({title:b.title.slice(0,300),author:b.author.slice(0,300),art:!!v.art,lang:b.lang||'',hash:x.hash,cover:c?c.size:0,type:c?c.type:''})),h=new DataView(new ArrayBuffer(4));h.setUint32(0,j.length,true);
-      const body=new Blob([h.buffer,j,...(c?[c]:[]),o],{type:'application/octet-stream'}),r=await ask(()=>call('PUT','/bulk/'+encodeURIComponent(x.id),body,{ms:300000}));
-      if(r.dup)had++;else n++;await x.done?.();paint();
-    }catch(e){if(!halt)fail(x,e.uz?e.message.replace(/\.$/,''):'')}finally{b?.close()}};
-  let load=0;const take=async(x)=>{ // bitta kitob: o'qish, nusxasini tekshirish, yuborish. Katta fayllar bir vaqtda ochilmaydi (Safari xotirasi)
-    const w=x.size||0;while(load&&load+w>4e7)await new Promise(r=>setTimeout(r,100));if(halt)return;load+=w;
+  const BADKEY='kitobxon:yaroqsiz',old=(()=>{try{return JSON.parse(localStorage[BADKEY]||'{}')}catch{return{}}})(); // avval ham yaramagan fayl (buzuq, 24 MB dan katta) har safar qayta tayyorlanmaydi
+  const fail=(x,m,keep)=>{bad.push(x.name+(m?' ('+m+')':''));if(x.done)hold(x.id,m||'Kitob yuklanmadi.');if(keep&&x.id)try{old[x.id]=m||'ochilmadi';localStorage[BADKEY]=JSON.stringify(old)}catch{}paint()};
+  const sleep=ms=>new Promise(r=>setTimeout(r,ms)),STEP=1000,cores=Math.max(2,Math.min(6,(navigator.hardwareConcurrency||4)-2));
+  let miss=0,prep=0,net=0,inNet=0,sent=0; // prep: tayyorlanayotgan asl baytlar; inNet: yo'ldagi baytlar (server xotirasi 128 MB); net: bir vaqtdagi so'rovlar
+  const put=async(x,body)=>{ // javobi kutilmaydi: shu payt keyingi kitob tayyorlanadi
+    try{const r=await ask(()=>call('PUT','/bulk/'+encodeURIComponent(x.id),body,{ms:300000}));if(r.dup)had++;else{n++;sent+=body.size}await x.done?.();paint()}
+    catch(e){if(!halt)fail(x,e.uz?e.message.replace(/\.$/,''):'',e.status===400||e.status===413)}finally{net--;inNet-=body.size}};
+  const take=async(x,w)=>{let b;const sz=x.size||0;while(prep&&prep+sz>12e7&&!halt)await sleep(50);if(halt)return;prep+=sz;
     try{
-      try{x.hash=[...new Uint8Array(await crypto.subtle.digest('SHA-256',await (await x.blob()).arrayBuffer()))].map(v=>v.toString(16).padStart(2,'0')).join('');miss=0}
-      catch{fail(x,'fayl o‘qilmadi');if(++miss>=15)quit('Brauzer fayllarni o‘qiy olmay qoldi: bir yo‘la juda ko‘p fayl tanlangan. Fayllarni emas, ular turgan papkani “Papka yuklash” bilan tanlang');return}
-      const twin=seen.has(x.hash);seen.add(x.hash);
-      if(twin||(await ask(()=>call('POST','/bulk',{list:[{id:x.id,hash:x.hash}]}))).have.length){had++;await x.done?.();paint();return}
-      await send(x);
-    }catch(e){quit(e.uz?e.message:'Kutilmagan xato')}finally{load-=w}};
-  let miss=0;
-  for(let i=0;i<all&&!halt;i+=200)try{ // avval nomi va hajmi bo'yicha: saytda bori umuman o'qilmaydi
-    const part=[];
-    for(const x of items.slice(i,i+200)){try{const f=await x.blob();x.size=f.size;x.id||=x.name.slice(0,280)+'|'+f.size;part.push(x)}catch{fail(x,'fayl o‘qilmadi')}}
-    if(!part.length)continue;
-    const have=new Set((await ask(()=>call('POST','/bulk',{list:part.map(x=>({id:x.id,hash:''}))}))).have),todo=[];
-    for(const[k,x]of part.entries())if(have.has(k)){had++;await x.done?.()}else todo.push(x);
-    paint();let k=0;await Promise.all([0,1,2].map(async()=>{while(k<todo.length&&!halt)await take(todo[k++])}));
+      const h=await w.ask({file:await x.blob()}).catch(()=>({read:1}));
+      if(!h.hash){fail(x,'fayl o‘qilmadi');if(++miss>=15)quit('Brauzer fayllarni o‘qiy olmay qoldi. Alohida fayllarni emas, ular turgan papkani “Papka yuklash” bilan tanlang');return}
+      miss=0;x.hash=h.hash;const k=h.hash.slice(0,16);if(seen.has(k)){had++;await x.done?.();paint();return}seen.add(k); // aynan shu fayl boshqa nom bilan saytda yoki shu papkada bor
+      const r=await w.ask({go:1,max:MAX_UP}).catch(()=>null);let o=r?new Blob([r.out]):await x.blob();
+      try{b=await openEpub(o)}catch(e){if(!r||r.same)throw e;o=await x.blob();b=await openEpub(o)}
+      if(o.size>MAX_UP)throw Object.assign(Error('24 MB dan katta'),{uz:1});
+      const v=await b.cover(),c=v.cover&&(await shrink(v.cover,700,.82)||(v.cover.size<2e6?v.cover:null));
+      const j=new TextEncoder().encode(JSON.stringify({title:b.title.slice(0,300),author:b.author.slice(0,300),art:!!v.art,lang:b.lang||'',hash:x.hash,cover:c?c.size:0,type:c?c.type:''})),d=new DataView(new ArrayBuffer(4));d.setUint32(0,j.length,true);
+      const body=new Blob([d.buffer,j,...(c?[c]:[]),o],{type:'application/octet-stream'});
+      while((net>=10||net&&inNet+body.size>4e7)&&!halt)await sleep(30);if(halt)return;
+      net++;inNet+=body.size;put(x,body);
+    }catch(e){if(!halt)fail(x,e.uz?e.message.replace(/\.$/,''):'',true)}finally{b?.close();prep-=sz}};
+  try{
+    for(let q='/bulk';q&&!halt;){const r=await ask(()=>call('GET',q,undefined,{ms:60000}));for(const l of r.t.split('\n'))if(l){seen.add(l.slice(0,16));seen.add('#'+l.slice(16))}q=r.next?'/bulk?after='+r.next:''}
+    const todo=[],names=new Set(); // avval nomi va hajmi bo'yicha: saytda bori umuman o'qilmaydi
+    for(const[i,x]of items.entries()){if(halt)break;
+      try{const f=await x.blob();x.size=f.size;x.id||=x.name.slice(0,280)+'|'+f.size}catch{fail(x,'fayl o‘qilmadi');continue}
+      if(seen.has('#'+x.id)||names.has(x.id)){had++;await x.done?.()}else if(old[x.id]&&!x.done)fail(x,old[x.id]);else{names.add(x.id);todo.push(x)}
+      if(i%500===0){paint();await sleep(0)}}
+    const parts=Math.ceil(todo.length/STEP);
+    for(let p=0;p<parts&&!halt;p++){ // 1000 tadan: har bo'limdan keyin ishchi oqimlar yopilib, xotira bo'shaydi
+      const l=todo.slice(p*STEP,(p+1)*STEP),t0=Date.now(),n0=n,s0=sent,was=n+had+bad.length,pool=slimPool(cores);let k=0;
+      const say_=()=>{const s=(Date.now()-t0)/1e3,d=n+had+bad.length-was,left=todo.length-p*STEP-d;part=`${p+1}-mingta (jami ${parts} ta bo‘lim): ${num3(d)} / ${num3(l.length)}`+(d>=20?`, qolgan vaqt taxminan ${Math.max(1,Math.round(left*s/d/60))} daqiqa`:'')+'.'};say_();paint();const tick=setInterval(()=>{say_();paint()},1000);
+      try{await Promise.all(pool.map(async w=>{while(k<l.length&&!halt)await take(l[k++],w)}));while(net)await sleep(50)}finally{clearInterval(tick);pool.forEach(w=>w.end())}
+      say_();paint();const s=Math.max(1,(Date.now()-t0)/1e3);tell(`${p+1}/${parts}-mingta: yangi ${n-n0}, ${Math.round(s)} soniya, ${((sent-s0)/1e6/s).toFixed(1)} MB/s, oqim ${cores}`)}
   }catch(e){quit(e.uz?e.message:'Kutilmagan xato')}
   try{delete sessionStorage[RUN]}catch{}
   tell(`tugadi: ${all} dan yangi ${n}, bor ${had}, xato ${bad.length}${halt?', sabab: '+why:''}${bad.length?' | '+bad.slice(0,3).join('; '):''}`);

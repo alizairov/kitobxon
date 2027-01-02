@@ -120,6 +120,7 @@ const tests = {
     const sizes = [...w.r2.values()].map(x => x.v.byteLength).sort((x, y) => x - y).join(); if (sizes !== '3,100') return 'fayllar ' + sizes;
     if (!(await put(a, 'k.epub|5', { title: 'K', hash: H('a') })).json.dup) return 'qayta yuklash';
     const h = (await w.call('POST', '/bulk', { token: a, body: { list: [{ id: 'yangi', hash: H('b') }, { id: 'k.epub|5', hash: H('c') }, { id: 'boshqa nom', hash: H('a') }] } })).json.have; if (h.join() !== '1,2') return 'bori ' + h;
+    const g = (await w.call('GET', '/bulk', { token: a })).json; if (g.t !== 'a'.repeat(16) + 'k.epub|5' || g.next || (await w.call('GET', '/bulk', { token: b })).status !== 403) return 'bor ro‘yxati ' + JSON.stringify(g);
     for (const bad of [{ title: 'x' }, { title: 'x', hash: 'zz' }]) if ((await put(a, 'y', bad)).status !== 400) return 'hash tekshirilmadi';
     if ((await put(a, 'y', { title: 'x', hash: H('d') }, undefined, new Uint8Array(50))).status !== 400 || (await put(a, 'hindawi:5', { title: 'x', hash: H('d') })).status !== 400) return 'EPUB emas';
     const mine = (await w.call('GET', '/library', { token: a })).json.books, other = (await w.call('GET', '/library', { token: b })).json.books;
