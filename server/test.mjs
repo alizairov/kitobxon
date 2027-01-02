@@ -32,7 +32,7 @@ globalThis.fetch = async (url, opt = {}) => {
 async function world(extra = {}) {
   const worker = (await import(tmp + '?' + Math.random())).default; // har sinovga toza xotira
   const db = new DatabaseSync(':memory:'); db.exec(schema);
-  const log = [], kv = new Map(), kvPuts = [], hooks = {};
+  const log = [], kv = new Map(), kvPuts = [], hooks = {}, r2 = new Map(), r2obj = o => o && { size: o.v.byteLength, customMetadata: o.m || {}, body: new Response(o.v).body, arrayBuffer: async () => o.v.slice(0) };
   const stmt = (sql, args = []) => ({
     sql, bind: (...a) => stmt(sql, a),
     async first() { log.push(sql); await hooks.before?.(sql); return db.prepare(sql).get(...args) ?? null },
@@ -48,7 +48,13 @@ async function world(extra = {}) {
       getWithMetadata: async (k, type) => ({ value: await read(kv.get(k)?.v, type), metadata: kv.get(k)?.m ?? null }),
       put: async (k, v, o) => { if (hooks.kvFail) throw Error('KV put() limit exceeded for the day'); kvPuts.push(k); kv.set(k, { v: typeof v === 'string' ? new TextEncoder().encode(v).buffer : v.slice(0), m: o?.metadata }) },
       delete: async k => void kv.delete(k),
+      list: async () => ({ keys: [...kv.keys()].map(name => ({ name })), list_complete: true }),
     },
+    ...(extra.BUCKET ? { BUCKET: { // R2 ning soxta nusxasi
+      get: async k => r2obj(r2.get(k)) || null, head: async k => { const o = r2obj(r2.get(k)); o?.body.cancel(); return o || null },
+      put: async (k, v, o) => { if (hooks.r2Fail) throw Error('r2'); const x = { v: v.buffer ? v.buffer.slice(v.byteOffset, v.byteOffset + v.byteLength) : v.slice(0), m: o?.customMetadata }; r2.set(k, x); return { size: x.v.byteLength } },
+      delete: async k => void r2.delete(k),
+    } } : {}),
     AI: { run: async () => ({ audio: Buffer.alloc(400).toString('base64') }) },
   };
   const waits = [], ctx = { waitUntil: p => waits.push(p) };
@@ -72,7 +78,7 @@ async function world(extra = {}) {
     db.prepare('UPDATE users SET created = ? WHERE id = ?').run(t++, String(id));
     return c.json.token;
   };
-  return { env, db, kv, kvPuts, log, hooks, call, user, waits };
+  return { env, db, kv, r2, kvPuts, log, hooks, call, user, waits, cron: () => worker.scheduled({}, env, ctx) };
 }
 import { createHash as hashOf } from 'node:crypto';
 const hook = w => ({ 'x-telegram-bot-api-secret-token': hashOf('sha256').update('kitobxon-hook:' + w.env.BOT_TOKEN).digest('hex') });
@@ -640,6 +646,37 @@ const tests = {
       if ((await w.call('PUT', '/library/openiti:0001AbuTalibCabdManaf.Diwan.JK007501-ara1', { token: a, body: { shared: true } })).status !== 200) return 'openiti ulashilmadi';
       await set(a, false); if ((await get(b)).status !== 403 || (await me(b)).cat) return 'yopilmadi';
     } finally { globalThis.fetch = real }
+  },
+  /* ---------- R2 ombori ---------- */
+  async 'R2 ulangan: fayl va muqova R2 ga yoziladi, o‘qiladi, o‘chadi; chegara kattaroq'() {
+    const w = await world({ BUCKET: true, GEMINI_KEY: 'E'.repeat(39) }), a = await w.user(1), b = await w.user(2), id = 'r.epub|100';
+    if ((await add(w, b, id, epub(4))).status !== 200) return 'yuklanmadi';
+    if ((await w.call('PUT', `/books/${P(id)}/cover`, { token: b, raw: new Uint8Array(50), headers: { 'content-type': 'image/png' } })).status !== 200) return 'muqova';
+    if (w.r2.size !== 2 || w.kv.size) return 'joyi: r2 ' + w.r2.size + ', kv ' + w.kv.size;
+    const f = await w.call('GET', `/books/${P(id)}/file`, { token: b }), c = await w.call('GET', `/books/${P(id)}/cover`, { token: b });
+    if (f.status !== 200 || f.buf[10] !== 4 || f.buf.length !== 100) return 'fayl o‘qilmadi';
+    if (c.status !== 200 || c.headers.get('content-type') !== 'image/png' || c.buf.length !== 50) return 'muqova turi: ' + c.headers.get('content-type');
+    if ((await w.call('GET', '/admin/stats', { token: a })).json.library.max !== 8.5 * 1024 ** 3) return 'chegara';
+    if ((await w.call('POST', '/voice', { token: a, body: { text: 'brand new' } })).status !== 200) return 'ovoz'; await Promise.all(w.waits);
+    if (![...w.r2.keys()].some(k => k.startsWith('gv:')) || w.kv.size) return 'ovoz R2 da emas';
+    if ((await w.call('DELETE', '/books/' + P(id), { token: b })).status !== 200) return 'o‘chmadi'; await Promise.all(w.waits);
+    if ([...w.r2.keys()].some(k => !k.startsWith('gv:'))) return 'R2 da qoldi: ' + [...w.r2.keys()];
+  },
+  async 'KV dagi eski fayllar: o‘qiladi, cron R2 ga ko‘chiradi, tts keshi joyida, keyin KV so‘ralmaydi'() {
+    const w = await world({ BUCKET: true }), a = await w.user(1), ids = [...Array(10)].map((_, i) => 'k' + i);
+    for (const [i, id] of ids.entries()) await add(w, a, id, epub(i));
+    await w.call('PUT', '/books/k0/cover', { token: a, raw: new Uint8Array(50), headers: { 'content-type': 'image/jpeg' } });
+    for (const [k, v] of w.r2) w.kv.set(k, v); w.r2.clear(); w.kv.set('tts:x', { v: new ArrayBuffer(5) }); // ko‘chirishdan oldingi holat
+    let r = await w.call('GET', '/books/k3/file', { token: a }); if (r.status !== 200 || r.buf[10] !== 3) return 'eski fayl o‘qilmadi';
+    if (w.r2.size !== 1) return 'o‘qilganda ko‘chmadi';
+    w.hooks.r2Fail = true; await w.cron(); w.hooks.r2Fail = false; if (w.kv.size !== 12 || w.kv.has('r2:moved')) return 'R2 yozmasa ham KV dan o‘chdi';
+    await w.cron(); if (w.kv.size !== 12 - 8 || w.kv.has('r2:moved')) return 'birinchi bo‘lak: ' + w.kv.size;
+    await w.cron(); if (w.kv.size !== 2 || !w.kv.has('tts:x') || !w.kv.has('r2:moved') || w.r2.size !== 11) return 'tugamadi: kv ' + [...w.kv.keys()] + ', r2 ' + w.r2.size;
+    for (const [i, id] of ids.entries()) { r = await w.call('GET', `/books/${id}/file`, { token: a }); if (r.status !== 200 || r.buf[10] !== i) return 'ko‘chgandan keyin ' + id }
+    r = await w.call('GET', '/books/k0/cover', { token: a }); if (r.headers.get('content-type') !== 'image/jpeg') return 'muqova turi yo‘qoldi';
+    const get = w.env.FILES.getWithMetadata; let asked = 0; w.env.FILES.getWithMetadata = (...x) => { asked++; return get(...x) };
+    w.r2.delete([...w.r2.keys()][0]); for (const id of ids) await w.call('GET', `/books/${id}/file`, { token: a }); if (asked) return 'ko‘chgandan keyin ham KV so‘raldi';
+    if (await w.cron(), w.kv.size !== 2) return 'qayta ishga tushganda o‘zgardi';
   },
   /* ---------- 8. Tarjima keshi ---------- */
   async 'tarjima keshi faqat umumiy kutubxonadagi kitob uchun'() {
