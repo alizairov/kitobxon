@@ -1025,7 +1025,7 @@ async function adminStats(req, env) {
 const spaceMemo = new WeakMap();
 async function adminSpace(req, env) {
   if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
-  const had = spaceMemo.get(env.DB), now = Date.now(); if (had && now - had.at < 3000) return had;
+  const had = spaceMemo.get(env.DB), now = Date.now(); if (had && now - had.at < Math.max(3000, had.library.n * 40)) return had; // kitob ko'p bo'lsa kamroq sanaladi (har sanash hamma qatorni o'qiydi)
   const r = await env.DB.prepare("SELECT (SELECT COUNT(*) FROM library WHERE id NOT LIKE 'down:%') AS books, (SELECT COALESCE(SUM(size), 0) FROM library) AS lib, (SELECT COUNT(*) FROM voice) AS voices, (SELECT COALESCE(SUM(bytes), 0) FROM voice) AS voice").all();
   const by = (await env.DB.prepare("SELECT COALESCE(lang, '') AS lang, COUNT(*) AS n, COALESCE(SUM(size), 0) AS size FROM library WHERE id NOT LIKE 'down:%' GROUP BY 1").all()).results; // til bo'yicha: rangli tarkib uchun
   const q = r.results[0], x = { at: now, by, r2: !!env.BUCKET, used: q.lib + q.voice, max: env.BUCKET ? R2_FREE : KV_FREE,
@@ -1175,16 +1175,60 @@ async function announce(env, me, title) {
   if (many('new:' + me.id, 5, 3600e3) || many('new:*', 20, 3600e3)) return;
   await tg(env, 'sendMessage', { chat_id: await ownerId(env), text: `Yangi kitob yuklandi: ${String(title || 'nomsiz').slice(0, 200)} — ${String(me.name || '').slice(0, 100)}${me.username ? ' @' + me.username : ''}` });
 }
+const privs = (env, me, from = Number.MAX_SAFE_INTEGER) => list(env.DB.prepare(`SELECT l.rowid AS n, l.id, l.title, l.author, l.art, l.size, l.cover, l.lang, l.genre, 1 AS can, 1 AS mine, 1 AS priv FROM library l
+  LEFT JOIN books b ON b.id = l.id AND b.user = l.user WHERE l.user = ?1 AND l.hidden = 1 AND l.rowid < ?2 AND COALESCE(b.deleted, 0) = 0 ORDER BY l.rowid DESC LIMIT 1000`).bind(me.id, from));
+/* ---------- Minglab kitobni birdan yuklash (faqat ega): bitta kitobga bitta so'rov. Kitob yopiq holda Kutubxonaga tushadi, javonga qo'shilmaydi.
+   POST /bulk { list: [{ id, hash }] } → { have: [tartib raqami] } (saytda bori qayta yuborilmaydi); PUT /bulk/<id>: 4 bayt uzunlik + JSON + muqova + EPUB ---------- */
+const sumMemo = new WeakMap(); // band joy har kitobda qayta sanalmaydi: bazaning bepul kunlik o'qish chegarasi tugab qolardi
+async function roomFor(env, size) {
+  let s = sumMemo.get(env.DB); const now = Date.now();
+  if (!s || now - s.at > 600e3) sumMemo.set(env.DB, s = { at: now, n: (await env.DB.prepare('SELECT COALESCE(SUM(size), 0) AS n FROM library').first()).n });
+  if (s.n + size > libSize(env)) throw new Bad(507, 'Saytdagi joy to‘ldi');
+  s.n += size;
+}
+async function bulk(req, env, me, id) {
+  if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
+  if (!id && req.method === 'POST') {
+    const q = await data(req, 256 * 1024);
+    if (q.done) { await log(env, me.id, 'up', { title: num(q.done) + ' ta kitob birdan' }); return { ok: 1 } }
+    if (!Array.isArray(q.list) || q.list.length > 200) throw new Bad(400, 'So‘rov noto‘g‘ri');
+    const l = q.list.map(x => ({ id: String(x?.id || ''), hash: String(x?.hash || '') }));
+    const r = await list(env.DB.prepare(`SELECT id, hash, 1 AS same FROM library WHERE id IN (SELECT json_extract(value, '$.id') FROM json_each(?1))
+      UNION ALL SELECT id, hash, 0 FROM library WHERE hash IN (SELECT json_extract(value, '$.hash') FROM json_each(?1)) AND (user = ?2 OR hidden = 0)`).bind(JSON.stringify(l), me.id));
+    const had = new Set(r.filter(x => x.same).map(x => x.id)), twin = new Set(r.filter(x => !x.same).map(x => x.hash));
+    return { have: l.flatMap((x, i) => had.has(x.id) || twin.has(x.hash) ? [i] : []) };
+  }
+  if (!id || req.method !== 'PUT') throw new Bad(404, 'Topilmadi');
+  if (id.length > 300 || isCat(id)) throw new Bad(400, 'Nom noto‘g‘ri');
+  const all = await bytes(req, MAX_FILE + 3 * MB, 'Kitob 24 MB dan katta'), n = all.byteLength > 4 ? new DataView(all).getUint32(0, true) : 0;
+  let x; try { if (!n || n > 16384 || n + 4 > all.byteLength) throw 0; x = JSON.parse(new TextDecoder().decode(new Uint8Array(all, 4, n))) } catch { throw new Bad(400, 'So‘rov noto‘g‘ri') }
+  const c = num(x.cover), at = 4 + n + c, size = all.byteLength - at;
+  if (size < 4 || c > 2 * MB || !/^[0-9a-f]{64}$/.test(x.hash || '')) throw new Bad(400, 'So‘rov noto‘g‘ri');
+  if (size > MAX_FILE) throw new Bad(413, 'Kitob 24 MB dan katta');
+  const h = new Uint8Array(all, at, 4); if (h[0] !== 0x50 || h[1] !== 0x4b) throw new Bad(400, 'Bu EPUB emas');
+  if (await env.DB.prepare('SELECT 1 FROM library WHERE id = ?').bind(id).first()) return { ok: 1, dup: 1 };
+  await roomFor(env, size + c);
+  // avval fayllar, keyin qator: yarmida uzilsa bazada faylsiz kitob qolmaydi, qayta yuborilganda fayl ustidan yoziladi
+  await store(env).put(await libKey(id, 'file'), all.slice(at));
+  if (c) await store(env).put(await libKey(id, 'cover'), all.slice(4 + n, at), { metadata: { type: String(x.type || '').slice(0, 60) } });
+  // hash: asl faylniki (rasmlari yengillashtirilgan bo'lsa ham), o'sha fayl qayta tanlansa taniladi
+  await env.DB.prepare('INSERT OR IGNORE INTO library (id, title, author, art, size, hash, cover, user, created, hidden, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 1, ?)')
+    .bind(id, String(x.title || '').slice(0, 300), String(x.author || '').slice(0, 300), x.art ? 1 : 0, size + c, x.hash, c ? 1 : 0, me.id, Date.now(), langCode(x.lang) || null).run();
+  await env.DB.prepare('UPDATE books SET deleted = 0, file = 1 WHERE user = ? AND id = ? AND deleted = 1').bind(me.id, id).run(); // oldin javondan o'chirilgan bo'lsa qaytadi
+  return { ok: 1 };
+}
 async function library(req, env, me, id, part) {
   const m = req.method;
+  const from = !id && m === 'GET' && me.owner ? num(new URL(req.url).searchParams.get('own')) : 0;
+  if (from) { const l = await privs(env, me, from); return { books: l.map(({ n, ...b }) => b), ...(l.length === 1000 ? { next: l.at(-1).n } : {}) } }
   if (!id && m === 'GET') {
     if (!catOk(me)) return { books: [] }; // Kutubxona yopilgan odam
     await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
     const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, lang, genre, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY COALESCE(opened, created) DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
     // sayt egasi o'zi yuklagan yopiq kitoblarini ham Kutubxonada ko'radi (priv: faqat o'ziga; boshqalarga bu qatorlar umuman yuborilmaydi)
-    const own = !me.owner ? [] : (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, l.lang, l.genre, 1 AS can, 1 AS mine, 1 AS priv FROM library l
-      JOIN books b ON b.id = l.id AND b.user = l.user AND b.deleted = 0 WHERE l.user = ? AND l.hidden = 1 ORDER BY l.created DESC LIMIT 1000`).bind(me.id).all()).results;
-    return { books: [...r.results, ...own] };
+    // javonida bo'lmagani ham (ko'plab yuklangan) chiqadi; javondan o'chirilgani chiqmaydi. Ko'p bo'lsa 1000 tadan: keyingisi ?own=<next>
+    const own = !me.owner ? [] : await privs(env, me);
+    return { books: [...r.results, ...own.map(({ n, ...b }) => b)], ...(own.length === 1000 ? { next: own.at(-1).n } : {}) };
   }
   const b = id && await env.DB.prepare('SELECT * FROM library WHERE id = ?').bind(id).first();
   const self = !!b && b.hidden === 1 && b.user === me.id; // o'zi yuklagan yopiq kitob: faqat o'ziga
@@ -1322,7 +1366,7 @@ async function books(req, env, me, id, part, ctx) {
     const r = await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, n, at, pct, chapter, last, dev${tags ? ', lang, wish' : ''}) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12${tags ? ',?14,?15' : ''}
       WHERE EXISTS (SELECT 1 FROM books WHERE user = ?1 AND id = ?2) OR (SELECT COUNT(*) FROM books WHERE user = ?1) < ?13
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, title = excluded.title, author = excluded.author, art = excluded.art${tags ? `, lang = CASE WHEN excluded.lang <> '' THEN excluded.lang ELSE lang END` : ''}`)
-      .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8), USER_SHELF, ...(tags || [])).run();
+      .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8), me.owner ? 1e6 : USER_SHELF, ...(tags || [])).run();
     if (!r.meta.changes) throw new Bad(507, `Javonda ${USER_SHELF} tagacha kitob bo‘ladi`);
     if (!had || had.deleted) await log(env, me.id, 'add', { book: id }); // yangi yoki o'chirilgandan keyin qaytgan kitob
     return { ok: 1 };
@@ -1427,6 +1471,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'key') return keys(req, env, me);
   if (p[0] === 'news') return news(req, env, me, p[1]);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
+  if (p[0] === 'bulk') return bulk(req, env, me, p[1]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
   if ((p[0] === 'catalog' || p[0] === 'admin' && p[1] === 'gutenberg') && m === 'GET') { // ikkinchisi: eski ochiq sahifalar
     if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');

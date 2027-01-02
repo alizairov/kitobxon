@@ -35,3 +35,6 @@ CREATE INDEX IF NOT EXISTS events_user ON events (user, at);
 CREATE TABLE IF NOT EXISTS reading (user TEXT NOT NULL, book TEXT NOT NULL, day INTEGER NOT NULL, sec INTEGER NOT NULL DEFAULT 0, title TEXT DEFAULT '', at INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (user, book, day)) WITHOUT ROWID;
 -- hozir kim nima qilyapti: place home | kutubxona | reader | boshqaruv; since shu joy (yoki kitob)da qachondan beri
 CREATE TABLE IF NOT EXISTS live (user TEXT PRIMARY KEY, at INTEGER NOT NULL, place TEXT DEFAULT '', book TEXT DEFAULT '', title TEXT DEFAULT '', pct INTEGER DEFAULT 0, since INTEGER DEFAULT 0) WITHOUT ROWID;
+-- minglab yopiq kitob bo'lganda ham ochiqlari va egasiniki tez topilsin, takror fayl hash bo'yicha aniqlansin
+CREATE INDEX IF NOT EXISTS library_hidden ON library (hidden, user);
+CREATE INDEX IF NOT EXISTS library_hash ON library (hash);

@@ -109,6 +109,29 @@ const EVE = Date.UTC(2030, 5, 10, 14); // 19:00 Toshkent
 async function clocked(f) { const real = Date.now; try { return await f(t => { Date.now = () => t }) } finally { Date.now = real } } // soatni sinov boshqaradi
 
 const tests = {
+  async 'ko‘plab yuklash: faqat ega; yopiq tushadi; bori va nusxasi tanilaqoladi; joy tugasa 507; 1000 dan ko‘pi bo‘lib beriladi'() {
+    const w = await world({ BUCKET: 1 }), a = await w.user(1), b = await w.user(2), H = c => c.repeat(64);
+    const pack = (x, cover, file) => { const j = new TextEncoder().encode(JSON.stringify({ ...x, cover: cover.length })), o = new Uint8Array(4 + j.length + cover.length + file.length); new DataView(o.buffer).setUint32(0, j.length, true); o.set(j, 4); o.set(cover, 4 + j.length); o.set(file, 4 + j.length + cover.length); return o };
+    const put = (t, id, x, cover = new Uint8Array([9, 8, 7]), file = epub(1)) => w.call('PUT', '/bulk/' + P(id), { token: t, raw: pack(x, cover, file) });
+    if ((await put(b, 'x', { title: 'X', hash: H('a') })).status !== 403 || (await w.call('POST', '/bulk', { token: b, body: { list: [] } })).status !== 403) return 'begona yukladi';
+    const r = await put(a, 'k.epub|5', { title: 'Kitob', author: 'M', lang: 'en', hash: H('a'), type: 'image/jpeg' }); if (r.status !== 200 || r.json.dup) return 'yuklash ' + JSON.stringify(r.json);
+    const row = w.db.prepare('SELECT * FROM library').get(); if (row.hidden !== 1 || row.size !== 103 || row.cover !== 1 || row.lang !== 'en' || row.hash !== H('a')) return 'qator ' + JSON.stringify(row);
+    if (w.db.prepare('SELECT COUNT(*) AS n FROM books').get().n) return 'javonga tushdi';
+    const sizes = [...w.r2.values()].map(x => x.v.byteLength).sort((x, y) => x - y).join(); if (sizes !== '3,100') return 'fayllar ' + sizes;
+    if (!(await put(a, 'k.epub|5', { title: 'K', hash: H('a') })).json.dup) return 'qayta yuklash';
+    const h = (await w.call('POST', '/bulk', { token: a, body: { list: [{ id: 'yangi', hash: H('b') }, { id: 'k.epub|5', hash: H('c') }, { id: 'boshqa nom', hash: H('a') }] } })).json.have; if (h.join() !== '1,2') return 'bori ' + h;
+    for (const bad of [{ title: 'x' }, { title: 'x', hash: 'zz' }]) if ((await put(a, 'y', bad)).status !== 400) return 'hash tekshirilmadi';
+    if ((await put(a, 'y', { title: 'x', hash: H('d') }, undefined, new Uint8Array(50))).status !== 400 || (await put(a, 'hindawi:5', { title: 'x', hash: H('d') })).status !== 400) return 'EPUB emas';
+    const mine = (await w.call('GET', '/library', { token: a })).json.books, other = (await w.call('GET', '/library', { token: b })).json.books;
+    if (mine.length !== 1 || !mine[0].priv || 'n' in mine[0] || other.length) return 'kutubxona ' + JSON.stringify([mine, other]);
+    if ((await w.call('POST', '/library/' + P('k.epub|5'), { token: b })).status !== 404 || (await w.call('POST', '/library/' + P('k.epub|5'), { token: a })).status !== 200) return 'ochish';
+    for (let i = 0; i < 2100; i++) newBook(w, 'p' + i, { user: '1', hidden: 1 });
+    let n = 0, next, seen = new Set(), x = (await w.call('GET', '/library', { token: a })).json; for (;;) { x.books.forEach(q => seen.add(q.id)); n++; if (!(next = x.next)) break; x = (await w.call('GET', '/library?own=' + next, { token: a })).json }
+    if (seen.size !== 2101 || n !== 3) return 'sahifalar ' + seen.size + ' ' + n;
+    if ((await w.call('GET', '/library?own=5', { token: b })).json.books.length) return 'begona yopiqlarni ko‘rdi';
+    const f = await world({ BUCKET: 1 }), o = await f.user(1); newBook(f, 'katta', { user: '1' }); f.db.prepare('UPDATE library SET size = ?').run(8.5 * 1024 ** 3 - 50);
+    const q = await f.call('PUT', '/bulk/z', { token: o, raw: pack({ title: 'z', hash: H('e') }, new Uint8Array(0), epub(2)) }); if (q.status !== 507 || f.r2.size) return 'joy ' + q.status;
+  },
   async 'tokenlar: har xizmat javobidagi son yoziladi; faqat ega ko‘radi; jadval bo‘lmasa ham hammasi ishlaydi'() {
     const w = await world({ GROQ_KEY: 'gk', GEMINI_KEY: 'G'.repeat(39) }), a = await w.user(1), b = await w.user(2);
     net.usage = { promptTokenCount: 100, candidatesTokenCount: 20, thoughtsTokenCount: 5, cachedContentTokenCount: 30 };
@@ -303,7 +326,7 @@ const tests = {
     const s = w.db.prepare('SELECT size FROM library').get().size; if (s !== 5100) return 'size ' + s;
   },
   async 'javonda cheksiz qator ochib bo‘lmaydi'() {
-    const w = await world(), a = await w.user(1); let bad = 0;
+    const w = await world(); await w.user(1); const a = await w.user(2); let bad = 0;
     for (let i = 0; i < 1005; i++) if ((await w.call('PUT', '/books/k' + i, { token: a, body: {} })).status === 507) bad++;
     if (bad !== 5) return bad + ' ta rad etildi';
     if ((await w.call('PUT', '/books/k1', { token: a, body: { title: 'yangi' } })).status !== 200) return 'mavjudini yangilab bo‘lmadi';
