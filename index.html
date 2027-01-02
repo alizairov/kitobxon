@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-ja1VfWTQeZmNJdfv5JkMMHKK4Nay97ZJ6uCT24aZP7E='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-9R6m9IDYTkDDX/jbpcLtZ0sKZoP1lzJ2Wq9k4KPt/7Y='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://ru.wikisource.org https://upload.wikimedia.org https://covers.openlibrary.org https://*.archive.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -842,7 +842,7 @@ LANGS.ru={...LANGS.en,code:'ru',k:'ru:',a:'r1:',api:{lang:'ru'},
     return o},
   cuts:[/[;:!?.…][»”"')]*\s+|\s[—–]\s|\)\s+/g,/,[»”"']*\s+/g], after:/[.!?…»”"]/, before:/[«„“"]/, verseEnd:/[.!?…»”"')*]\s*$/, quote:['«','»',/^[«„“"]+|[»”“"]+$/g],
   vk:'voice_ru',michael:false,pack:'',voice:/^ru\b/i,best:[/^ru.RU/i,/^ru/i],places:{RU:', Rossiya',UA:', Ukraina',KZ:', Qozog‘iston',BY:', Belarus'},
-  web:{...LANGS.en.web,lang:'ru'}, cps:13, pause:/[,;:.!?—…]/, test:'Здравствуйте! Я прочитаю вам эту книгу.', testLang:'ru-RU',
+  web:{...LANGS.en.web,lang:'ru',voice:'M2',steps:24}, cps:13, // ruscha ovoz: egasi tanlagan namuna (M2, 24 qadam; sekin qurilmada 12 qadamga tushadi) pause:/[,;:.!?—…]/, test:'Здравствуйте! Я прочитаю вам эту книгу.', testLang:'ru-RU',
   noVoice:'Bu qurilmada ruscha ovoz topilmadi.', help:' Qurilma sozlamalaridan ruscha ovoz yuklab oling.'};
 // Qolgan hamma til: tarjima, tushuntirish va ovoz shu tilda so'raladi (server/worker.js dagi TIL bilan bir xil)
 const TIL={ru:'Rus',tr:'Turk',de:'Nemis',fr:'Fransuz',es:'Ispan',it:'Italyan',pt:'Portugal',uk:'Ukrain',be:'Belarus',bg:'Bolgar',sr:'Serb',mk:'Makedon',kk:'Qozoq',ky:'Qirg‘iz',tg:'Tojik',az:'Ozarbayjon',tk:'Turkman',tt:'Tatar',ba:'Boshqird',mn:'Mo‘g‘ul',fa:'Fors',ur:'Urdu',ps:'Pashtu',ug:'Uyg‘ur',he:'Ivrit',pl:'Polyak',nl:'Golland',cs:'Chex',sk:'Slovak',sl:'Sloven',hr:'Xorvat',hu:'Venger',ro:'Rumin',sv:'Shved',da:'Dan',no:'Norveg',fi:'Fin',et:'Eston',lv:'Latish',lt:'Litva',el:'Yunon',la:'Lotin',hi:'Hind',id:'Indonez',ms:'Malay',vi:'Vyetnam',ja:'Yapon',ko:'Koreys',zh:'Xitoy',ka:'Gruzin',hy:'Arman'};
@@ -3370,7 +3370,7 @@ function webMake(u){
   let j=web.jobs.get(webKey(u));if(j){j.u=u;return j}
   j={u,speed:webSpeed(),id:++web.no};j.p=new Promise((ok,no)=>{j.ok=ok;j.no=no});j.p.catch(()=>{});web.jobs.set(webKey(u),j);
   if(web.jobs.size>12)for(const [k,x] of web.jobs)if(x.d&&x!==j){web.jobs.delete(k);break}
-  webStart();web.w.postMessage({t:'say',id:j.id,lang:L.web.lang,text:u.text,speed:j.speed,words:u.marks});webWatch();return j;
+  webStart();web.w.postMessage({t:'say',id:j.id,lang:L.web.lang,voice:L.web.voice,steps:L.web.steps,fast:LANGS.en.web.steps,text:u.text,speed:j.speed,words:u.marks});webWatch();return j;
 }
 function webFind(b,i){for(const j of web.jobs.values())if(j.d&&j.speed===webSpeed()&&j.u.b===b){const k=j.u.list.findIndex(m=>m.i===i);if(k>=0)return[j,k]}}
 async function rdWeb(no,p){
