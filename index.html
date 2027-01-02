@@ -2,7 +2,7 @@
 <html lang="uz" data-theme="oq">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-mfcBbXRIcwun7d6aenkh2dBikCqvKHjMXuUXzqAfrLU='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'wasm-unsafe-eval' 'sha256-SOV9IaDYZ6LWXECP4d8SlrIDIfk5KMLoStg8Pyd4hy4=' 'sha256-7jKbDHH5UbiccF/qQDeLF9wu7Y7VVKQhRzqkrXNVe1w=' 'sha256-rMfkFFWoB2W1/Zx+4bgHim0WC7vKRVrq6FTeZclH1Z4=' 'sha256-ieH6dkfLSVNw06mXrOQ4f10V2fTFrxI1LFPapACVYoc=' 'sha256-9C4N/gfqx62xd4zBXKkMXxEKAMGAYhfFsv9c8Js1d48='; worker-src 'self' blob:; style-src 'unsafe-inline'; img-src 'self' blob: data: https://www.gutenberg.org https://downloads.hindawi.org https://api.bloomlibrary.org; font-src 'self' data:; media-src 'self' blob: data: https://alizairov.github.io; connect-src 'self' blob: data: https://wikisource.org https://raw.githubusercontent.com https://bloom-parse-server-production.azurewebsites.net https://alizairov.github.io https://kitobxon.alizairov23.workers.dev https://translate.googleapis.com https://api.mymemory.translated.net https://generativelanguage.googleapis.com; base-uri 'none'; form-action 'none'; object-src 'none'; manifest-src 'self'">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sarvaraq</title>
 <meta name="description" content="Inglizcha va arabcha kitobni o‘zbekcha tushunib o‘qing: so‘zni bosing, so‘z va gapning tarjimasi chiqadi.">
@@ -1196,7 +1196,7 @@ function coverOf(b){
 const posKey=id=>'kitobxon:'+id, withPos=b=>{try{const p=JSON.parse(localStorage[posKey(b.id)]||'null');if(p&&p.last>=b.last)Object.assign(b,p)}catch{}return b};
 function picker(cls,text,plus){const l=el('label',cls);
   if(plus)l.innerHTML='<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>';
-  const i=el('input','file');i.type='file';i.accept='.epub,application/epub+zip';wire(i);l.append(text,i);return l}
+  const i=el('input','file');i.type='file';i.accept='.epub,.zip,application/epub+zip,application/zip';wire(i);l.append(text,i);return l}
 let menuEl=null;const menuOff=()=>{menuEl?.remove();menuEl=null};
 function more(title,items){ // kitob ustidagi ⋯ menyu
   const x=el('button','more');x.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>';x.setAttribute('aria-label',title+': amallar');
@@ -1495,8 +1495,19 @@ function offer(id,r){ // boshqa qurilmadagi joyga o'tishni so'raydi
 }
 // Bir nechta fayl birdan: hammasi javonga qo'shiladi, hech biri ochilmaydi va hammaga ko'rsatilmaydi (keyin bittalab ochish mumkin)
 async function addMany(fs){
-  fs=[...fs];if(fs.length<2)return addFile(fs[0]);
+  fs=[...fs];const isZip=f=>/\.zip$/i.test(f.name);
+  if(fs.length<2&&!(fs[0]&&isZip(fs[0])))return addFile(fs[0]);
   if(cloud.on&&!cloud.token)return;
+  if(fs.some(isZip)){ // ZIP arxiv: ichidagi hamma EPUB olinadi
+    const out=[];
+    for(const f of fs){if(!isZip(f)){out.push(f);continue}
+      say('Arxiv ochilmoqda: '+f.name,null,3e5);
+      try{const z=await JSZip.loadAsync(f);
+        for(const n of Object.keys(z.files)){const e=z.files[n];if(e.dir||!/\.epub$/i.test(n)||/(^|\/)(__MACOSX\/|\._)/.test(n))continue;
+          out.push(new File([await e.async('blob')],n.split('/').pop(),{type:'application/epub+zip'}))}
+      }catch{return say('Arxiv ochilmadi: '+f.name)}}
+    fs=out;if(!fs.length)return say('Arxivda EPUB topilmadi.');
+  }
   const ok=fs.filter(f=>/\.epub$/i.test(f.name)||f.type==='application/epub+zip'),bad=[];let n=0,had=0;
   if(!ok.length)return say('Bu EPUB emas. Nomi .epub bilan tugaydigan fayllarni tanlang.');
   for(const[i,f]of ok.entries()){
