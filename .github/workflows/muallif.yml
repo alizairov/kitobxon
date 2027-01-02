@@ -1,0 +1,23 @@
+name: Muallif suratlari
+# muqovasi yo‘q kitoblar uchun muallif suratlariga havolalar (tools/muallif.py); natija bo‘lak-bo‘lak shu tarmoqqa commit qilinadi
+on:
+  workflow_dispatch:
+  push:
+    paths: ['tools/muallif.py']
+permissions:
+  contents: write
+  pages: write   # GITHUB_TOKEN commiti saytni o'zi qayta chiqarmaydi
+concurrency: {group: 'muallif-${{ github.ref }}'}
+jobs:
+  muallif:
+    runs-on: ubuntu-latest
+    timeout-minutes: 340
+    env:
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: '3.12'}
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: python -u tools/muallif.py
