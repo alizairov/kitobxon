@@ -102,6 +102,12 @@ const add = async (w, token, id, data) => {
   return w.call('PUT', '/books/' + P(id) + '/file', { token, raw: data });
 };
 
+let bookNo = 0; // Kutubxonaga hammaga ochiq kitob qo'yadi
+const newBook = (w, id, { title = id, author = '', lang = 'uz', at = Date.now() - 100, user = '9', hidden = 0 } = {}) =>
+  w.db.prepare('INSERT INTO library (id, title, author, hash, user, created, hidden, lang) VALUES (?, ?, ?, ?, ?, ?, ?, ?)').run(id, title, author, 'h' + ++bookNo, user, at, hidden, lang);
+const EVE = Date.UTC(2030, 5, 10, 14); // 19:00 Toshkent
+async function clocked(f) { const real = Date.now; try { return await f(t => { Date.now = () => t }) } finally { Date.now = real } } // soatni sinov boshqaradi
+
 const tests = {
   async 'tokenlar: har xizmat javobidagi son yoziladi; faqat ega ko‘radi; jadval bo‘lmasa ham hammasi ishlaydi'() {
     const w = await world({ GROQ_KEY: 'gk', GEMINI_KEY: 'G'.repeat(39) }), a = await w.user(1), b = await w.user(2);
@@ -971,6 +977,97 @@ const tests = {
       w.db.prepare('INSERT OR REPLACE INTO usage (user, day, n) VALUES (?, ?, ?)').run('2#e', Math.floor(Date.now() / 86400e3), 30);
       x = await ex(b, 'uchinchi'); if (x.ev.at(-1).code !== 'cap') return 'chegara xatosi oqimda kelmadi ' + JSON.stringify(x.ev);
     } finally { net.streamBad = 0; net.streamEmpty = 0 }
+  },
+  async 'yangi kitob (/news): tillar bo‘yicha sanoq, bitta kitob nomi bilan, o‘ziniki va yopig‘i sanalmaydi, ko‘rilgach nol'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), news = async t => (await w.call('GET', '/news', { token: t })).json;
+    let x = await news(b); if (x.n !== 0 || x.text !== 'Yangi kitob yo‘q' || x.one !== null || x.tg !== true) return 'bo‘sh ' + JSON.stringify(x);
+    const now = Date.now(); newBook(w, 'k1', { title: 'O‘tkan kunlar', author: 'Abdulla Qodiriy', lang: 'uz', at: now - 5000 });
+    x = await news(b); if (x.n !== 1 || x.text !== '«O‘tkan kunlar» (Abdulla Qodiriy) qo‘shildi, o‘zbekcha' || x.one.title !== 'O‘tkan kunlar' || x.langs.uz !== 1) return 'bitta ' + JSON.stringify(x);
+    w.db.prepare("UPDATE library SET author = ''").run(); if ((await news(b)).text !== '«O‘tkan kunlar» qo‘shildi, o‘zbekcha') return 'muallifsiz';
+    newBook(w, 'k2', { lang: 'ru' }); newBook(w, 'k3', { lang: 'uz' }); newBook(w, 'k4', { lang: 'en' }); newBook(w, 'k5', { lang: 'en' }); newBook(w, 'k6', { lang: 'uz' });
+    newBook(w, 'k7', { lang: 'tr' }); newBook(w, 'k8', { lang: null }); newBook(w, 'k9', { lang: 'ar', hidden: 1 }); newBook(w, 'k10', { lang: 'ar', hidden: 2 }); newBook(w, 'own', { lang: 'ar', user: '2' });
+    newBook(w, 'old', { at: 500 }); // hisob ochilishidan oldingi
+    x = await news(b);
+    if (x.n !== 8 || x.text !== 'Kutubxonaga 8 ta yangi kitob qo‘shildi: 3 ta o‘zbekcha, 2 ta inglizcha, 2 ta boshqa tilda, 1 ta ruscha') return 'sanoq ' + x.n + ' ' + x.text;
+    if (JSON.stringify([x.langs.uz, x.langs.en, x.langs.ru, x.langs.boshqa, x.langs.ar, x.one]) !== '[3,2,1,2,null,null]') return 'langs ' + JSON.stringify(x.langs);
+    // yaratilgani eski, lekin endi ochilgan kitob yangi sanaladi
+    w.db.prepare("UPDATE library SET created = 1, opened = ? WHERE id = 'old'").run(Date.now() - 1000); if ((await news(b)).n !== 9) return 'opened';
+    await w.call('POST', '/news/seen', { token: b }); x = await news(b); if (x.n !== 0) return 'ko‘rilgandan keyin ' + x.n;
+    if ((await news(a)).n !== 10) return 'boshqa odamga ta’sir qildi';
+    newBook(w, 'z', { lang: 'ar', at: Date.now() + 5 }); x = await news(b); if (x.n !== 1 || x.one.lang !== 'ar') return 'yangisi ' + x.n;
+    w.db.prepare("UPDATE users SET kat = 0 WHERE id = '2'").run(); if ((await news(b)).n !== 0) return 'Kutubxonasi yopiq odamga';
+    w.db.prepare("UPDATE users SET kat = 1 WHERE id = '2'").run();
+    await w.call('POST', '/news/tg', { token: b, body: { on: false } }); if ((await news(b)).tg !== false) return 'o‘chirilmadi';
+    await w.call('POST', '/news/tg', { token: b, body: { on: true } }); if ((await news(b)).tg !== true) return 'yoqilmadi';
+    if ((await w.call('GET', '/news')).status !== 401) return 'kirmagan';
+  },
+  async 'yangi kitob: ustunlar hali qo‘shilmagan bazada xato chiqmaydi'() {
+    const w = await world(), a = await w.user(1);
+    w.db.exec('DROP INDEX IF EXISTS users_seen; ALTER TABLE users DROP COLUMN news_seen; ALTER TABLE users DROP COLUMN tg_news'); newBook(w, 'k');
+    const x = await w.call('GET', '/news', { token: a }); if (x.status !== 200 || x.json.n !== 0) return 'news ' + x.status;
+    if ((await w.call('POST', '/news/seen', { token: a })).status !== 200) return 'seen';
+    const t = await w.call('POST', '/news/tg', { token: a, body: { on: false } }); if (t.status !== 200 || !t.json.off) return 'tg';
+    net.sent = []; await w.call('POST', '/bot', { headers: hook(w), body: { message: { text: '/jim', from: { id: 1 }, chat: { id: 1, type: 'private' } } } });
+    if (!/bajarilmadi/.test(net.sent[0]?.text)) return 'jim ' + net.sent[0]?.text;
+    await clocked(async set => { set(EVE - 3600e3); await w.cron(); newBook(w, 'k2', { at: EVE - 60e3 }); set(EVE); net.sent = []; await w.cron() });
+    if (net.sent.length) return 'yuborildi';
+  },
+  async 'kunlik xulosa: birinchi ishda jim, faqat 19:00 (Toshkent) da, kuniga bir marta, o‘z kitobi sanalmaydi'() {
+    const w = await world(); await w.user(1); await w.user(2); await w.user(3);
+    newBook(w, 'eski', { at: EVE - 5 * 3600e3 });
+    return clocked(async set => {
+      const run = async t => { set(t); net.sent = []; await w.cron(); return net.sent.filter(m => m.method === 'sendMessage') };
+      if ((await run(EVE + 600e3)).length) return 'birinchi ishga tushishda yubordi';
+      newBook(w, 'a', { title: 'Alisa', author: 'Carroll', lang: 'en', at: EVE + 3600e3, user: '2' });
+      if ((await run(EVE + 7200e3)).length) return '19:00 dan keyin shu kuni yubordi';
+      if ((await run(EVE + 86400e3 - 60e3)).length) return '18:59 da yubordi';
+      let s = await run(EVE + 86400e3);
+      if (s.map(m => m.chat_id).join() !== '1,3') return 'kimga ' + s.map(m => m.chat_id);
+      if (s[0].text !== '«Alisa» (Carroll) qo‘shildi, inglizcha\nhttps://sarvaraq.uz/#kutubxona\n\nXabarni o‘chirish: /jim') return 'matn ' + s[0].text;
+      for (const t of [300e3, 3600e3, 4 * 3600e3]) if ((await run(EVE + 86400e3 + t)).length) return 'ikki marta';
+      if ((await run(EVE + 2 * 86400e3)).length) return 'yangi kitobsiz kunda yubordi';
+      newBook(w, 'b', { lang: 'uz', at: EVE + 2 * 86400e3 + 3600e3 }); newBook(w, 'c', { lang: 'ru', at: EVE + 2 * 86400e3 + 3600e3, user: '3' }); newBook(w, 'd', { lang: 'uz', at: EVE + 2 * 86400e3 + 3600e3 });
+      if ((await run(EVE + 3 * 86400e3 + 5 * 3600e3)).length) return '00:00 da yubordi';
+      s = await run(EVE + 4 * 86400e3); // o'tkazib yuborilgan kun keyingi 19:00 ga qo'shiladi
+      const to = id => s.find(m => m.chat_id === id)?.text.split('\n')[0];
+      if (to('1') !== 'Kutubxonaga 3 ta yangi kitob qo‘shildi: 2 ta o‘zbekcha, 1 ta ruscha' || to('3') !== 'Kutubxonaga 2 ta yangi kitob qo‘shildi: 2 ta o‘zbekcha') return 'sanoq ' + to('1') + ' | ' + to('3');
+    });
+  },
+  async 'kunlik xulosa: 30 tadan bo‘lib yuboriladi, uzilsa ham hech kimga ikki marta bormaydi, murojaatlar soni chegarada'() {
+    const w = await world(); for (let i = 1; i <= 72; i++) w.db.prepare('INSERT INTO users (id, name, created) VALUES (?, ?, ?)').run(String(1000 + i), 'u', i);
+    return clocked(async set => {
+      const got = []; const run = async () => { net.sent = []; w.log.length = 0; await w.cron(); got.push(...net.sent.map(m => m.chat_id)); return net.sent.length };
+      set(EVE - 3600e3); await run(); newBook(w, 'a', { at: EVE - 60e3 }); set(EVE);
+      const first = await run(); if (first !== 30) return 'birinchi ' + first;
+      if (first + w.log.length > 45) return 'murojaat ' + (first + w.log.length);
+      // ikkinchi ish yarmida uziladi: belgi yozilganidan keyin baza yiqiladi
+      let n = 0; w.hooks.before = async sql => { if (/UPDATE state/.test(sql) && ++n === 3) throw Error('uzildi') };
+      set(EVE + 300e3); const second = await run(); w.hooks.before = null; if (second !== 10) return 'uzilgan ish ' + second;
+      set(EVE + 600e3); const third = await run(); set(EVE + 900e3); const fourth = await run(); set(EVE + 1200e3); const fifth = await run();
+      if (new Set(got).size !== got.length) return 'takror yuborildi';
+      if (got.length !== 72 || fifth) return 'jami ' + got.length + ' ' + [third, fourth, fifth];
+    });
+  },
+  async 'kunlik xulosa: bir vaqtda ikki ish ham ikki marta yubormaydi; 403 va o‘chirganlar, Kutubxonasi yopiqlar'() {
+    const w = await world(); await w.user(1); await w.user(2); await w.user(3); await w.user(4);
+    w.db.prepare("UPDATE users SET tg_news = 0 WHERE id = '2'").run(); w.db.prepare("UPDATE users SET kat = 0 WHERE id = '3'").run();
+    return clocked(async set => {
+      set(EVE - 3600e3); await w.cron(); newBook(w, 'a', { at: EVE - 60e3 }); set(EVE); net.sent = [];
+      await Promise.all([w.cron(), w.cron()]);
+      if (net.sent.map(m => m.chat_id).join() !== '1,4') return 'kimga ' + net.sent.map(m => m.chat_id);
+      net.tgSend = { ok: false, error_code: 403, description: 'Forbidden: bot was blocked by the user' };
+      try { newBook(w, 'b', { at: EVE + 60e3 }); set(EVE + 86400e3); await w.cron() } finally { net.tgSend = { ok: true } }
+      const off = w.db.prepare('SELECT group_concat(id) x FROM (SELECT id FROM users WHERE tg_news = 0 ORDER BY id)').get().x;
+      if (off !== '1,2,4') return '403 dan keyin ' + off;
+    });
+  },
+  async 'bot: /jim o‘chiradi, /xabar yoqadi, egasiga uzatilmaydi'() {
+    const w = await world(); await w.user(1); await w.user(2);
+    const send = async text => { net.sent = []; await w.call('POST', '/bot', { headers: hook(w), body: { message: { text, from: { id: 2, first_name: 'Vali' }, chat: { id: 2, type: 'private' } } } }); return net.sent };
+    const v = () => w.db.prepare("SELECT tg_news v FROM users WHERE id = '2'").get().v;
+    let s = await send('/jim'); if (v() !== 0 || s.length !== 1 || s[0].chat_id !== 2 || s[0].text !== 'Kutubxona yangiliklari o‘chirildi. Qayta yoqish: /xabar') return 'jim ' + JSON.stringify(s);
+    s = await send('/xabar'); if (v() !== 1 || s.length !== 1 || s[0].chat_id !== 2 || s[0].text !== 'Kutubxona yangiliklari yoqildi: kuniga ko‘pi bilan bitta xabar.') return 'xabar ' + JSON.stringify(s);
+    await send('/jim@bot'); if (v() !== 0) return '@bot bilan';
   },
 };
 
