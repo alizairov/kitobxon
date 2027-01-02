@@ -109,6 +109,14 @@ const EVE = Date.UTC(2030, 5, 10, 14); // 19:00 Toshkent
 async function clocked(f) { const real = Date.now; try { return await f(t => { Date.now = () => t }) } finally { Date.now = real } } // soatni sinov boshqaradi
 
 const tests = {
+  async 'kuniga cheklangan miqdorda kitob fayli; egasiga chegara yo‘q'() {
+    const w = await world({ USER_FILES: 2 }), a = await w.user(1), b = await w.user(2);
+    for (const [t, n] of [[a, 10], [b, 20]]) for (let i = 0; i < 3; i++) await add(w, t, 'k' + (n + i), epub(n + i));
+    const get = (t, id) => w.call('GET', '/books/' + id + '/file', { token: t }).then(r => r.status);
+    if (await get(b, 'k20') !== 200 || await get(b, 'k21') !== 200) return 'chegara ichida berilmadi';
+    if (await get(b, 'k22') !== 429) return 'chegaradan oshdi';
+    for (let i = 0; i < 3; i++) if (await get(a, 'k1' + i) !== 200) return 'egasi cheklandi';
+  },
   async 'ko‘plab yuklash: faqat ega; yopiq tushadi; bori va nusxasi tanilaqoladi; joy tugasa 507; 1000 dan ko‘pi bo‘lib beriladi'() {
     const w = await world({ BUCKET: 1 }), a = await w.user(1), b = await w.user(2), H = c => c.repeat(64);
     const pack = (x, cover, file) => { const j = new TextEncoder().encode(JSON.stringify({ ...x, cover: cover.length })), o = new Uint8Array(4 + j.length + cover.length + file.length); new DataView(o.buffer).setUint32(0, j.length, true); o.set(j, 4); o.set(cover, 4 + j.length); o.set(file, 4 + j.length + cover.length); return o };
@@ -130,7 +138,7 @@ const tests = {
     let n = 0, next, seen = new Set(), x = (await w.call('GET', '/library', { token: a })).json; for (;;) { x.books.forEach(q => seen.add(q.id)); n++; if (!(next = x.next)) break; x = (await w.call('GET', '/library?own=' + next, { token: a })).json }
     if (seen.size !== 2101 || n !== 3) return 'sahifalar ' + seen.size + ' ' + n;
     if ((await w.call('GET', '/library?own=5', { token: b })).json.books.length) return 'begona yopiqlarni ko‘rdi';
-    const f = await world({ BUCKET: 1 }), o = await f.user(1); newBook(f, 'katta', { user: '1' }); f.db.prepare('UPDATE library SET size = ?').run(8.5 * 1024 ** 3 - 50);
+    const f = await world({ BUCKET: 1 }), o = await f.user(1); newBook(f, 'katta', { user: '1' }); f.db.prepare('UPDATE library SET size = ?').run(100 * 1024 ** 3 - 50);
     const q = await f.call('PUT', '/bulk/z', { token: o, raw: pack({ title: 'z', hash: H('e') }, new Uint8Array(0), epub(2)) }); if (q.status !== 507 || f.r2.size) return 'joy ' + q.status;
   },
   async 'tokenlar: har xizmat javobidagi son yoziladi; faqat ega ko‘radi; jadval bo‘lmasa ham hammasi ishlaydi'() {
@@ -835,7 +843,7 @@ const tests = {
     const f = await w.call('GET', `/books/${P(id)}/file`, { token: b }), c = await w.call('GET', `/books/${P(id)}/cover`, { token: b });
     if (f.status !== 200 || f.buf[10] !== 4 || f.buf.length !== 100) return 'fayl o‘qilmadi';
     if (c.status !== 200 || c.headers.get('content-type') !== 'image/png' || c.buf.length !== 50) return 'muqova turi: ' + c.headers.get('content-type');
-    if ((await w.call('GET', '/admin/stats', { token: a })).json.library.max !== 8.5 * 1024 ** 3) return 'chegara';
+    if ((await w.call('GET', '/admin/stats', { token: a })).json.library.max !== 100 * 1024 ** 3) return 'chegara';
     if ((await w.call('POST', '/voice', { token: a, body: { text: 'brand new' } })).status !== 200) return 'ovoz'; await Promise.all(w.waits);
     if (![...w.r2.keys()].some(k => k.startsWith('gv:')) || old()) return 'ovoz R2 da emas';
     if ((await w.call('DELETE', '/books/' + P(id), { token: b })).status !== 200) return 'o‘chmadi'; await Promise.all(w.waits);
