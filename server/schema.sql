@@ -38,3 +38,8 @@ CREATE TABLE IF NOT EXISTS live (user TEXT PRIMARY KEY, at INTEGER NOT NULL, pla
 -- minglab yopiq kitob bo'lganda ham ochiqlari va egasiniki tez topilsin, takror fayl hash bo'yicha aniqlansin
 CREATE INDEX IF NOT EXISTS library_hidden ON library (hidden, user);
 CREATE INDEX IF NOT EXISTS library_hash ON library (hash);
+-- 18+ kitob (genre ichida "adult" kaliti) hech qachon hammaga ochiq bo'lmaydi: ochishga urinish e'tiborsiz qoladi, ochiq kitobga 18+ qo'yilsa yopiladi.
+-- Kalitlar: Kutubxonadagi "Mening kitoblarim" kategoriyalari (src/index.html dagi MY_G) ham shu ustunda turadi
+CREATE TRIGGER IF NOT EXISTS library_adult_open BEFORE UPDATE OF hidden ON library WHEN NEW.hidden = 0 AND instr(',' || COALESCE(NEW.genre, '') || ',', ',adult,') > 0 BEGIN SELECT RAISE(IGNORE); END;
+CREATE TRIGGER IF NOT EXISTS library_adult_mark AFTER UPDATE OF genre ON library WHEN NEW.hidden = 0 AND instr(',' || COALESCE(NEW.genre, '') || ',', ',adult,') > 0 BEGIN UPDATE library SET hidden = 1 WHERE id = NEW.id; END;
+CREATE TRIGGER IF NOT EXISTS library_adult_new AFTER INSERT ON library WHEN NEW.hidden = 0 AND instr(',' || COALESCE(NEW.genre, '') || ',', ',adult,') > 0 BEGIN UPDATE library SET hidden = 1 WHERE id = NEW.id; END;
