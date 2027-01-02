@@ -620,6 +620,9 @@ const tests = {
       if (await put(a, epub(1)) !== 200 || await put(b, epub(2)) !== 200) return 'ikkinchi odam ololmadi';
       await Promise.all(w.waits); if (net.sent.length) return 'keraksiz xabar';
       if ((await w.call('GET', '/books/gutenberg:11/file', { token: b })).buf[10] !== 1) return 'birinchi nusxa qoladi';
+      const putU = async (tk, x) => { await w.call('PUT', '/books/vikimanba:otkan-kunlar', { token: tk, body: { title: 'x' } }); return (await w.call('PUT', '/books/vikimanba:otkan-kunlar/file', { token: tk, raw: x })).status };
+      if (await putU(a, epub(3)) !== 200 || await putU(a, epub(4)) !== 200) return 'o‘zbekcha katalog kitobi: qayta yig‘ilgan nusxa rad etilmasin';
+      if ((await w.call('GET', '/books/vikimanba:otkan-kunlar/file', { token: a })).buf[10] !== 3) return 'o‘zbekcha katalog kitobi: birinchi nusxa qoladi';
       await set(a, false); if ((await get(b)).status !== 403 || (await me(b)).cat) return 'yopilmadi';
     } finally { globalThis.fetch = real }
   },
