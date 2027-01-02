@@ -705,6 +705,39 @@ const tests = {
     net.gemini = [{ i: 0, t: 'o‘zimniki' }]; [t, c] = await tr('priv', 'hello'); if (t !== 'o‘zimniki' || c.length !== 1) return 'yopiq kitob keshdan o‘qidi';
     await w.call('PUT', '/library/pub', { token: a, body: { shared: false } }); [t, c] = await tr('pub', 'hello'); if (c.length !== 1) return 'yopilgan kitob';
   },
+  async 'arabcha: har so‘zga tahlil ulanadi; chala saqlangan tahlil qayta so‘raladi, to‘liqrog‘i qoladi, ikki urinishdan keyin to‘xtaydi'() {
+    const cut = f => { const s = readFileSync(join(here, f), 'utf8'), a = s.indexOf('/*ARFIT*/'), b = s.indexOf('/*ARFIT-END*/'); return a < 0 || b < 0 ? '' : s.slice(a, b) };
+    const blk = cut('worker.js'); if (!blk || blk !== cut('../src/index.html')) return 'ARFIT bo‘lagi ikki faylda har xil';
+    const { arFit, arFull, arWords } = new Function(blk + ';return {arFit,arFull,arWords}')();
+    const T = 'بل ينبغي أن يدلَّ بتلك الأسماء الكثيرة على جوهر واحد ووجود واحد غير منقسم أصلًا.';
+    const one = v => ({ v, u: 'ma’no', g: 'e’rob' }), V = ['بَلْ', 'يَنْبَغِي', 'أَنْ', 'يُدَلَّ', 'بِتِلْكَ', 'الْأَسْمَاءِ', 'الْكَثِيرَةِ', 'عَلَى', 'جَوْهَرٍ', 'وَاحِدٍ', 'وَوُجُودٍ', 'وَاحِدٍ', 'غَيْرِ', 'مُنْقَسِمٍ', 'أَصْلًا'];
+    const FULL = V.map(one), MERGED = [...V.slice(0, 2).map(one), one('أَنْ يُدَلَّ'), ...V.slice(4).map(one)], POOR = V.slice(0, 5).map(one);
+    if (arWords(T).length !== 15) return 'so‘zlar soni ' + arWords(T).length;
+    if (!arFull(T, FULL) || arFit(arWords(T), FULL)[3]?.v !== 'يُدَلَّ') return 'to‘liq tahlil ulanmadi';
+    const m = arFit(arWords(T), MERGED); // birlashtirilgan element: ikkala so'z harakatini oladi, ma'no oxirgisida; bo'lak chala sanaladi
+    if (m[2]?.v !== 'أَنْ' || m[3]?.v !== 'يُدَلَّ' || !m[3].u || m[2].u || arFull(T, MERGED) || m.some(x => !x)) return 'birlashtirilgan element ' + JSON.stringify(m.slice(2, 4));
+    if (arFit(['الى', 'مدينة'], [one('إِلَى'), one('مَدِينَةٍ')]).some(x => !x?.u)) return 'hamza farqi tahlilni yo‘qotdi';
+    if (arFull(T, undefined) || arFit(arWords(T), [{ v: 5 }, null, one('غَيْرِ')]).filter(Boolean).length !== 1) return 'buzuq ro‘yxat';
+    const w = await world(), a = await w.user(1);
+    await w.call('PUT', '/key', { token: a, body: { key: 'O'.repeat(39) } });
+    await add(w, a, 'pub', epub(1)); await w.call('PUT', '/library/pub', { token: a, body: { shared: true } });
+    const tr = async () => { net.calls = []; const r = await w.call('POST', '/translate', { token: a, body: { id: 'pub', lang: 'ar', list: [T] } }); return [r.json, net.calls.filter(x => x.url.includes(':generateContent'))] };
+    net.gemini = [{ i: 0, t: 'birinchi', p: [], w: MERGED }]; let [j, c] = await tr();
+    if (c.length !== 1 || j.words?.[0]?.length !== 14) return 'birinchi so‘rov';
+    const sent = JSON.parse(JSON.parse(c[0].body).contents[0].parts[0].text.split('\n').slice(1).join('\n'));
+    if (sent[0].s?.length !== 15 || sent[0].s[3] !== 'يدلَّ') return 'modelga so‘zlar ro‘yxati yuborilmadi';
+    net.gemini = [{ i: 0, t: 'yomonroq', p: [], w: POOR }]; [j, c] = await tr(); // qayta so'raldi, lekin yomonroq keldi: eskisi qoladi
+    if (c.length !== 1 || j.list[0] !== 'birinchi' || j.words[0].length !== 14) return 'yomonroq javob eskisini bosib ketdi';
+    net.gemini = [{ i: 0, t: 'to‘liq', p: [], w: FULL }]; [j, c] = await tr();
+    if (c.length !== 1 || j.list[0] !== 'to‘liq' || !arFull(T, j.words[0])) return 'to‘liq javob saqlanmadi';
+    [j, c] = await tr(); if (c.length || j.list[0] !== 'to‘liq') return 'to‘liq tahlil yana so‘raldi';
+    const w2 = await world(), b = await w2.user(1); // model har safar chala bersa: birinchi + ikki qayta urinish, keyin bori qaytadi
+    await w2.call('PUT', '/key', { token: b, body: { key: 'O'.repeat(39) } });
+    await add(w2, b, 'pub', epub(1)); await w2.call('PUT', '/library/pub', { token: b, body: { shared: true } });
+    net.gemini = [{ i: 0, t: 'chala', p: [], w: MERGED }]; let n = 0;
+    for (let k = 0; k < 5; k++) { net.calls = []; const r = await w2.call('POST', '/translate', { token: b, body: { id: 'pub', lang: 'ar', list: [T] } }); if (r.json.list?.[0] !== 'chala') return 'chala javob berilmadi'; n += net.calls.filter(x => x.url.includes(':generateContent')).length }
+    if (n !== 3) return 'qayta urinishlar soni ' + n;
+  },
 };
 
 let bad = 0;
