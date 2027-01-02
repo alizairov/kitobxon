@@ -663,7 +663,7 @@ const tests = {
     if ([...w.r2.keys()].some(k => !k.startsWith('gv:'))) return 'R2 da qoldi: ' + [...w.r2.keys()];
   },
   async 'KV dagi eski fayllar: o‘qiladi, cron R2 ga ko‘chiradi, tts keshi joyida, keyin KV so‘ralmaydi'() {
-    const w = await world({ BUCKET: true }), a = await w.user(1), ids = [...Array(10)].map((_, i) => 'k' + i);
+    const w = await world({ BUCKET: true, NO_AUTO_MOVE: 1 }), a = await w.user(1), ids = [...Array(10)].map((_, i) => 'k' + i);
     for (const [i, id] of ids.entries()) await add(w, a, id, epub(i));
     await w.call('PUT', '/books/k0/cover', { token: a, raw: new Uint8Array(50), headers: { 'content-type': 'image/jpeg' } });
     for (const [k, v] of w.r2) w.kv.set(k, v); w.r2.clear(); w.kv.set('tts:x', { v: new ArrayBuffer(5) }); // ko‘chirishdan oldingi holat
@@ -677,6 +677,16 @@ const tests = {
     const get = w.env.FILES.getWithMetadata; let asked = 0; w.env.FILES.getWithMetadata = (...x) => { asked++; return get(...x) };
     w.r2.delete([...w.r2.keys()][0]); for (const id of ids) await w.call('GET', `/books/${id}/file`, { token: a }); if (asked) return 'ko‘chgandan keyin ham KV so‘raldi';
     if (await w.cron(), w.kv.size !== 2) return 'qayta ishga tushganda o‘zgardi';
+  },
+  async 'ko‘chirishni oddiy so‘rovlar ham suradi; holat bosh manzilda ko‘rinadi'() {
+    const w = await world({ BUCKET: true, NO_AUTO_MOVE: 1 }), a = await w.user(1);
+    for (let i = 0; i < 4; i++) await add(w, a, 'm' + i, epub(i));
+    for (const [k, v] of w.r2) w.kv.set(k, v); w.r2.clear(); delete w.env.NO_AUTO_MOVE;
+    let r = await w.call('GET', '/'); await Promise.all(w.waits); if (r.json.files !== 'r2+kv' || w.r2.size !== 3 || w.kv.size !== 1) return 'birinchi so‘rov: ' + w.r2.size;
+    await w.call('GET', '/'); await Promise.all(w.waits); if (w.r2.size !== 3) return 'tez-tez ishga tushdi';
+    w.env.NO_AUTO_MOVE = 1; await w.cron(); r = await w.call('GET', '/'); if (r.json.files !== 'r2' || w.r2.size !== 4 || !w.kv.has('r2:moved')) return 'tugamadi';
+    if (w.db.prepare("SELECT COUNT(*) n FROM keylog WHERE user = 'r2'").get().n !== 2) return 'hisobot yozilmadi';
+    if ((await (await world()).call('GET', '/')).json.files !== 'kv') return 'R2 siz holat';
   },
   /* ---------- 8. Tarjima keshi ---------- */
   async 'tarjima keshi faqat umumiy kutubxonadagi kitob uchun'() {

@@ -23,6 +23,12 @@ function store(env) {
     put: (k, v, o) => r2.put(k, v, meta(o?.metadata)),
     delete: async k => { await r2.delete(k); if (!await isMoved(env)) await kv.delete(k) } };
 }
+let moveAt = 0; // oddiy so'rovlar ham ko'chirishni oz-ozdan suradi (cron ishlamasa ham tugaydi)
+async function moveJob(env, max) { // natija keylog jadvaliga yoziladi (user = 'r2')
+  if (!env.BUCKET || await isMoved(env)) return;
+  let why; try { const n = await move(env, max); why = `r2: ${n} ta fayl ko'chdi${moved ? ', tugadi' : ''}` } catch (e) { console.error('move', String(e)); why = 'r2 xato: ' + String(e).slice(0, 200) }
+  await env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), 'r2', why).run().catch(() => {});
+}
 async function move(env, max = 8) { // bir ishga tushishda bir nechta fayl (bepul tarifda so'rovlar soni cheklangan); nusxa hajmi tekshirilgach KV dagisi o'chadi
   if (!env.BUCKET || await isMoved(env)) return 0;
   let n = 0, cursor;
@@ -891,7 +897,7 @@ async function route(req, env, ctx) {
   if (m === 'POST' && p[0] === 'auth' && p[1] === 'start') return start(req, env);
   if (m === 'POST' && p[0] === 'auth' && p[1] === 'check') return check(req, env);
   if (m === 'POST' && p[0] === 'bot') return bot(req, env);
-  if (!p.length) return { name: 'kitobxon' };
+  if (!p.length) return { name: 'kitobxon', files: !env.BUCKET ? 'kv' : await isMoved(env) ? 'r2' : 'r2+kv' }; // fayllar qayerda (ko'chirish tugaganini ko'rish uchun)
   const me = await auth(req, env);
   if (p[0] !== 'account') ctx.waitUntil?.(touch(env, me.id).catch(() => {}));
   if (p[0] === 'me' && m === 'GET') return profile(me, env);
@@ -918,6 +924,7 @@ export default {
     const origin = req.headers.get('origin') || '', ok = (env.ORIGINS || '').split(',').includes(origin);
     const cors = ok ? { 'access-control-allow-origin': origin, vary: 'Origin', 'access-control-allow-headers': 'authorization, content-type', 'access-control-allow-methods': 'GET, PUT, POST, DELETE', 'access-control-max-age': '86400' } : {};
     if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: cors });
+    if (env.BUCKET && !moved && !env.NO_AUTO_MOVE && Date.now() - moveAt > 20e3) { moveAt = Date.now(); ctx.waitUntil(moveJob(env, 3)) }
     let r;
     try { const x = await route(req, env, ctx); r = x instanceof Response ? x : Response.json(x) }
     catch (e) { if (!(e instanceof Bad)) console.error(e); r = Response.json({ error: e instanceof Bad ? e.message : 'Serverda xatolik', ...(e instanceof Bad && e.code ? { code: e.code } : {}) }, { status: e.status || 500 }) }
@@ -926,9 +933,5 @@ export default {
     if (!r.headers.has('cache-control')) r.headers.set('cache-control', 'no-store'); // kirish kaliti va shaxsiy ma'lumot saqlanib qolmasin
     return r;
   },
-  async scheduled(event, env, ctx) { // ko'chirish qanday borayotgani keylog jadvaliga yoziladi (user = 'r2')
-    if (!env.BUCKET || await isMoved(env)) return;
-    let why; try { const n = await move(env); why = `r2: ${n} ta fayl ko'chdi${moved ? ', tugadi' : ''}` } catch (e) { console.error('move', String(e)); why = 'r2 xato: ' + String(e).slice(0, 200) }
-    await env.DB.prepare('INSERT INTO keylog (at, user, why) VALUES (?, ?, ?)').bind(Date.now(), 'r2', why).run().catch(() => {});
-  },
+  async scheduled(event, env, ctx) { await moveJob(env, 8) },
 };
