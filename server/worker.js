@@ -1021,7 +1021,7 @@ async function library(req, env, me, id, part) {
   if (!id && m === 'GET') {
     if (!catOk(me)) return { books: [] }; // Kutubxona yopilgan odam
     await adopt(env, me).catch(e => console.log('adopt', String(e).slice(0, 200)));
-    const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY created DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
+    const r = await env.DB.prepare('SELECT id, title, author, art, size, cover, (user = ?1 OR ?2) AS can, user = ?1 AS mine FROM library WHERE hidden = 0 ORDER BY COALESCE(opened, created) DESC LIMIT 1000').bind(me.id, me.owner ? 1 : 0).all();
     // sayt egasi o'zi yuklagan yopiq kitoblarini ham Kutubxonada ko'radi (priv: faqat o'ziga; boshqalarga bu qatorlar umuman yuborilmaydi)
     const own = !me.owner ? [] : (await env.DB.prepare(`SELECT l.id, l.title, l.author, l.art, l.size, l.cover, 1 AS can, 1 AS mine, 1 AS priv FROM library l
       JOIN books b ON b.id = l.id AND b.user = l.user AND b.deleted = 0 WHERE l.user = ? AND l.hidden = 1 ORDER BY l.created DESC LIMIT 1000`).bind(me.id).all()).results;
@@ -1048,7 +1048,8 @@ async function library(req, env, me, id, part) {
     if (on && !me.owner) throw new Bad(403, 'Kitobni hammaga faqat sayt egasi ochadi');
     if (on && !b.user && !b.size) throw new Bad(404, 'Kitob topilmadi');
     // egasi begonaning kitobini qaytarganda avvalgi holiga qaytadi: yopiq turgani (3) hammaga ochilib ketmaydi
-    if (on) await env.DB.prepare('UPDATE library SET hidden = CASE WHEN hidden = 3 AND ?3 = 0 THEN 1 ELSE 0 END WHERE id = ?1 AND (hidden < 2 OR ?2 = 1)').bind(id, me.owner ? 1 : 0, mine ? 1 : 0).run();
+    // opened: ochilgan vaqt, Kutubxona qatorida yangi ochilgan kitob boshida turadi
+    if (on) await env.DB.prepare('UPDATE library SET opened = CASE WHEN hidden = 3 AND ?3 = 0 THEN opened ELSE ?4 END, hidden = CASE WHEN hidden = 3 AND ?3 = 0 THEN 1 ELSE 0 END WHERE id = ?1 AND (hidden < 2 OR ?2 = 1)').bind(id, me.owner ? 1 : 0, mine ? 1 : 0, Date.now()).run();
     else if (!mine) await takeDown(env, id);
     else await env.DB.prepare('UPDATE library SET hidden = MAX(hidden, 1) WHERE id = ?').bind(id).run();
     return { ok: 1 };
