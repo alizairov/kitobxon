@@ -971,7 +971,7 @@ const katNorm=t=>t.normalize('NFD').replace(/\p{M}|['’‘ʻʼ]/gu,'').toLowerC
 function katIn(){ // bosh sahifadagi kirish tugmasi
   const box=$('#katin');box.hidden=!katOwner();if(box.hidden)return box.replaceChildren();if(box.firstChild)return;
   const b=el('button','kin');b.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5.500C4 4.700 4.700 4 5.500 4H10a2 2 0 0 1 2 2v14a2 2 0 0 0-2-2H4zM20 5.500c0-.800-.700-1.500-1.500-1.500H14a2 2 0 0 0-2 2v14a2 2 0 0 1 2-2h6z"/></svg>';
-  const t=el('span');t.append(el('b','','Katalog'),el('span','','Project Gutenberg: 62 000 dan ortiq bepul inglizcha kitob'),...(cloud.user.owner?[el('small','','sizga va siz ruxsat berganlarga ko‘rinadi')]:[]));b.append(t,el('i','','›'));b.lastChild.setAttribute('aria-hidden','true');
+  const t=el('span');t.append(el('b','','Katalog'),el('span','','61 000 dan ortiq bepul inglizcha kitob'),...(cloud.user.owner?[el('small','','sizga va siz ruxsat berganlarga ko‘rinadi')]:[]));b.append(t,el('i','','›'));b.lastChild.setAttribute('aria-hidden','true');
   b.onclick=()=>{history.pushState({k:1},'','#katalog');Object.assign(kat,{g:null,q:'',lv:0,sz:0,by:'pop',y:0,on:null});home()};box.append(b);
 }
 function katRoute(){ // manzil #katalog bo'lsa va egasi bo'lsa, katalog ochiladi
@@ -1068,7 +1068,6 @@ function katOpen(b){ // kitob haqida oyna
   const x=el('button','ic kx','×');x.setAttribute('aria-label','Yopish');x.onclick=()=>d.close();
   const h=auto(el('h2','',b[1]));h.id='kdh';const tags=el('ul');tags.append(...kat.genres.filter((_,i)=>b[3]&1<<i).map(g=>el('li','',g[1])));
   const acts=el('div','kacts'),go=el('button','ok'),add=el('button'),err=el('p','kerr');err.setAttribute('role','alert');
-  const a=el('a','','Project Gutenberg’da ko‘rish');a.href='https://www.gutenberg.org/ebooks/'+b[0];a.target='_blank';a.rel='noopener';
   const state=()=>{const has=kat.mine.has(key);if(has&&!d.added)go.textContent='O‘qishni davom ettirish';else go.textContent='O‘qishni boshlash';add.textContent=has?'Javoningizda ✓':'Javonga qo‘shish';go.disabled=false;add.disabled=has};
   let busy=false,reading=false;
   const run=async(btn,open)=>{
@@ -1095,7 +1094,7 @@ function katOpen(b){ // kitob haqida oyna
     finally{busy=false}
   };
   go.onclick=()=>run(go,true);add.onclick=()=>run(add,false);
-  acts.append(go,add);info.append(h,auto(el('p','kau',b[2]||'')),tags,el('p','kmeta',b[4]?'Hajmi: taxminan '+num3(b[4])+' bet, o‘qishga '+(b[4]<11?'yarim soatgacha':'~'+num3(Math.round(b[4]*275/150/60)||1)+' soat'):'Inglizcha · bepul'),...(b[4]?[katLevel(b)]:[]),acts,err,a);box.append(katCover(b,true),info);d.append(x,box);state();
+  acts.append(go,add);info.append(h,auto(el('p','kau',b[2]||'')),tags,el('p','kmeta',b[4]?'Hajmi: taxminan '+num3(b[4])+' bet, o‘qishga '+(b[4]<11?'yarim soatgacha':'~'+num3(Math.round(b[4]*275/150/60)||1)+' soat'):'Inglizcha · bepul'),...(b[4]?[katLevel(b)]:[]),acts,err);box.append(katCover(b,true),info);d.append(x,box);state();
   d.onclose=()=>{if(reading&&$('#reader').hidden){readNo++;opening=''}d.remove()};
   d.onclick=e=>{if(e.target===d)d.close()};
   document.body.append(d);d.showModal();go.focus();

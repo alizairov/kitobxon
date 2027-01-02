@@ -47,6 +47,10 @@ src = [r for r in csv.DictReader(open(sys.argv[1], encoding='utf-8')) if r['type
 for r in src:
     i, s, a, t = int(r['id']), [x.strip() for x in r['bookshelves'].split(';')], author(r['authors']), title(r['title'])
     if a in ('Various', 'Anonymous', 'Unknown'): a = {'Various': 'Turli mualliflar'}.get(a, 'Muallifi noma’lum')
+    if re.search('Project Gutenberg', t):  # faqat havolalar ro'yxati yoki loyihaning o'zi haqidagilar kerak emas, qolganining nomi tozalanadi
+        if re.search(r'index|table of contents|newsletter|faq|manual|digitiz|\(19|erpanet|album|project gutenberg\W*$', t, re.I): continue
+        t = re.sub(r'(?:the )?project gutenberg(?:\'s)? editions? of (?:the )?', 'the ', t, flags=re.I); t = re.sub(r'\s*Project Gutenberg(?:\'s)?(?: Editions?)?', '', t)
+    t = re.sub(r'^The Gutenberg Webster', 'Webster', t); t = re.sub(r'\s+', ' ', t).strip(); t = t[:1].upper() + t[1:]; a = re.sub(r'^Project Gutenberg(, )?', '', a)
     old[i] = bool(re.search(r'BCE|, (?:active )?(?:approximately )?(?:\d{1,3}|1[0-6]\d\d)\??-', r['authors']))
     part = bool(re.search(r'\b(vol(ume)?|part|book|no|number|index|complete works|chapters?)\b\.?\s*[\divxlc]+|\bindex of\b|\bquotes and images\b', t, re.I))
     sc = 4 * (C + 'Classics of Literature' in s) + 5 * ('Best Books Ever Listings' in s) + 3 * ('Harvard Classics' in s) + (i < 6000) - 6 * part

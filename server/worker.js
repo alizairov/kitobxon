@@ -650,7 +650,7 @@ async function capped(r, max) { // javob tanasi chegara bilan o'qiladi; katta bo
 async function gutenberg(me, id) {
   if (!/^[1-9]\d{0,6}$/.test(id || '')) throw new Bad(400, 'Kitob raqami noto‘g‘ri');
   if (many('gutenberg:' + me.id, 30, 600e3)) throw new Bad(429, 'Juda ko‘p kitob olindi. Bir necha daqiqadan keyin urinib ko‘ring');
-  const down = () => new Bad(502, 'Project Gutenberg hozir javob bermadi. Birozdan keyin urinib ko‘ring');
+  const down = () => new Bad(502, 'Kitobni hozir olib bo‘lmadi. Birozdan keyin urinib ko‘ring');
   const kinds = [['-images-3.epub', 8 * MB], ['-images.epub', 8 * MB], ['.epub', MAX_FILE]]; // rasmli nashr og'ir bo'lsa (ba'zan 25 MB), yengil, rasmsizi olinadi
   for (const host of ['https://www.gutenberg.org', 'https://gutenberg.pglaf.org']) { // ikkinchisi: loyihaning dasturlar uchun ochiq nusxasi, asosiysi javob bermasa
     let big = false, broken = false;
