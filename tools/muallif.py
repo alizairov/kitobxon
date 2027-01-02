@@ -11,7 +11,7 @@ COMMONS, MUL = 'https://commons.wikimedia.org/w/api.php', 'https://wikisource.or
 UP, SIZE, CHUNK = 'https://upload.wikimedia.org/wikipedia/', 330, 200
 F = os.path.join(ROOT, 'catalog', 'muallif.json')
 BAD = re.compile(r'\.(svg|pdf|djvu|tiff?)(/|$)|signature|autograph|подпись|автограф|grave|tomb|cemeter|mausole|shrine|mosque|madras|church|monaster|building|house|museum|theat|library|street|square|monument|memorial|plaque|statue|palace|university|school|map\b|coin|kirche|straße|polyn|planets|routes|maqamat|^opus|alchabitius|congié|'
-    r'могил|надгроб|мавзоле|мечет|церков|здани|музе|театр|библиотек|улиц|площад|памятник|мемориал|доска|бюст|усадьб|maqbara|masjid|haykal|muzey|teatr|уй.?музей|'
+    r'могил|надгроб|мавзоле|мечет|церков|(?<!и)здани|музе|театр|библиотек|улиц|площад|памятник|мемориал|доска|бюст|усадьб|maqbara|masjid|haykal|muzey|teatr|уй.?музей|'
     r'مقبرة|ضريح|قبر|توقيع|مسجد|جامع|تمثال|شارع|متحف|مدرسة|مكتبة|خريطة|مقام|\bдом\b', re.I)  # bino, qabr, haykal, imzo, xarita muallif surati emas
 # yozuvchi, shoir, romannavis, dramaturg, faylasuf, tarixchi, jurnalist, tarjimon, bolalar yozuvchisi, esseist, ssenariynavis, olim, ilohiyotshunos, ulamo, faqih, muhaddis, mutafakkir, tanqidchi
 JOBS = {'Q36180','Q49757','Q6625963','Q214917','Q4964182','Q201788','Q1930187','Q333634','Q4853732','Q11774202','Q28389','Q901','Q1234713','Q125482','Q2478141','Q1999841','Q15980158','Q4263842'}
@@ -67,12 +67,12 @@ def thumbs(files):
     """fayl nomi -> upload.wikimedia.org dagi kichik nusxa yo'li"""
     out = {}
     for part in V.batches(sorted(set(files))):
-        try: q = call(COMMONS, {'action': 'query', 'titles': '|'.join('File:' + f for f in part), 'prop': 'imageinfo', 'iiprop': 'url', 'iiurlwidth': SIZE}).get('query', {})
+        try: q = call(COMMONS, {'action': 'query', 'titles': '|'.join('File:' + f for f in part), 'prop': 'imageinfo', 'iiprop': 'url|extmetadata', 'iiextmetadatafilter': 'Categories|GPSLatitude', 'iiurlwidth': SIZE}).get('query', {})
         except Exception as e: print('XATO commons', part[0], str(e)[:120], flush=True); continue
         back = {x['to']: x['from'] for x in q.get('normalized', [])}
         for p in q.get('pages', []):
             u = upload((p.get('imageinfo') or [{}])[0].get('thumburl', ''))
-            if u.startswith(UP): out[back.get(p['title'], p['title'])[5:]] = u[len(UP):]
+            if u.startswith(UP) and not V.is_place((p.get('imageinfo') or [{}])[0]): out[back.get(p['title'], p['title'])[5:]] = u[len(UP):]
     return out
 def by_title(names, wiki, lang, years, known):
     """tez bosqich: Vikimanbadagi bog'langan yozuv va aynan shu nomli Vikipediya sahifasi (50 tadan)"""

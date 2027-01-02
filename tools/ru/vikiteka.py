@@ -174,6 +174,11 @@ def query_all(params):
     for r in responses(params):
         if 'query' in r: yield r['query']
 
+# joy surati (bino, uy-muzey, haykal, qabr, ko'cha): Vikiombor turkumi yoki GPS belgisi bo'yicha
+PLACE = re.compile(r'building|houses? in|historic house|house.museum|museums in|memorial|plaque|monument|statue|sculpture|busts? of|grave|tomb|cemeter|streets? in|architecture|facade|cultural heritage|churches|mosques|mausole|views of|railway station|theatres in', re.I)
+def is_place(info):  # info: imageinfo yozuvi (iiprop=extmetadata)
+    m = info.get('extmetadata') or {}
+    return 'GPSLatitude' in m or bool(PLACE.search(str((m.get('Categories') or {}).get('value', ''))))
 def batches(items, n=50):
     for i in range(0, len(items), n): yield items[i:i + n]
 

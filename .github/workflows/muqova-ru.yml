@@ -3,6 +3,7 @@ name: Ruscha kitoblar muqovasi
 on:
   workflow_dispatch:
   push:
+    branches: [main]
     paths: ['tools/ru/muqova.py']
 permissions:
   contents: write
