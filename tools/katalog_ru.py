@@ -55,6 +55,7 @@ def main():
     for r in rows:
         if r['author'] and r['_sur']: full.setdefault(r['_sur'].split(' и ')[0], set()).add(short(r['author']))
     full = {k: next(iter(v)) for k, v in full.items() if len(v) == 1 and next(iter(v)).split()[-1].replace('ё', 'е') == k.replace('ё', 'е')}
+    full['Шишков'] = 'Вячеслав Шишков'  # yagona to'liq yozilgan Шишков (Александр) boshqa odam
     bit = {k: 1 << n for n, (k, _) in enumerate(G)}
     books = []
     for base, eds in works.items():

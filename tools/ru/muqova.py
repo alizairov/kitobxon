@@ -35,7 +35,7 @@ def pages(api, titles, params):
         if n % 40 == 39: print(f'  {api[8:24]} {(n + 1) * 50}/{len(titles)}', flush=True)
     return out
 def thumb(p):  # sahifaning erkin rasmi: havola yo'li yoki ''
-    s = p.get('thumbnail', {}).get('source', '')
+    s = p.get('thumbnail', {}).get('source', '').split('?')[0].replace('https://thumb.wikimedia.org/', 'https://upload.wikimedia.org/')  # yangi manzil; yo'l eskisida ham ochiladi
     return s[len(UP):] if s.startswith(UP) and not BAD.search(urllib.parse.unquote(s)) and p['thumbnail'].get('width', 0) >= 150 else ''
 norm = lambda t: re.sub(r'[^a-zа-я0-9]+', ' ', t.lower().replace('ё', 'е')).strip()
 def stage(books, out, with_ol):
