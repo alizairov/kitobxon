@@ -7,7 +7,7 @@ Chiqarib tashlash faqat taqiq.txt bilan (policy.md).
 Hindawi (Hindawi Foundation) kitoblari endi safahat.org da; EPUB: downloads.hindawi.org/books/<raqam>.epub. Yangi kitob qo'shish: tegishli txt ga "raqam|nom" qatori.
 Betlar va yengillik: tools/ar/hajm.tsv dan (tools/ar/olchov.py yozadi, qiyinlik.md), yozuv bo'lmasa noma'lum.
 Ishga tushirish: python3 tools/katalog_ar.py"""
-import json, os
+import sys, json, os
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ar')
 G = [('ad', 'Adabiyot va romanlar'), ('hk', 'Hikoyalar'), ('sh', 'She’riyat'), ('fl', 'Falsafa'), ('tr', 'Tarix'), ('bio', 'Tarjimayi hollar'),
      ('ilm', 'Ilm-fan'), ('til', 'Til va adabiyotshunoslik'), ('aq', 'Din: aqida'), ('fq', 'Din: fiqh'), ('tf', 'Tafsir'), ('hd', 'Hadis'), ('sy', 'Siyrat'),
@@ -62,6 +62,8 @@ used = [(k, t) for k, t in G if any(b[3] == k for b in books)]  # bo'sh janr tug
 bit = {k: 1 << n for n, (k, _) in enumerate(used)}
 for b in books: b[3] = bit[b[3]]
 root = os.path.dirname(os.path.dirname(D))
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from takror import tozala, yuklangan
+books, gone = tozala(books, 'ar', yuklangan('ar'))  # bir asar bir necha manbada bo'lsa, bittasi qoladi (tools/takror.py)
 ease = sorted(b[6] for b in books if b[6] is not None)
 cut = [ease[len(ease) * 7 // 10], ease[len(ease) * 3 // 10]] if ease else [80, 66]
 with open(os.path.join(root, 'catalog', 'ar.json'), 'w', encoding='utf-8') as f:

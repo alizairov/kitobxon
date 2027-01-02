@@ -6,7 +6,7 @@ Yengillik: Flesch formulasining ruscha moslamasi (Oborneva): 206,835 − 1,3 × 
 "cut": daraja chegaralari [boshlang'ich, o'rta] — yengillik bo'yicha yuqori 30% boshlang'ich, quyi 30% yuqori daraja.
 Tartib: Vikitekada eng ko'p o'qilganlari (12 oylik ko'rishlar), keyin mashhur mualliflar navbatma-navbat, keyin qolganlari.
 Ishga tushirish: python3 tools/katalog_ru.py"""
-import json, os, re
+import sys, json, os, re
 D = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'ru')
 ROOT = os.path.dirname(os.path.dirname(D))
 G = [('novel', 'Romanlar'), ('povest', 'Qissalar'), ('story', 'Hikoyalar'), ('drama', 'Pyesalar'), ('poem', 'Dostonlar'), ('tale', 'Ertaklar'), ('kids', 'Bolalar uchun'),
@@ -82,6 +82,8 @@ def main():
     new = {k: 1 << n for n, (k, _) in enumerate(used)}
     remap = lambda m: sum(new[k] for k, _ in used if m & bit[k])
     out = [[b['id'], b['t'], b['a'], remap(b['g']), b['p'], b['tr'], b['e']] for b in books]
+    sys.path.insert(0, os.path.dirname(os.path.abspath(__file__))); from takror import tozala, yuklangan
+    out, gone = tozala(out, 'ru', yuklangan('ru'))  # bir asarning turli tarjima va nashrlaridan bittasi qoladi (tools/takror.py)
     with open(os.path.join(ROOT, 'catalog', 'ru.json'), 'w', encoding='utf-8') as f:
         f.write(json.dumps({'v': 2, 'cut': cut, 'total': len(out), 'genres': [list(g) for g in used], 'books': out}, ensure_ascii=False, separators=(',', ':')))
     print(len(out), 'kitob;', 'chiqarildi:', drop, '; daraja chegarasi', cut, '; ko‘rishlari bor', len(top), '; tarjima', sum(b[5] for b in out), '; muallifsiz', sum(not b[2] for b in out))
