@@ -595,7 +595,8 @@ const tests = {
       let r = await get('hindawi:13808161'); if (r.status !== 200 || seen.join() !== 'https://downloads.hindawi.org/books/13808161.epub') return 'hindawi ' + r.status;
       r = await get('wikisource:مقدمة ابن خلدون'); if (r.status !== 200 || seen[0] !== 'https://ws-export.wmcloud.org/?lang=ar&format=epub&page=' + encodeURIComponent('مقدمة ابن خلدون')) return 'vikimanba ' + r.status;
       for (const id of ['shamela:1', 'hindawi:../1', 'hindawi:abc', 'wikisource:a|b', 'boshqa:1']) if ((await get(id)).status !== 400 || seen.length) return '400: ' + id;
-      plan = () => new Response('<html>'); r = await get('hindawi:1'); if (r.status !== 502 || !r.json.error.startsWith('Hindawi')) return 'html ' + r.status;
+      plan = () => new Response('<html>'); r = await get('hindawi:1'); if (r.status !== 502 || !r.json.error.startsWith('Kitobni hozir')) return 'html ' + r.status;
+      if ((await w.call('GET', '/catalog/hindawi:13808161', { token: await w.user(2) })).status !== 403) return 'egasidan boshqa oldi'; // boshlanishida faqat sayt egasiga
       plan = () => new Response(null, { status: 302, headers: { location: 'https://evil.test/x.epub' } });
       r = await get('hindawi:2'); if (r.status !== 502 || seen.length !== 1) return 'begona domenga yo‘naltirildi';
       await w.call('PUT', '/books/hindawi:3', { token: a, body: { title: 'x' } });
