@@ -555,6 +555,26 @@ const tests = {
       if ((await wd.call('DELETE', '/account', { token: other })).status !== 200) return 'hisob o‘chirish';
     }
   },
+  async 'saytdagi vaqt: yig‘iladi, ikki qurilmada ikki marta sanalmaydi, egasiga ko‘rinadi, jadvalsiz ham ishlaydi'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), T = (t, body) => w.call('POST', '/time', { token: t, body }), real = Date.now;
+    const users = async body => (await w.call('POST', '/admin/users', { token: a, body: body || {} })).json;
+    if ((await T(undefined, { s: 5 })).status !== 401) return 'kirmagan';
+    try {
+      let now = real(); const noon = Math.floor(now / 86400e3) * 86400e3 + 6 * 3600e3; now = noon; Date.now = () => now;
+      w.db.prepare('UPDATE sessions SET expires = ?').run(now + 9e9);
+      await T(b, { s: 20, r: 50 }); now += 120e3; await T(b, { s: 120, r: 60 }); await T(b, { s: 120, r: 120 }); // oxirgisi: ikkinchi qurilma, shu zahoti
+      await T(b, { s: 'x' }); await T(b, { s: -5 });
+      let u = (await users()).users.find(x => x.name === 'u2'); if (u.time.total !== 142 || u.time.d1 !== 142 || u.time.read !== 82 || !u.time.on || u.seen < now) return 'yig‘indi ' + JSON.stringify(u.time);
+      w.db.prepare('INSERT INTO spent (user, day, sec, read, at) VALUES (?, ?, ?, ?, ?)').run('2', Math.floor((now + 5 * 3600e3) / 86400e3) - 10, 600, 0, 1);
+      now += 600e3; const l = await users({ sort: 'time' }); u = l.users[0]; if (u.name !== 'u2' || u.time.total !== 742 || u.time.d7 !== 142 || u.time.on || l.online !== 0 || l.users[1].time.total !== 0) return 'saralash ' + JSON.stringify(l.users.map(x => x.time));
+      const s = (await w.call('GET', '/admin/stats', { token: a })).json; if (s.time.d1 !== 142 || s.time.d30 !== 742 || s.days[29].min !== 2 || s.days[19].min !== 10 || s.days[18].min !== null) return 'statistika ' + JSON.stringify(s.time);
+    } finally { Date.now = real }
+    await w.call('DELETE', '/account', { token: b }); if (w.db.prepare("SELECT COUNT(*) AS n FROM spent WHERE user = '2'").get().n) return 'hisob bilan o‘chmadi';
+    const o = await world(), x = await o.user(1); o.db.exec('DROP TABLE spent');
+    if ((await o.call('POST', '/time', { token: x, body: { s: 9 } })).status !== 200) return 'jadvalsiz yozuv';
+    const q = await o.call('POST', '/admin/users', { token: x, body: { sort: 'time' } }), z = await o.call('GET', '/admin/stats', { token: x });
+    if (q.status !== 200 || q.json.users[0].time !== null || !q.json.tracked || z.status !== 200 || z.json.time !== null) return 'jadvalsiz ' + q.status + z.status;
+  },
   /* ---------- 7. Hisob ---------- */
   async 'barcha qurilmalardan chiqish'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), b2 = await w.user(2);
