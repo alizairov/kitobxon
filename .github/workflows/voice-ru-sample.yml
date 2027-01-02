@@ -26,7 +26,7 @@ jobs:
           case ${{ matrix.engine }} in
             supertonic) pip install -q supertonic==1.3.1 soundfile ;;
             piper) pip install -q piper-tts huggingface_hub soundfile ;;
-            vosk) pip install -q vosk-tts tokenizers requests tqdm soundfile ;;
+            vosk) pip install -q vosk-tts 'tokenizers==0.21.4' requests tqdm soundfile ;;
           esac
       - name: Synthesize
         timeout-minutes: 15
