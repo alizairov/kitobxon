@@ -217,6 +217,26 @@ button.pct{background:none;font:inherit;color:inherit;cursor:pointer}.touch #ft 
 .menu{position:fixed;z-index:70;width:270px;max-height:calc(100vh - 20px);overflow:auto;background:var(--card);color:var(--ink);border-radius:14px;padding:6px;box-shadow:0 0 0 1px #00000014,0 14px 40px #0004}.menu button{display:block;width:100%;text-align:left;padding:12px 14px;border-radius:9px}.menu button:hover{background:var(--hover)}.menu p{margin:8px 14px 8px;font-size:15px;line-height:1.45}.menu .ok{font-weight:600}.menu .bad{color:#b3261e}[data-theme=tun] .menu .bad{color:#ff9a8d}
 @media(max-width:700px){#shelf{padding-block:30px 8px;gap:26px 18px;grid-template-columns:repeat(2,minmax(0,1fr))}#shelf .head{align-items:flex-start}.plus{height:44px;padding:0 16px 0 11px;font-size:15px;white-space:nowrap}.touch .hero .open{display:none}.touch .hero .wrap{min-height:0;padding-block:26px 30px}}
 
+/* ---------- Javon: holat, til, qidiruv va saralash ---------- */
+#jbar{grid-column:1/-1;display:flex;flex-direction:column;gap:10px;min-width:0;margin:-16px 0 -8px}
+.jrow{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
+#jbar .jtab,#jbar .jchip{flex:none;display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:0 16px;border:1px solid var(--line);border-radius:20px;background:var(--bg);font-size:14px;white-space:nowrap}
+#jbar .jchip{padding:0 14px;background:none;color:var(--soft)}
+#jbar small{font-size:12px;font-weight:400;opacity:.75}
+#jbar :is(.jtab,.jchip):hover{border-color:var(--soft)}
+#jbar .jtab[aria-pressed=true]{background:var(--tip);border-color:var(--tip);color:var(--tipink);font-weight:600}
+#jbar .jchip[aria-pressed=true]{border-color:var(--ink);background:var(--bg);box-shadow:inset 0 0 0 1px var(--ink);color:var(--ink);font-weight:600}
+.jline{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px 16px}
+.jfind{display:flex;gap:8px;flex:1 1 300px;max-width:440px;min-width:0;margin-left:auto}.jchips[hidden]+.jfind{margin-left:0}
+#jq,#jsort{height:40px;border:1px solid var(--line);border-radius:20px;background:var(--bg);color:var(--ink);font:15px "Figtree Variable",sans-serif}
+#jq{flex:1;min-width:0;padding:0 16px}#jsort{flex:none;padding:0 10px}
+#jbar .jres{display:flex;flex-wrap:wrap;align-items:center;gap:0 14px;margin:0;font-size:14px;color:var(--soft)}.jres button{min-height:40px;color:var(--ink);text-decoration:underline;text-underline-offset:3px}
+.jnone{margin:0;padding:24px 0;text-align:center;color:var(--soft)}
+/* yuzlab kitobda ham sahifa tez tursin: ekrandan uzoqdagi kartalar chizilmaydi. Ichki chekka (manfiy tashqi bilan) muqova soyasi va ko‘tarilishi kesilib qolmasligi uchun */
+#shelf>.book{content-visibility:auto;contain-intrinsic-block-size:auto 370px;padding:12px 16px 8px;margin:-12px -16px -8px}#shelf>.book>.more{top:18px;right:22px}#shelf>.book>.pubw{inset:12px 16px auto}
+.jmark{position:absolute;top:0;left:11%;z-index:1;width:20px;height:30px;filter:drop-shadow(0 1px 2px #0007)}.jmark::before{content:"";position:absolute;inset:0;background:#ffdc55;clip-path:polygon(0 0,100% 0,100% 100%,50% 74%,0 100%)}
+@media(max-width:700px){#jbar{margin-top:-8px}#jbar .jrow{flex-wrap:nowrap;overflow-x:auto;margin-inline:-20px;padding:2px 20px;scrollbar-width:none}#jbar .jrow::-webkit-scrollbar{display:none}.jline{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.jfind{flex:none;max-width:none;margin:0}#jq,#jsort{height:44px;font-size:16px}#jq{padding:0 4px 0 14px}#jq::placeholder{font-size:13.5px}#jsort{max-width:42%;padding:0 4px}}
+
 /* ---------- Kutubxona (Gutenberg, arabcha manbalar va o'zbekcha Vikimanba): kirgan hammaga ---------- */
 #klang{display:flex;gap:4px;justify-self:end;grid-column:1/-1}#klang button{min-height:44px;padding:0 18px;border:1px solid var(--line);border-radius:22px;background:var(--bg);font-size:15px}#klang small{font-size:13px;opacity:.7;font-weight:400}#klang [aria-pressed=true]{background:var(--tip);border-color:var(--tip);color:var(--tipink);font-weight:600}@media(max-width:700px){#klang{justify-self:start}}
 .kc.ar{direction:rtl;text-align:right;font-family:"Noto Naskh Arabic Variable","Literata Variable",serif}.kc.ar>b,.kc.ar>span{font-family:"Noto Naskh Arabic Variable","Literata Variable",serif;line-height:1.7}.kc.ar>.ksrc{direction:ltr;white-space:normal;font:13px "Figtree Variable",sans-serif;color:var(--soft);text-align:right}
@@ -558,6 +578,8 @@ const db=async(store,mode,fn)=>{const d=await dbp;return new Promise((ok,no)=>{c
 const pack=async b=>b instanceof Blob?{buf:await b.arrayBuffer(),type:b.type}:b, unpack=x=>x&&!(x instanceof Blob)&&x.buf?new Blob([x.buf],{type:x.type||''}):x;
 const get=(s,k)=>db(s,'readonly',o=>o.get(k)), all=s=>db(s,'readonly',o=>o.getAll()),
       put=(s,v,k)=>s==='books'&&v.peek?Promise.resolve():db(s,'readwrite',o=>k===undefined?o.put(v):o.put(v,k)), rm=(s,k)=>db(s,'readwrite',o=>o.delete(k));
+// javondagi yozuvning ayrim maydonlari bitta tranzaksiyada o'zgaradi (oradagi boshqa yozuv yo'qolmaydi); ochiq kitobning yozuvi (rec) ham yangilanadi
+const patch=(id,fn)=>{let set;return db('books','readwrite',s=>{const q=s.get(id);q.onsuccess=()=>{const o=q.result;if(o&&(set=fn(o)))s.put(Object.assign(o,set))};return q}).then(()=>{if(set&&rec?.id===id)Object.assign(rec,set);return set})};
 
 
 /* ---------- Sozlamalar ---------- */
@@ -768,7 +790,7 @@ const bookPath=(id,p='')=>'/books/'+encodeURIComponent(id)+p;
 function signedOut(expired){rdStop();panel();
   try{if(JSON.parse(localStorage.kitobxonMe||'null')?.token===cloud.token)delete localStorage.kitobxonMe}catch{} // boshqa oynada qayta kirilgan bo‘lsa, yangi hisob o‘chmaydi
   Object.assign(cloud,{token:'',user:null,literary:false,own:false,checked:false});
-  clearTimeout(marksT);clearTimeout(posT);posNext=null;syncing=meing=null;libList=null;ownReset();rec=undefined;job++;aiState();home();
+  clearTimeout(marksT);clearTimeout(posT);posNext=null;syncing=meing=null;libList=null;ownReset();rec=undefined;job++;jf.q=jFind.value='';aiState();home();
   if(expired===true)say('Hisobga kirish muddati tugagan. Qayta kiring: kitob va belgilaringiz joyida.',null,12000)}
 // Bitta brauzerda boshqa odam kirsa, avvalgisining kitob va belgilari uning hisobiga o'tib ketmasin
 async function claim(u){
@@ -873,7 +895,7 @@ async function wipeDevice(){
 const MAX_UP=24*1024*1024; // server/worker.js dagi MAX_FILE bilan bir xil
 async function upload(b,on){ // yangi kitobni serverga saqlaydi
   const f=unpack(await get('files',b.id));if(!f)return;on();
-  await call('PUT',bookPath(b.id),{title:b.title,author:b.author,art:b.art,size:f.size,n:b.n,at:b.at,pct:b.pct,where:b.where,last:b.last,dev:b.dev});on();
+  await call('PUT',bookPath(b.id),{title:b.title,author:b.author,art:b.art,size:f.size,n:b.n,at:b.at,pct:b.pct,where:b.where,last:b.last,dev:b.dev,lang:b.lang,wish:b.wish||0});on();
   if(b.marks?.length)await call('PUT',bookPath(b.id,'/marks'),b.marks);on();
   if(f.size>MAX_UP)return; // server baribir qabul qilmaydi: har safar qayta yuborib trafik sarflanmaydi
   await call('PUT',bookPath(b.id,'/file'),new Blob([f],{type:'application/epub+zip'}),{ms:300000}).catch(e=>{e.file=1;throw e});on();
@@ -896,8 +918,9 @@ function retryItem(b,why){
     if(!$('#home').hidden)home()};
   return [el('p','',why),x];
 }
-const shelve=(r,cover)=>put('books',{id:r.id,title:r.title,author:r.author,art:!!r.art,cover,n:r.n||0,at:r.at||0,pct:r.pct||0,where:r.where,last:r.last||Date.now(),dev:r.dev,marks:r.marks||[],cv:r.cover,can:!!r.can,shared:!!r.shared});
+const shelve=(r,cover)=>put('books',{id:r.id,title:r.title,author:r.author,art:!!r.art,cover,n:r.n||0,at:r.at||0,pct:r.pct||0,where:r.where,last:r.last||Date.now(),dev:r.dev,marks:r.marks||[],cv:r.cover,can:!!r.can,shared:!!r.shared,lang:r.lang,wish:r.wish||0});
 let syncing=null,again=false;const refused=new Set(),healed=new Set(); // server qabul qilmagan kitoblar qayta-qayta yuborilmaydi
+let tagsOff=false; // server bazasida til va belgi ustunlari hali yo'q: shu sahifa ochiq turguncha qayta yuborilmaydi
 function sync(){
   if(leaving)return Promise.resolve();
   if(syncing){again=true;return syncing}
@@ -913,9 +936,11 @@ async function syncRun(){
   for(const r of remote.values()){
     const l=local.get(r.id);on();
     if(r.deleted){if(l&&l.last<=r.last){await rm('books',r.id);await rm('files',r.id);try{delete localStorage[posKey(r.id)]}catch{}changed=true}continue}
+    if(l&&(r.lang&&!l.lang||Math.abs(r.wish||0)>Math.abs(l.wish||0))){ // boshqa qurilmada aniqlangan til yoki yangiroq “O‘qimoqchiman” belgisi
+      const set=await patch(r.id,o=>({lang:o.lang||r.lang,wish:Math.abs(r.wish||0)>Math.abs(o.wish||0)?r.wish:o.wish||0}));on();if(set){Object.assign(l,set);changed=true}}
     if(!l){if(!r.file)continue;const cover=r.cover?await call('GET',bookPath(r.id,'/cover'),undefined,{blob:true}).then(pack).catch(()=>null):null;
       on();await shelve(r,cover);changed=true}
-    else if(r.last>l.last&&rec?.id!==r.id){const here=l.here||(l.pct&&l.last?posOf(l):undefined);await put('books',{...l,...posOf(r),here});try{localStorage[posKey(r.id)]=JSON.stringify(posOf(r))}catch{}changed=true} // here: shu qurilmadagi joy, ochilganda so'rash uchun
+    else if(r.last>l.last&&rec?.id!==r.id){const here=l.here||(l.pct&&l.last?posOf(l):undefined);const o=await get('books',r.id);on();await put('books',{...l,...posOf(r),here,...(o&&{lang:o.lang,wish:o.wish})});try{localStorage[posKey(r.id)]=JSON.stringify(posOf(r))}catch{}changed=true} // here: shu qurilmadagi joy, ochilganda so'rash uchun
     if(l&&JSON.stringify(l.marks||[])!==JSON.stringify(r.marks||[])){const g=mergeMarks(r.marks||[],l.marks||[]),o=rec?.id===r.id?rec:await get('books',r.id);on();o.marks=g;await put('books',o);if(o===rec&&!$('#reader').hidden)paintMarks();if(JSON.stringify(g)!==JSON.stringify(r.marks||[]))await call('PUT',bookPath(r.id,'/marks'),g).catch(()=>{})}
     if(l?.cover&&!l.nocover&&!r.cover&&r.file&&r.can&&!healed.has(l.id)){healed.add(l.id);await sendCover(r.id,l.cover).catch(()=>{});on()} // muqova yuklashda uzilib qolgan
     if(l&&r.cover&&(r.cover>1?l.cv!==r.cover:!l.cover))try{ // muqova almashtirilgan yoki keyin kelgan
@@ -927,6 +952,8 @@ async function syncRun(){
     if(l&&l.last>r.last){on();await call('PUT',bookPath(r.id,'/pos'),posOf(l)).catch(()=>{})}
   }
   on();if(changed&&!$('#home').hidden)await home();
+  const tags=tagsOff?[]:[...local.values()].filter(l=>{const r=remote.get(l.id);return r&&!r.deleted&&(l.lang&&l.lang!==r.lang||Math.abs(l.wish||0)>Math.abs(r.wish||0))}).map(l=>({id:l.id,lang:l.lang||'',wish:l.wish||0}));
+  for(let i=0;i<tags.length&&!tagsOff;i+=100){on();await call('PUT','/books',{tags:tags.slice(i,i+100)}).then(x=>{if(x.off)tagsOff=true},()=>{})}
   for(const l of local.values()){const r=remote.get(l.id);on();
     if((!r||(r.deleted?l.last>r.last:!r.file))&&!refused.has(l.id)&&!held()[l.id])await upload(l,on).then(sent=>{if(sent)again=true /* «can» belgisi darrov yangilansin */},e=>{if(cloud.token!==tok)return;
       if(REFUSE.includes(e.status)){if(e.file){hold(l.id,e.message);kept=true}else refused.add(l.id);say(l.title+': '+e.message)}else say('Kitob hisobga saqlanmadi, keyin yana urinib ko‘riladi.')})}
@@ -1180,6 +1207,89 @@ function ownTokens(body){
     el('p','quiet','Kirish: xizmatga yuborilgan matn va ko‘rsatma. Chiqish: xizmat yozgan javob. O‘ylash: modelning javobdan oldingi ichki ishi. Xizmat keshidan: kirishning takror o‘qilgan qismi, kirish ichida sanalgan. “Javobsiz”: limit tugagan, band bo‘lgan yoki javobi yaroqsiz so‘rovlar. Saqlangan tayyor tarjimalar, Google Translate va qurilmaning o‘zida o‘qiydigan ovozlar token sarflamaydi, shuning uchun bu yerda yo‘q.'));
 }
 const ART=`<svg class="art" viewBox="0 0 500 330" aria-hidden="true"><path d="M250 74C205 44 120 40 34 56v226c86-16 171-12 216 18 45-30 130-34 216-18V56C380 40 295 44 250 74z" fill="#d9d5c4"/><path d="M250 66C205 38 124 34 42 48v222c82-14 163-10 208 18z" fill="#fffefa"/><path d="M250 66c45-28 126-32 208-18v222c-82-14-163-10-208 18z" fill="#fffefa"/><path d="M250 66v222c-10-6-20-11-32-14V54c12 3 22 7 32 12z" fill="#1d2b25" opacity=".09"/><g stroke="#c9ccc2" stroke-width="7" stroke-linecap="round"><path d="M74 92h136M74 118h136M74 144h96M74 170h136M74 196h136M74 222h70M290 92h136M290 118h136M290 144h28M396 144h30M290 170h136M290 196h136M290 222h100"/></g><rect x="326" y="131" width="62" height="26" rx="4" fill="#ffdc55"/><text x="357" y="149" text-anchor="middle" font-family="Literata Variable,Georgia,serif" font-size="16" fill="#23282a">reader</text><g><rect x="305" y="74" width="104" height="42" rx="9" fill="#1d4036"/><path d="M349 114h16l-8 9z" fill="#1d4036"/><text x="357" y="101" text-anchor="middle" font-family="Figtree Variable,sans-serif" font-weight="600" font-size="18" fill="#fff">kitobxon</text></g></svg>`;
+/* ---------- Javon tartibi: holat, til, qidiruv va saralash ---------- */
+const JKEY='kitobxon:javon';
+const jf={st:'all',lang:'',sort:'last',q:''}; // tanlov; qidiruv matni saqlanmaydi
+try{const s=JSON.parse(localStorage[JKEY]||'{}');for(const k of['st','lang','sort'])if(typeof s[k]==='string')jf[k]=s[k]}catch{}
+const jSave=()=>{try{localStorage[JKEY]=JSON.stringify({st:jf.st,lang:jf.lang,sort:jf.sort})}catch{}};
+const JST=[['all','Hammasi',()=>true],['read','O‘qiyapman',b=>b.pct>0&&b.pct<97],['wish','O‘qimoqchiman',b=>b.wish>0],['new','Boshlanmagan',b=>!b.pct],['done','Tugatilgan',b=>b.pct>=97]];
+const JLANG=[['uz','O‘zbekcha'],['en','Inglizcha'],['ar','Arabcha'],['ru','Ruscha'],['other','Boshqa tillar']];
+const jAbc=(a,b)=>String(a||'').localeCompare(String(b||''),'uz');
+const JSORT={last:['So‘nggi faollik',(a,b)=>b.last-a.last],title:['Nomi (A–Z)',(a,b)=>jAbc(a.title,b.title)],
+  author:['Muallif (A–Z)',(a,b)=>!a.author-!b.author||jAbc(a.author,b.author)||jAbc(a.title,b.title)],pct:['O‘qilgan qismi',(a,b)=>(b.pct||0)-(a.pct||0)||b.last-a.last]};
+const jNorm=t=>t.normalize('NFC').toLowerCase().replace(/[’‘ʻʼ`´]/g,"'"); // "o'tkan" ham "Oʻtkan"ni topadi
+function langGuess(b){ // tili hali aniqlanmagan kitob uchun taxmin: faqat saralashda, yozuvga kiritilmaydi
+  const p=/^(gutenberg|hindawi|openiti|wikisource|vikimanba|bloom|vikiteka):/.exec(b.id)?.[1];
+  if(p)return p==='gutenberg'?'en':p==='vikiteka'?'ru':/^(vikimanba|bloom)$/.test(p)?'uz':'ar';
+  const t=b.title+' '+(b.author||'');
+  return /\p{Script=Arabic}/u.test(t)?'ar':/\p{Script=Cyrillic}/u.test(t)?/[ўқғҳ]/i.test(t)?'uz':'ru':'';
+}
+const jLang=b=>b.lang||langGuess(b), jGroup=c=>!c?'':/^(uz|en|ar|ru)$/.test(c)?c:'other';
+let jv=null; // ekrandagi javon: {cards, bar, ...}
+const jFind=el('input'); // bitta maydon: javon qayta chizilganda ham matn va kursor joyida qoladi
+jFind.id='jq';jFind.type='search';jFind.placeholder='Kitob yoki muallif nomi';jFind.setAttribute('aria-label','Javondan qidirish');jFind.enterKeyHint='search';
+jFind.oninput=()=>{jf.q=jFind.value;menuOff();jApply()};jFind.onkeydown=e=>{if(e.key==='Enter')jFind.blur()};
+function jBar(cards){ // asboblar paneli bir marta yasaladi, keyin faqat sonlar va ko'rinish o'zgaradi
+  const bar=el('div'),tabs=el('div','jrow jtabs'),line=el('div','jline'),chips=el('div','jrow jchips'),tools=el('div','jfind'),sort=el('select'),res=el('p','jres'),num=el('span'),clear=el('button','','Filtrlarni tozalash'),none=el('p','jnone','Bu tanlov bo‘yicha kitob topilmadi.');
+  const v={cards,bar,tabs,chips,res,num,none,st:'',lang:''};
+  const pill=(cls,row,k,label,on)=>{const x=el('button',cls,label+' ');x.type='button';x.dataset.k=k;x.append(el('small'));x.onclick=()=>{menuOff();on(k);jSave();jApply()};row.append(x)};
+  bar.id='jbar';for(const [row,label] of [[tabs,'Holat'],[chips,'Til']]){row.setAttribute('role','group');row.setAttribute('aria-label',label)}
+  for(const [k,label] of JST)pill('jtab',tabs,k,label,k=>{jf.st=v.st=k});
+  for(const [k,label] of JLANG)pill('jchip',chips,k,label,k=>{jf.lang=v.lang===k?'':k});
+  sort.id='jsort';sort.setAttribute('aria-label','Saralash');for(const k in JSORT)sort.append(Object.assign(el('option','',JSORT[k][0]),{value:k}));
+  sort.value=Object.hasOwn(JSORT,jf.sort)?jf.sort:'last';sort.onchange=()=>{jf.sort=sort.value;menuOff();jSave();jApply()};
+  clear.onclick=()=>{jf.st='all';jf.lang=jf.q=jFind.value='';v.st='';jSave();jApply()};
+  jFind.value=jf.q;tools.append(jFind,sort);line.append(chips,tools);res.append(num,clear);res.setAttribute('role','status');bar.append(tabs,line,res,none);
+  return v;
+}
+function jApply(){ // kartalar qayta yasalmaydi: keraksizi yashiriladi, tartibi almashtiriladi
+  if(!jv)return;const {cards}=jv,count={},langs={};
+  for(const [k,,is] of JST)count[k]=cards.filter(c=>is(c.b)).length;
+  for(const c of cards){const g=jGroup(jLang(c.b));if(g)langs[g]=(langs[g]||0)+1}
+  const many=Object.keys(langs).length>1;
+  // saqlangan tanlovda kitob qolmagan bo'lsa, hammasi ko'rsatiladi; hozir tanlab turilgani bo'shab qolsa ham joyida qoladi
+  const st=jv.st=Object.hasOwn(count,jf.st)&&(count[jf.st]||jv.st===jf.st)?jf.st:'all',lang=jv.lang=many&&langs[jf.lang]?jf.lang:'',q=jNorm(jf.q.trim()),is=JST.find(x=>x[0]===st)[2];
+  for(const x of jv.tabs.children){const k=x.dataset.k;x.lastChild.textContent='('+count[k]+')';x.hidden=k!=='all'&&k!==st&&!count[k];x.setAttribute('aria-pressed',k===st)}
+  for(const x of jv.chips.children){const k=x.dataset.k;x.lastChild.textContent='('+(langs[k]||0)+')';x.hidden=!langs[k];x.setAttribute('aria-pressed',k===lang)}
+  jv.chips.hidden=!many;let n=0;
+  for(const c of cards){const code=jLang(c.b),ok=is(c.b)&&(!lang||jGroup(code)===lang)&&(!q||jNorm(c.b.title+' '+(c.b.author||'')).includes(q));
+    c.box.hidden=!ok;n+=ok;c.til.hidden=!(lang==='other'&&jGroup(code)==='other');c.til.textContent=c.til.hidden?'':TIL[code]?TIL[code]+' tilida':code}
+  jv.res.hidden=st==='all'&&!lang&&!q;jv.num.textContent=n+' ta kitob';jv.none.hidden=n>0;
+  const by=JSORT[Object.hasOwn(JSORT,jf.sort)?jf.sort:'last'][1],order=[...cards].sort((a,b)=>by(a.b,b.b)),shelf=$('#shelf'),now=[...shelf.children].filter(x=>x.classList.contains('book'));
+  if(order.some((c,i)=>now[i]!==c.box))shelf.append(...order.map(c=>c.box));
+}
+const WISHED=', o‘qimoqchiman ro‘yxatida';
+function jBadge(c){ // “O‘qimoqchiman” kitobning muqovasida xatcho'p
+  const on=c.b.wish>0,cv=c.o.querySelector('.cover');cv.querySelector('.jmark')?.remove();if(on)cv.append(el('span','jmark'));
+  c.o.setAttribute('aria-label',c.o.getAttribute('aria-label').replace(WISHED,'')+(on?WISHED:''));
+}
+function wishItem(c){
+  const on=c.b.wish>0,x=el('button','',on?'O‘qimoqchiman ro‘yxatidan olib tashlash':'O‘qimoqchiman ro‘yxatiga qo‘shish');
+  x.onclick=async()=>{menuOff();const wish=(on?-1:1)*Date.now();
+    try{await patch(c.b.id,()=>({wish}))}catch{return say('Saqlanmadi: brauzer xotirasi yopiq.')}
+    c.b.wish=wish;jBadge(c);jApply();if(!c.box.hidden)c.box.querySelector('.more').focus({preventScroll:true});if(cloud.token)sync()};
+  return x;
+}
+/* Eski yozuvlarda kitob tili yo'q: javon chizilgach, qurilmadagi fayllardan birma-bir, sahifani qotirmasdan aniqlanadi */
+const noLang=new Set();let filling=false; // noLang: ochilmagan kitob shu seansda qayta urinilmaydi
+const breathe=()=>new Promise(k=>window.requestIdleCallback?requestIdleCallback(()=>k(),{timeout:1500}):setTimeout(k,120));
+async function langFill(){
+  if(filling)return;filling=true;const tok=cloud.token,stop=()=>cloud.token!==tok||$('#home').hidden;let n=0;
+  try{
+    for(const {id,lang} of await all('books')){
+      if(lang||noLang.has(id))continue;
+      await breathe();if(stop())break; // keyingi safar javon ochilganda davom etadi
+      try{
+        const f=unpack(await get('files',id));if(!f)continue;
+        const b=await openEpub(f),found=b.lang;b.close();if(cloud.token!==tok)break;
+        if(!await patch(id,o=>o.lang?null:{lang:found}))continue;
+        const c=jv?.cards.find(x=>x.b.id===id);if(c)c.b.lang=found;
+        if(++n%20===0&&!stop())jApply();
+      }catch{noLang.add(id)}
+    }
+  }catch{}
+  filling=false;if(n&&cloud.token===tok){if(!stop())jApply();if(tok)sync()} // aniqlangan tillar hisobga ham yoziladi
+}
 async function home(){
   hide();try{delete localStorage.kitobxonOpen}catch{}
   $('#reader').hidden=true;$('#home').hidden=false;document.title='Sarvaraq';tint();
@@ -1207,11 +1317,15 @@ async function home(){
     $('#recent').replaceChildren(el('h2','','So‘nggi o‘qilganlar'),row);$('#recent').hidden=false}
   $('#shelf').hidden=!b;
   const head=el('div','head'),ht=el('div');ht.append(el('h2','','Kitoblarim'));if(cloud.token)ht.append(el('p','',cloud.user?.owner?'Yangi kitob qo‘shganda u Kutubxonada boshqalarga ko‘rinish-ko‘rinmasligini o‘zingiz tanlaysiz.':'Yuklagan kitobingiz boshqa o‘quvchilarga ko‘rinmaydi. Sayt egasi yuklangan kitoblarni va kim qaysi kitobni o‘qiyotganini va saytda qancha vaqt o‘tkazganini ko‘ra oladi; belgilaringiz unga ko‘rinmaydi.'));head.append(ht,picker('plus','Kitob qo‘shish',1));
-  $('#shelf').replaceChildren(head,...books.map(b=>{
+  const cards=books.map(b=>{
     const box=el('div','book'),o=el('button','open'),l=el('div','prog'),i=el('i');o.setAttribute('aria-label',b.title);i.style.width=(b.pct||0)+'%';l.append(i);
-    o.append(coverOf(b),auto(el('b','nm',b.title)),auto(el('span','',b.author||'')),l,el('span','',b.pct?b.pct+'% o‘qildi':'Hali boshlanmagan'));o.onclick=()=>read(b.id);
+    const til=el('span','jtil'),c={b,box,o,til};til.hidden=true;
+    o.append(coverOf(b),auto(el('b','nm',b.title)),auto(el('span','',b.author||'')),til,l,el('span','',b.pct?b.pct+'% o‘qildi':'Hali boshlanmagan'));o.onclick=()=>read(b.id);jBadge(c);
     const why=cloud.token&&no[b.id];if(why)o.append(el('span','off','Faqat shu qurilmada'));
-    const mine=cloud.token&&cloud.user?.owner&&b.can&&!CAT_ID.test(b.id);box.append(o,...(mine&&!b.shared&&!why?[pubBtn(b)]:[]),more(b.title,()=>[...(mine?[shareItem(b,b.shared)]:[]),...(why?retryItem(b,why):[]),wipeItem(b)]));bahoMark(o,b.title,b.author);return box}));
+    const mine=cloud.token&&cloud.user?.owner&&b.can&&!CAT_ID.test(b.id);box.append(o,...(mine&&!b.shared&&!why?[pubBtn(b)]:[]),more(b.title,()=>[wishItem(c),...(mine?[shareItem(b,b.shared)]:[]),...(why?retryItem(b,why):[]),wipeItem(b)]));bahoMark(o,b.title,b.author);return c});
+  const typing=document.activeElement===jFind;jv=cards.length>6?jBar(cards):null; // jBar maydonni ko'chiradi: fokus undan oldin eslab qolinadi
+  $('#shelf').replaceChildren(head,...(jv?[jv.bar]:[]),...cards.map(c=>c.box));jApply();if(typing&&jv)jFind.focus({preventScroll:true});
+  langFill();
 }
 function askShare(title){ // sayt egasi: yangi kitob Kutubxonada hammaga ko'rinsinmi. Oyna shunchaki yopilsa, ko'rinmaydi
   return new Promise(done=>{const d=el('dialog');d.id='acc';d.setAttribute('aria-labelledby','shq');let v=0;
