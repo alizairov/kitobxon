@@ -72,9 +72,12 @@ for b in books + late:
 for b in books + late:
     s = stat.get(b[0]) or twin.get(key(b))
     if s: b += [max(1, round(s[0] / 275)), max(0, min(100, round(s[1] - 15 * bool(b[3] & hard) - 15 * old[b[0]] + 3 * bool(b[3] & kids) - min(12, s[0] / 275 / 50))))]
-n = len(books) + len(late)
+sys.path.insert(0, __import__('os').path.dirname(__file__)); from takror import tozala, yuklangan
+books, gone = tozala(books + late, 'en', yuklangan('en'))  # bir asar bitta qoladi: eng ko'p yuklangani (tools/takror.py)
+ids = {b[0] for b in gone}; top = [b for b in top if b[0] not in ids]
+n = len(books)
 dump('catalog/top.json', {'v': 2, 'total': n, 'genres': [[k, t] for k, t, _ in G], 'books': top})
-dump('catalog/all.json', {'books': books + late})
-print(n, 'takror', len(late))
+dump('catalog/all.json', {'books': books})
+print(n, 'takror chiqarildi', len(gone))
 for g, (k, t, _) in enumerate(G): print(t, sum(b[3] >> g & 1 for b in top), [b[1][:28] for b in top if b[3] >> g & 1][:5])
 print([(b[1][:40], b[2]) for b in books[95:150]])

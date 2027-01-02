@@ -159,6 +159,39 @@ const tests = {
     await w.call('POST', '/auth/logout', { token: b });
     if ((await w.call('GET', '/me', { token: b })).status !== 401) return 'chiqish ishlamadi';
   },
+  async 'javon: til va “O‘qimoqchiman” belgisi (ustunlar bor): yuklashda va to‘plab yoziladi, yangiroq belgi qoladi, begonaniki o‘zgarmaydi'() {
+    const w = await world(), a = await w.user(1), b = await w.user(2), id = 'x.epub|1', two = 'kitob 2', get = async (t, i = id) => (await w.call('GET', '/books', { token: t })).json.books.find(x => x.id === i);
+    const put = (t, i, body) => w.call('PUT', '/books/' + P(i), { token: t, body: { title: i, size: 1, ...body } }), tag = (t, tags) => w.call('PUT', '/books', { token: t, body: { tags } });
+    await put(a, id, { lang: 'uz', wish: 5 }); await put(a, two, { lang: 'EN<script>', wish: 'x' }); await put(b, id, {});
+    let x = await get(a), y = await get(a, two); if (x.lang !== 'uz' || x.wish !== 5 || y.lang !== '' || y.wish !== 0) return 'yuklashda ' + JSON.stringify([x.lang, x.wish, y.lang, y.wish]);
+    await put(a, id, { lang: '', wish: 9 }); x = await get(a); if (x.lang !== 'uz' || x.wish !== 5) return 'qayta yuklashda ' + x.lang + x.wish;
+    await put(a, id, { lang: 'ru' }); if ((await get(a)).lang !== 'ru') return 'qayta yuklashda yangi til yozilmadi';
+    let r = await tag(a, [{ id, lang: '', wish: -20 }, { id: two, lang: 'tr', wish: 30 }, null, { id: 5 }, { id: 'y'.repeat(301), lang: 'en' }, { id: 'yo‘q', lang: 'en' }]);
+    if (r.status !== 200 || !r.json.ok || r.json.off) return 'to‘plab ' + r.status + JSON.stringify(r.json);
+    x = await get(a); y = await get(a, two); if (x.lang !== 'ru' || x.wish !== -20 || y.lang !== 'tr' || y.wish !== 30) return 'to‘plab yozilgani ' + JSON.stringify([x.lang, x.wish, y.lang, y.wish]);
+    await tag(a, [{ id, lang: ['en'], wish: 10 }]); x = await get(a); if (x.lang !== 'ru' || x.wish !== -20) return 'eski belgi yoki noto‘g‘ri til o‘tdi';
+    await tag(a, [{ id, lang: 'english', wish: 1e300 }]); x = await get(a); if (x.lang !== 'ru' || x.wish !== -20) return 'noto‘g‘ri qiymat o‘tdi';
+    const o = await get(b); if (o.lang !== '' || o.wish !== 0) return 'begona javon o‘zgardi';
+    if ((await tag(a, Array(201).fill({ id }))).status !== 400 || (await tag(a, 'x')).status !== 400 || (await tag(a, [])).status !== 200) return 'chegara';
+    if ((await tag(undefined, [])).status !== 401) return 'kirmagan odam';
+  },
+  async 'javon: lang va wish ustunlari yo‘q bazada hammasi eskicha ishlaydi; ustunlar qo‘shilsa, bir daqiqada o‘zi yoqiladi'() {
+    const w = await world(), a = await w.user(1), id = 'x.epub|100', now = Date.now;
+    w.db.exec('ALTER TABLE books DROP COLUMN lang'); w.db.exec('ALTER TABLE books DROP COLUMN wish');
+    const get = async () => (await w.call('GET', '/books', { token: a })).json.books[0], tag = () => w.call('PUT', '/books', { token: a, body: { tags: [{ id, lang: 'uz', wish: 7 }] } });
+    if ((await w.call('PUT', '/books/' + P(id), { token: a, body: { title: 'x', size: 100, lang: 'uz', wish: 7 } })).status !== 200) return 'yuklanmadi';
+    if ((await w.call('PUT', '/books/' + P(id), { token: a, body: { title: 'x2', size: 100, lang: 'uz' } })).status !== 200) return 'qayta yuklanmadi';
+    let x = await get(); if (x.title !== 'x2' || x.lang !== '' || x.wish !== 0) return 'javon ' + JSON.stringify(x);
+    let r = await tag(); if (r.status !== 200 || !r.json.ok || !r.json.off) return 'to‘plab ' + r.status + JSON.stringify(r.json);
+    await w.call('PUT', '/books/' + P(id) + '/file', { token: a, raw: epub(1) }); await w.call('PUT', '/library/' + P(id), { token: a, body: { shared: true } });
+    const b = await w.user(2), t = await w.call('POST', '/library/' + P(id), { token: b }); if (t.status !== 200 || t.json.book.lang !== '' || t.json.book.wish !== 0) return 'kutubxonadan olish ' + t.status;
+    try {
+      w.db.exec("ALTER TABLE books ADD COLUMN lang TEXT DEFAULT ''"); w.db.exec('ALTER TABLE books ADD COLUMN wish INTEGER DEFAULT 0');
+      if (!(await tag()).json.off) return '“yo‘q” javobi eslab qolinmadi';
+      const later = now() + 61e3; Date.now = () => later;
+      r = await tag(); x = await get(); if (r.json.off || x.lang !== 'uz' || x.wish !== 7) return 'o‘zi yoqilmadi ' + JSON.stringify([r.json, x.lang, x.wish]);
+    } finally { Date.now = now }
+  },
   async 'Gemini: kalit, tarjima, tushuntirish, ovoz (o‘z kaliti)'() {
     const w = await world(), a = await w.user(1), b = await w.user(2);
     for (const t of [a, b]) if ((await w.call('PUT', '/key', { token: t, body: { key: 'A'.repeat(39) } })).status !== 200) return 'kalit';
@@ -547,7 +580,7 @@ const tests = {
   },
   async 'admin yo‘llari: oddiy foydalanuvchiga 403, kirmaganga 401'() {
     const w = await world(), a = await w.user(1), b = await w.user(2);
-    for (const [m, path] of [['GET', '/admin/books'], ['GET', '/admin/books/x/file'], ['POST', '/admin/users'], ['GET', '/admin/stats'], ['GET', '/admin/nima']]) {
+    for (const [m, path] of [['GET', '/admin/books'], ['GET', '/admin/books/x/file'], ['POST', '/admin/users'], ['GET', '/admin/stats'], ['GET', '/admin/space'], ['GET', '/admin/nima']]) {
       const o = { body: m === 'POST' ? {} : undefined };
       if ((await w.call(m, path, { ...o, token: b })).status !== 403) return '403: ' + path;
       if ((await w.call(m, path, o)).status !== 401) return '401: ' + path;
@@ -586,6 +619,10 @@ const tests = {
     if (s.top[0].title !== 'pub' || s.top[0].shelves !== 2) return 'top ' + JSON.stringify(s.top);
     if (s.gemini.t.today !== 12 || s.gemini.t.week !== 17 || s.gemini.g.today !== 2 || s.gemini.t.max !== 1000) return 'gemini ' + JSON.stringify(s.gemini);
     w.log.length = 0; const s2 = (await w.call('GET', '/admin/stats', { token: a })).json; if (s2.at !== s.at || w.log.some(q => /FROM daily|FROM library/.test(q))) return 'kesh ishlamadi';
+    w.db.prepare('INSERT INTO voice (hash, bytes, at) VALUES (?, ?, ?)').run('h1', 50, 1);
+    const j = (await w.call('GET', '/admin/space', { token: a })).json; // band joy: kitoblar + ovoz
+    if (j.library.size !== 600 || j.library.n !== 3 || j.voice.size !== 50 || j.voice.n !== 1 || j.used !== 650 || j.max !== 1024 ** 3 || j.r2 || j.db.max !== 500 * 1024 * 1024) return 'band joy ' + JSON.stringify(j);
+    w.log.length = 0; const j2 = (await w.call('GET', '/admin/space', { token: a })).json; if (j2.at !== j.at || w.log.some(q => /FROM voice/.test(q))) return 'band joy keshi';
   },
   async 'faollik yozuvi soatiga bir marta; ustun va jadval bo‘lmasa ham sayt ishlaydi'() {
     const w = await world(), a = await w.user(1), n = re => w.log.filter(q => re.test(q)).length;
