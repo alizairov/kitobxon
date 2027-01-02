@@ -39,5 +39,6 @@ jobs:
         with: {path: got, merge-multiple: true}
       - run: |
           mkdir -p voice/michael && cp got/* voice/michael/ && rm -rf got
+          python3 -c "import glob,json,os,re;json.dump(sorted(n for n in (os.path.basename(f)[:-5] for f in glob.glob('voice/michael/*.json')) if re.fullmatch('[0-9a-f]{16}',n)),open('voice/michael/index.json','w'),separators=(',',':'))"
           git config user.name "github-actions[bot]" && git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add voice && git commit -m "Alisa: Michael ovozi" && git pull --rebase && git push
