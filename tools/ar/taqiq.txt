@@ -1,0 +1,23 @@
+# Muallif nomining bir qismi yoki kitob raqami (hindawi:123, wikisource:Nom). Bu yerdagilar hech qachon kirmaydi.
+ابن تيمية
+ابن قيم
+ابن القيم
+محمد بن عبد الوهاب
+الألباني
+ابن باز
+العثيمين
+الفوزان
+ابن أبي العز
+ابن حزم
+الشوكاني
+الزمخشري|الكشاف
+عبد الجبار
+الكليني
+الطوسي|الاستبصار
+المجلسي
+الخميني
+الطباطبائي
+سيد قطب
+المودودي
+# nomiga ko'ra: diniy bahsli yoki dinga qarshi ruhdagi asarlar
+hindawi:37164035

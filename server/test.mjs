@@ -585,6 +585,25 @@ const tests = {
       let last; for (let i = 0; i < 31; i++) last = await get({ '-images-3.epub': epub(1) }); if (last.status !== 429) return 'chegara ' + last.status;
     } finally { globalThis.fetch = real }
   },
+  async 'arabcha katalog: faqat o‘z domeni, EPUB tekshiriladi, Hindawi ulashilmaydi'() {
+    const w = await world(), a = await w.user(1), real = globalThis.fetch;
+    let seen = [], plan;
+    globalThis.fetch = async (url, o) => { url = String(url); if (!/hindawi\.org|wmcloud\.org|evil\.test/.test(url)) return real(url, o); seen.push(url); return plan(url) };
+    const get = id => { seen = []; return w.call('GET', '/catalog/' + encodeURIComponent(id), { token: a }) };
+    try {
+      plan = () => new Response(epub(1));
+      let r = await get('hindawi:13808161'); if (r.status !== 200 || seen.join() !== 'https://downloads.hindawi.org/books/13808161.epub') return 'hindawi ' + r.status;
+      r = await get('wikisource:مقدمة ابن خلدون'); if (r.status !== 200 || seen[0] !== 'https://ws-export.wmcloud.org/?lang=ar&format=epub&page=' + encodeURIComponent('مقدمة ابن خلدون')) return 'vikimanba ' + r.status;
+      for (const id of ['shamela:1', 'hindawi:../1', 'hindawi:abc', 'wikisource:a|b', 'boshqa:1']) if ((await get(id)).status !== 400 || seen.length) return '400: ' + id;
+      plan = () => new Response('<html>'); r = await get('hindawi:1'); if (r.status !== 502 || !r.json.error.startsWith('Kitobni hozir')) return 'html ' + r.status;
+      if ((await w.call('GET', '/catalog/hindawi:13808161', { token: await w.user(2) })).status !== 403) return 'egasidan boshqa oldi'; // boshlanishida faqat sayt egasiga
+      plan = () => new Response(null, { status: 302, headers: { location: 'https://evil.test/x.epub' } });
+      r = await get('hindawi:2'); if (r.status !== 502 || seen.length !== 1) return 'begona domenga yo‘naltirildi';
+      await w.call('PUT', '/books/hindawi:3', { token: a, body: { title: 'x' } });
+      if ((await w.call('PUT', '/books/hindawi:3/file', { token: a, raw: epub(3) })).status !== 200) return 'saqlanmadi';
+      if ((await w.call('PUT', '/library/hindawi:3', { token: a, body: { shared: true } })).status !== 403) return 'ulashildi';
+    } finally { globalThis.fetch = real }
+  },
   async 'katalogni egasi ochadi: boshqa odam oladi, begona yuklay olmaydi, yopilsa to‘xtaydi'() {
     const w = await world(), a = await w.user(1), b = await w.user(2), c = await w.user(3), real = globalThis.fetch;
     globalThis.fetch = async (u, o) => String(u).includes('gutenberg.') ? new Response(epub(1)) : real(u, o);
