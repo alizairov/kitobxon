@@ -121,7 +121,10 @@ async function check(req, env) {
   // Muddati tugaguncha qayta so'rasa ham beriladi: telefon Telegram'ga o'tganda sahifani muzlatadi va birinchi javob yo'lda yo'qolishi mumkin. Sir faqat shu brauzerda turadi
   const r = await env.DB.prepare('SELECT user, name, username FROM logins WHERE poll = ? AND expires > ?').bind(h, Date.now()).first();
   if (!r) throw new Bad(410, 'Kirish vaqti o‘tdi');
-  return r.user ? login({ id: r.user, name: r.name, preferred_username: r.username }, env) : { wait: 1 };
+  if (!r.user) return { wait: 1 };
+  const x = await login({ id: r.user, name: r.name, preferred_username: r.username }, env);
+  if (!many('in:' + r.user, 1, 600e3)) await log(env, String(r.user), 'in'); // sayt javobni qayta so'rasa, ikkinchi marta yozilmaydi
+  return x;
 }
 const nameOf = from => [from.first_name, from.last_name].filter(Boolean).join(' ');
 // Botdagi "Saytga kirish" tugmasi: shu odamning o'z suhbatiga boradigan, 15 daqiqalik tayyor kirish. Sayt qaysi brauzerda ochilsa, o'sha yerda kiradi
@@ -808,12 +811,15 @@ async function account(env, me) {
     await env.DB.prepare('UPDATE books SET file = 0 WHERE user = ? AND id = ?').bind(me.id, b.id).run();
   }
   if (up.length === WIPE || old.length === WIPE) return { more: 1 };
-  for (const t of ['daily', 'spent']) await env.DB.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(me.id).run().catch(() => {}); // jadval hali bo'lmasligi mumkin
+  const had = (await env.DB.prepare('SELECT COUNT(*) AS n FROM books WHERE user = ? AND deleted = 0').bind(me.id).first()).n;
+  for (const t of ['daily', 'spent', 'events', 'reading', 'live']) await env.DB.prepare(`DELETE FROM ${t} WHERE user = ?`).bind(me.id).run().catch(() => {}); // jadval hali bo'lmasligi mumkin
   await env.DB.prepare("DELETE FROM tokens_by WHERE dim = 'u' AND id = ?").bind(me.id).run().catch(() => {});
   await env.DB.batch([ // oxirida hammasi birga: sessiya va hisob
     'DELETE FROM keys WHERE user = ?1', 'UPDATE users SET key_from = NULL WHERE key_from = ?1', 'DELETE FROM books WHERE user = ?1',
     "DELETE FROM usage WHERE user IN (?1, ?1 || '#t', ?1 || '#e', ?1 || '#g', ?1 || '#m')", 'DELETE FROM keylog WHERE user = ?1', 'DELETE FROM logins WHERE user = ?1',
     "UPDATE library SET user = '' WHERE user = ?1", 'DELETE FROM sessions WHERE user = ?1', 'DELETE FROM users WHERE id = ?1'].map(q => env.DB.prepare(q).bind(me.id)));
+  // egasi uchun bitta iz qoladi: kim o'chirgani va nechta kitobi bor edi. Boshqa shaxsiy narsa saqlanmaydi (user bo'sh)
+  await log(env, '', 'bye', { n: had, who: (String(me.name || '') + (me.username ? ' @' + me.username : '')).trim().slice(0, 200) });
   return { ok: 1 };
 }
 async function adopt(env, me) { // eski shaxsiy fayllar bir marta umumiy kutubxonaga ko'chiriladi, asl nusxasi joyida qoladi
@@ -860,12 +866,50 @@ async function touch(env, id) {
 /* ---------- Saytda o'tkazilgan vaqt (spent jadvali). Sayt ochiq va ishlatilayotgan soniyalarni yuboradi: s jami, r shundan kitob ochiq turgani.
    Oxirgi yozuvdan beri o'tgan vaqtdan ko'p qo'shilmaydi: ikki qurilma birga ochiq bo'lsa ham vaqt ikki marta sanalmaydi. Jadval bo'lmasa jim o'tkaziladi ---------- */
 const ONLINE = 4 * 60e3; // sayt har 2 daqiqada yuboradi
+const PLACES = ['home', 'kutubxona', 'reader', 'boshqaruv'], AWAY = 30 * 60e3, READ_DAYS = 400, EVENT_DAYS = 180;
+/* ---------- Faollik (egasining "Faollik" bo'limi): events harakatlar, reading har kitob ichidagi vaqt, live hozir kim qayerda.
+   Jadvallar hali qo'shilmagan bo'lsa, xato jim o'tkaziladi. Kitob nomi serverning o'z books/library qatorlaridan olinadi ---------- */
+// nom: berilgani, bo'lmasa shu odamning javonidagisi, u ham bo'lmasa umumiy kutubxonadagisi
+const titleSql = (given, user, book) => `substr(COALESCE(NULLIF(${given}, ''), (SELECT title FROM books WHERE books.user = ${user} AND books.id = ${book}), (SELECT title FROM library WHERE library.id = ${book}), ''), 1, 200)`;
+async function log(env, user, kind, { book = '', title = '', n = 0, who = '' } = {}) {
+  try {
+    const now = Date.now();
+    await env.DB.prepare(`INSERT INTO events (at, user, kind, book, title, n, who) VALUES (?1, ?2, ?3, ?4, ${titleSql('?5', '?2', '?4')}, ?6, ?7)`)
+      .bind(now, user, kind, book, String(title || ''), num(n), who).run();
+    if (due(env, 'events', DAY)) await env.DB.prepare('DELETE FROM events WHERE at < ?').bind(now - EVENT_DAYS * DAY).run();
+  } catch {}
+}
+const openId = b => typeof b === 'string' && b.length <= 300 ? b : '';
+// hozir qayerda: joy va kitob o'zgarmagan bo'lsa since (boshlangan vaqt) saqlanadi; uzoq tanaffusdan keyin yangidan boshlanadi
+const spot = (env, user, w, b, p, now) => env.DB.prepare(`INSERT INTO live (user, at, place, book, title, pct, since) VALUES (?1, ?2, ?3, ?4, ${titleSql("''", '?1', '?4')}, ?5, ?2)
+  ON CONFLICT (user) DO UPDATE SET since = CASE WHEN live.place = excluded.place AND live.book = excluded.book AND excluded.at - live.at < ${AWAY} THEN live.since ELSE excluded.at END,
+    at = excluded.at, place = excluded.place, book = excluded.book, title = excluded.title, pct = excluded.pct`)
+  .bind(user, now, w, w === 'reader' ? b : '', w === 'reader' ? Math.min(100, num(p)) : 0).run();
 async function addTime(req, env, me) {
-  const q = await data(req, 1024), s = Math.min(num(q.s), 4 * 3600), r = Math.min(num(q.r), s), now = Date.now();
+  const q = await data(req, 4096), s = Math.min(num(q.s), 4 * 3600), r = Math.min(num(q.r), s), now = Date.now();
   if (!s || many('time:' + me.id, 60, 600e3)) return { ok: 1 };
   const cap = x => `${x} = ${x} + MIN(excluded.${x}, MAX(0, (excluded.at - at) / 1000 + 2))`;
   await env.DB.prepare(`INSERT INTO spent (user, day, sec, read, at) VALUES (?, ?, ?, ?, ?) ON CONFLICT (user, day) DO UPDATE SET ${cap('sec')}, ${cap('read')}, at = excluded.at`)
     .bind(me.id, dayOf(now), s, r, now).run().catch(() => {});
+  const b = openId(q.b); // b: vaqt qaysi kitobniki; w: odam hozir qayerda (kitobdan chiqib bo'lgan bo'lsa, sayt w yubormaydi)
+  if (b && r) {
+    await env.DB.prepare(`INSERT INTO reading (user, book, day, sec, title, at) VALUES (?1, ?2, ?3, ?4, ${titleSql("''", '?1', '?2')}, ?5)
+      ON CONFLICT (user, book, day) DO UPDATE SET ${cap('sec')}, title = CASE WHEN excluded.title <> '' THEN excluded.title ELSE title END, at = excluded.at`)
+      .bind(me.id, b, dayOf(now), r, now).run().catch(() => {});
+    if (due(env, 'reading', DAY)) await env.DB.prepare('DELETE FROM reading WHERE day < ?').bind(dayOf(now) - READ_DAYS).run().catch(() => {});
+  }
+  if (PLACES.includes(q.w)) await spot(env, me.id, q.w, b, q.p, now).catch(() => {});
+  return { ok: 1 };
+}
+// "men hozir shu yerdaman": ko'rinish almashganda (vaqt qo'shilmaydi). Yangi kitob ochilsa (yoki uzoq tanaffusdan keyin), "ochdi" yoziladi
+async function seenAt(req, env, me) {
+  const q = await data(req, 4096), now = Date.now(), b = openId(q.b);
+  if (!PLACES.includes(q.w) || many('seen:' + me.id, 60, 600e3)) return { ok: 1 };
+  try {
+    const was = await env.DB.prepare('SELECT book, at FROM live WHERE user = ?').bind(me.id).first();
+    await spot(env, me.id, q.w, b, q.p, now);
+    if (q.w === 'reader' && b && (was?.book !== b || was.at < now - AWAY)) await log(env, me.id, 'open', { book: b });
+  } catch {}
   return { ok: 1 };
 }
 /* ---------- Faqat sayt egasiga: barcha yuklangan kitoblar (u joylanganiga javobgar). Alohida yo'l: /books dagi tekshiruv hamma uchun o'zgarmaydi ---------- */
@@ -1055,6 +1099,62 @@ async function catalog(me, full) {
   }
   throw new Bad(502, 'Kitobni hozir olib bo‘lmadi. Birozdan keyin urinib ko‘ring');
 }
+/* Faollik: hozir saytdagilar va harakatlar tasmasi; bitta odamning sahifasi. Telegram raqami qaytarilmaydi (uid), belgi matni ham */
+const missing = e => { if (/no such table/i.test(String(e?.message || e))) return null; throw e };
+const uidFor = async (id, owner) => !id ? '' : id === owner ? 'owner' : uidOf(id);
+async function idOf(env, uid) {
+  if (uid === 'owner') return ownerId(env);
+  for (const u of await list(env.DB.prepare('SELECT id FROM users'))) if (await uidOf(u.id) === uid) return u.id;
+  throw new Bad(404, 'Foydalanuvchi topilmadi');
+}
+const eventRows = (env, where, args, limit) => list(env.DB.prepare(`SELECT e.id, e.at, e.user, e.kind, e.book, e.n, e.who, ${titleSql('e.title', 'e.user', 'e.book')} AS title, u.name, u.username
+  FROM events e LEFT JOIN users u ON u.id = e.user ${where} ORDER BY e.id DESC LIMIT ${limit}`).bind(...args));
+const eventOut = (l, owner) => Promise.all(l.map(async ({ user, name, username, ...e }) => ({ ...e, uid: await uidFor(user, owner), name: name || '', username: username || '' })));
+async function adminActivity(req, env) {
+  if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
+  const q = new URL(req.url).searchParams, size = 50, now = Date.now(), owner = await ownerId(env);
+  const where = [], args = [], add = (sql, v) => { args.push(v); where.push(sql + ' ?' + args.length) };
+  if (num(q.get('before'))) add('e.id <', num(q.get('before')));
+  if (q.get('kind') === 'del') where.push("e.kind IN ('del', 'bye')"); // o'chirdi: kitob ham, hisob ham
+  else if (q.get('kind')) add('e.kind =', String(q.get('kind')).slice(0, 8));
+  if (q.get('uid')) add('e.user =', await idOf(env, q.get('uid')));
+  const hide = q.get('me') === '0';
+  if (hide) add('e.user <>', owner);
+  const rows = await eventRows(env, where.length ? 'WHERE ' + where.join(' AND ') : '', args, size + 1).catch(missing);
+  const live = await list(env.DB.prepare(`SELECT x.user, x.place, x.book, ${titleSql('x.title', 'x.user', 'x.book')} AS title, x.pct, x.since, x.at, u.name, u.username
+    FROM live x JOIN users u ON u.id = x.user WHERE x.at > ? ORDER BY x.at DESC LIMIT 100`).bind(now - ONLINE)).catch(missing);
+  if (!rows || !live) return { now, online: [], events: [], more: false, ready: false };
+  return { now, ready: true, more: rows.length > size, events: await eventOut(rows.slice(0, size), owner),
+    online: await Promise.all(live.filter(x => !hide || x.user !== owner).map(async ({ user, name, username, ...x }) => ({ uid: await uidFor(user, owner), name: name || '', username: username || '', ...x }))) };
+}
+async function adminPerson(req, env) {
+  if (req.method !== 'GET') throw new Bad(404, 'Topilmadi');
+  const uid = String(new URL(req.url).searchParams.get('uid') || ''), id = await idOf(env, uid), now = Date.now(), today = dayOf(now), owner = await ownerId(env);
+  const u = await env.DB.prepare('SELECT name, username, created, kat FROM users WHERE id = ?').bind(id).first();
+  if (!u) throw new Bad(404, 'Foydalanuvchi topilmadi');
+  const seen = (await env.DB.prepare('SELECT seen FROM users WHERE id = ?').bind(id).first().catch(() => null))?.seen || 0;
+  const time = await env.DB.prepare(`SELECT COALESCE(SUM(sec), 0) AS total, COALESCE(SUM(read), 0) AS read, COALESCE(SUM(CASE WHEN day = ?2 THEN sec END), 0) AS d1,
+    COALESCE(SUM(CASE WHEN day > ?2 - 7 THEN sec END), 0) AS d7, MAX(at) AS at FROM spent WHERE user = ?1`).bind(id, today).first().catch(missing);
+  const live = await env.DB.prepare(`SELECT place, book, ${titleSql('live.title', 'live.user', 'live.book')} AS title, pct, since, at FROM live WHERE user = ?`).bind(id).first().catch(missing);
+  // javondagi hamma yozuv (o'chirilganlari ham: egasi ko'rishi kerak) va har kitob ichida o'tgan vaqt
+  const shelf = await list(env.DB.prepare('SELECT id, title, author, pct, last, deleted FROM books WHERE user = ?').bind(id));
+  const read = await list(env.DB.prepare(`SELECT book, SUM(sec) AS sec, SUM(CASE WHEN day > ?2 - 7 THEN sec ELSE 0 END) AS d7, MAX(at) AS at, MIN(day) AS first, MAX(title) AS title
+    FROM reading WHERE user = ?1 GROUP BY book`).bind(id, today)).catch(missing) || [];
+  const times = new Map(read.map(r => [r.book, r])), books = new Map(shelf.map(b => [b.id, b]));
+  for (const r of read) if (!books.has(r.book)) books.set(r.book, { id: r.book, title: r.title }); // javonda yo'q (egasi faqat ko'rgan kitob)
+  const lib = new Map((await list(env.DB.prepare('SELECT id, title, author, MIN(hidden, 2) AS h FROM library WHERE id IN (SELECT value FROM json_each(?))').bind(JSON.stringify([...books.keys()])))).map(l => [l.id, l]));
+  const events = await eventRows(env, 'WHERE e.user = ?1', [id], 100).catch(missing);
+  return { now, ready: !!events,
+    user: { uid, name: u.name || '', username: u.username || '', created: u.created, seen: Math.max(seen, time?.at || 0, live?.at || 0) || null, cat: u.kat !== 0 },
+    time: time && { total: time.total, read: time.read, d1: time.d1, d7: time.d7 },
+    live: live && { ...live, on: live.at > now - ONLINE },
+    books: [...books.values()].map(b => {
+      const t = times.get(b.id), l = lib.get(b.id);
+      return { id: b.id, title: b.title || l?.title || '', author: b.author || l?.author || '', pct: b.pct || 0, last: (b.deleted ? t?.at || b.last : Math.max(b.last || 0, t?.at || 0)) || null,
+        sec: t?.sec || 0, d7: t?.d7 || 0, first: t ? t.first * DAY - TZ + DAY / 2 : null, deleted: !!b.deleted, state: l ? ['shared', 'private', 'down'][l.h] : '' };
+    }).sort((a, b) => (b.last || 0) - (a.last || 0)),
+    events: await eventOut(events || [], owner) };
+}
 async function admin(req, env, me, what, id, part) {
   if (!me.owner) throw new Bad(403, 'Faqat sayt egasi uchun');
   if (what === 'access' && !id) return adminAccess(req, env);
@@ -1063,6 +1163,8 @@ async function admin(req, env, me, what, id, part) {
   if (what === 'stats' && !id) return adminStats(req, env);
   if (what === 'space' && !id) return adminSpace(req, env);
   if (what === 'tokens' && !id) return adminTokens(req, env);
+  if (what === 'activity' && !id) return adminActivity(req, env);
+  if (what === 'person' && !id) return adminPerson(req, env);
   throw new Bad(404, 'Topilmadi');
 }
 // boshqa odam yangi kitob yuklasa, egasiga botdan xabar. Chegara server nusxasi xotirasida (bazaga yozilmaydi); xato yuklashni to'xtatmaydi
@@ -1088,8 +1190,10 @@ async function library(req, env, me, id, part) {
   if (!part && m === 'POST') { // kitobni toza holda o'z javoniga oladi (avval o'qigan bo'lsa, o'zining belgilari bilan)
     if (b.hidden && !self) throw new Bad(404, 'Kitob kutubxonadan olingan');
     if (!catOk(me)) throw new Bad(403, 'Kutubxona siz uchun yopilgan');
+    const had = await onShelf(env, me.id, id);
     await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, file, cover, last) VALUES (?,?,?,?,?,?,1,?,?)
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, file = 1, cover = excluded.cover, last = excluded.last`).bind(me.id, id, b.title, b.author, b.art, b.size, b.cover, Date.now()).run();
+    if (!had || had.deleted) await log(env, me.id, 'add', { book: id, title: b.title });
     return { book: shelfBook(await env.DB.prepare(`SELECT ${await shelf(env)} FROM books WHERE user = ? AND id = ?`).bind(me.id, id).first()) };
   }
   if (!part && m === 'PUT') { // hammaga ochish: faqat sayt egasi, o'zi yuklaganini; yopish: yuklagan odam; sayt egasi istalganini yopadi (begona kitobni olib tashlaydi) va olib tashlaganini qaytaradi
@@ -1128,6 +1232,7 @@ async function library(req, env, me, id, part) {
 }
 
 /* ---------- Mening javonim ---------- */
+const onShelf = (env, user, id) => env.DB.prepare('SELECT title, pct, deleted FROM books WHERE user = ? AND id = ?').bind(user, id).first();
 const num = x => Math.max(0, Math.floor(Number(x) || 0));
 async function books(req, env, me, id, part, ctx) {
   const m = req.method;
@@ -1145,15 +1250,19 @@ async function books(req, env, me, id, part, ctx) {
   if (!part && m === 'PUT') { // yangi kitob ma'lumoti
     const b = await data(req);
     const tags = await tagged(env) ? [langCode(b.lang), wishAt(b.wish)] : null; // ustunlar yo‘q bo‘lsa, eskicha yoziladi
+    const had = await onShelf(env, me.id, id);
     const r = await env.DB.prepare(`INSERT INTO books (user, id, title, author, art, size, n, at, pct, chapter, last, dev${tags ? ', lang, wish' : ''}) SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12${tags ? ',?14,?15' : ''}
       WHERE EXISTS (SELECT 1 FROM books WHERE user = ?1 AND id = ?2) OR (SELECT COUNT(*) FROM books WHERE user = ?1) < ?13
       ON CONFLICT (user, id) DO UPDATE SET deleted = 0, title = excluded.title, author = excluded.author, art = excluded.art${tags ? `, lang = CASE WHEN excluded.lang <> '' THEN excluded.lang ELSE lang END` : ''}`)
       .bind(me.id, id, String(b.title || '').slice(0, 300), String(b.author || '').slice(0, 300), b.art ? 1 : 0, num(b.size), num(b.n), num(b.at), num(b.pct), String(b.where || '').slice(0, 200), num(b.last), String(b.dev || '').slice(0, 8), USER_SHELF, ...(tags || [])).run();
     if (!r.meta.changes) throw new Bad(507, `Javonda ${USER_SHELF} tagacha kitob bo‘ladi`);
+    if (!had || had.deleted) await log(env, me.id, 'add', { book: id }); // yangi yoki o'chirilgandan keyin qaytgan kitob
     return { ok: 1 };
   }
   if (!part && m === 'DELETE') {
+    const had = await onShelf(env, me.id, id); // nomi va o'qilgan foizi o'chirishdan oldin olinadi
     const r = await env.DB.prepare('UPDATE books SET deleted = 1, last = ? WHERE user = ? AND id = ?').bind(Date.now(), me.id, id).run();
+    if (had && !had.deleted) await log(env, me.id, 'del', { book: id, title: had.title, n: had.pct });
     if (r.meta.changes) await release(env, me, id); // o'zi yuklagan yopiq kitobning joyi bo'shaydi
     return { ok: 1 };
   }
@@ -1198,6 +1307,7 @@ async function books(req, env, me, id, part, ctx) {
       if (part === 'file') {
         if (h[0] !== 0x50 || h[1] !== 0x4b) throw new Bad(400, 'Bu EPUB emas');
         const added = await share(env, me, id, body);
+        if (added && !cat) await log(env, me.id, 'up', { book: id, title: added.title });
         if (added && !me.owner && !cat) ctx.waitUntil(announce(env, me, added.title).catch(e => console.log('announce', String(e).slice(0, 100))));
       } else { // muqovani faqat kitobni yuklagan odam, bir marta qo'yadi
         const l = await env.DB.prepare('SELECT user, cover FROM library WHERE id = ?').bind(id).first();
@@ -1245,6 +1355,7 @@ async function route(req, env, ctx) {
   if (p[0] === 'voice' && m === 'POST') return studio(req, env, me, ctx);
   if (p[0] === 'log' && m === 'POST') { const why = String((await data(req, 16 * 1024)).why || '').slice(0, 300); if (!many('log:' + me.id, 30, 3600e3)) await note(env, me, 'sayt: ' + why); return { ok: 1 } }
   if (p[0] === 'time' && m === 'POST') return addTime(req, env, me);
+  if (p[0] === 'seen' && m === 'POST') return seenAt(req, env, me);
   if (p[0] === 'key') return keys(req, env, me);
   if (p[0] === 'library') return library(req, env, me, p[1], p[2]);
   if (p[0] === 'books') return books(req, env, me, p[1], p[2], ctx);
